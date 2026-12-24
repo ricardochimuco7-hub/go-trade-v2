@@ -16,7 +16,7 @@ export type Account = {
 }
 
 type Session = { access_token: string; expiresAt: number }
-export type ContractType = 'DIGITEVEN' | 'DIGITODD'
+export type ContractType = 'CALL' | 'PUT' | 'DIGITEVEN' | 'DIGITODD'
 export type Tick = { epoch: number; quote: number; pip_size: number }
 
 export type DerivMessage = {
@@ -66,7 +66,7 @@ function randomString(bytes: Uint8Array) {
 export async function signIn() {
   if (window.location.origin !== REDIRECT_URI) {
     throw new Error(
-      'Entre com a Deriv pelo endereço oficial go-trade-landing.netlify.app.',
+      'Entre com a Deriv pelo endereço oficial go-trade-v2.netlify.app.',
     )
   }
 
