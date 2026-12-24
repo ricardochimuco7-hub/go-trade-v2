@@ -922,3 +922,111 @@ figure {
     transition: none !important;
   }
 }
+
+/* Go Trade V2 — modalidade principal */
+.mode-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  padding: 0.55rem;
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, #1b2119, #171b17);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 14%);
+}
+.mode-option {
+  display: flex;
+  min-width: 0;
+  min-height: 92px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.22rem;
+  padding: 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--muted);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.mode-option:hover {
+  border-color: var(--border);
+  background: #20271e;
+}
+.mode-option:active {
+  transform: translateY(1px);
+}
+.mode-option.is-selected {
+  border-color: #647b43;
+  color: var(--text);
+  background: linear-gradient(145deg, #2a3820, #20291c);
+  box-shadow: inset 0 0 0 1px rgb(211 247 122 / 8%), 0 6px 18px rgb(0 0 0 / 12%);
+}
+.mode-kicker {
+  color: var(--accent);
+  font: 700 0.68rem/1.2 var(--mono);
+  letter-spacing: 0.12em;
+}
+.mode-option strong {
+  color: inherit;
+  font: 700 clamp(0.82rem, 2vw, 1rem)/1.2 var(--display);
+}
+.mode-option small {
+  color: var(--dim);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+.mode-placeholder {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(1.1rem, 3vw, 1.8rem);
+  background: radial-gradient(ellipse at 100% 0%, #293720 0%, transparent 55%), var(--panel);
+}
+.mode-placeholder h2 {
+  margin-top: 0.8rem;
+  font: 700 clamp(1.4rem, 3vw, 1.9rem)/1.15 var(--display);
+  letter-spacing: -0.035em;
+}
+.mode-placeholder > p {
+  max-width: 42rem;
+  margin-top: 0.65rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.mode-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: #d4ddb9;
+  background: #171d15;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.mode-status .status-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #354423;
+}
+.mode-return {
+  margin-top: 1.1rem;
+}
+@media (max-width: 420px) {
+  .mode-switcher {
+    gap: 0.3rem;
+    padding: 0.35rem;
+  }
+  .mode-option {
+    min-height: 84px;
+    padding: 0.55rem 0.45rem;
+  }
+  .mode-option small {
+    font-size: 0.61rem;
+  }
+}
