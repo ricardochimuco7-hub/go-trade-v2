@@ -17,7 +17,7 @@ export type Settings = {
   maxLosses: number
   target: number
   limit: number
-  type: ContractType
+  type: ContractType | 'AUTO'
 }
 
 type Trade = {
@@ -42,8 +42,8 @@ export type TradingState = {
 }
 
 type Order =
-  | { kind: 'proposal' | 'buy'; req: number }
-  | { kind: 'contract'; req: number; id: number; price: number }
+  | { kind: 'proposal' | 'buy'; req: number; type: ContractType }
+  | { kind: 'contract'; req: number; id: number; price: number; type: ContractType }
 
 const NETWORK_STOP =
   'A conexão caiu. O bot foi pausado e precisa ser iniciado novamente.'
@@ -108,6 +108,8 @@ export class TradingSession {
   private balanceRequest = 0
   private order?: Order
   private settings?: Settings
+  private prices: number[] = []
+  private activeType?: ContractType
 
   constructor(
     private readonly account: Account,
@@ -189,6 +191,7 @@ export class TradingSession {
     this.recovery = undefined
     this.order = undefined
     this.settings = undefined
+    this.activeType = undefined
     this.set({ mode: 'idle', ...next })
   }
 
@@ -222,6 +225,13 @@ export class TradingSession {
         this.set({ connection: 'ready' })
         this.balanceRequest = ++this.sequence
         send(socket, { balance: 1, subscribe: 1, req_id: this.balanceRequest })
+        send(socket, {
+          ticks_history: SYMBOL,
+          count: 100,
+          end: 'latest',
+          style: 'ticks',
+          subscribe: 1,
+        })
         if (this.order?.kind === 'contract')
           this.watch(this.order.id, this.order.price)
         this.heartbeat = setInterval(() => {
@@ -292,16 +302,24 @@ export class TradingSession {
     if (
       !this.settings ||
       this.state.stake === null ||
-      this.state.mode !== 'running'
+      this.state.mode !== 'running' ||
+      this.order
     )
       return
+    const selected = this.selectSignal()
+    if (!selected) {
+      this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
+      return
+    }
+    this.activeType = selected
     const req = ++this.sequence
-    this.order = { kind: 'proposal', req }
+    this.order = { kind: 'proposal', req, type: selected }
+    this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected)}. A solicitar proposta.` })
     this.request(req, {
       proposal: 1,
       amount: this.state.stake,
       basis: 'stake',
-      contract_type: this.settings.type,
+      contract_type: selected,
       currency: this.account.currency,
       duration: 1,
       duration_unit: 't',
@@ -309,9 +327,47 @@ export class TradingSession {
     })
   }
 
+  private contractLabel(type: ContractType) {
+    return ({ CALL: 'CALL', PUT: 'PUT', DIGITEVEN: 'PAR', DIGITODD: 'ÍMPAR' })[type]
+  }
+
+  private ema(values: number[], period: number) {
+    const alpha = 2 / (period + 1)
+    return values.slice(1).reduce((value, price) => value + alpha * (price - value), values[0])
+  }
+
+  private rsi(values: number[], period = 14) {
+    const changes = values.slice(-period - 1).slice(1).map((value, index) => value - values.slice(-period - 1)[index])
+    const gains = changes.reduce((sum, change) => sum + Math.max(0, change), 0) / period
+    const losses = changes.reduce((sum, change) => sum + Math.max(0, -change), 0) / period
+    if (losses === 0) return gains === 0 ? 50 : 100
+    return 100 - 100 / (1 + gains / losses)
+  }
+
+  private selectSignal(): ContractType | null {
+    if (!this.settings) return null
+    const requested = this.settings.type
+    // PAR/ÍMPAR dependem do último dígito, que não oferece por si só uma
+    // vantagem preditiva demonstrável. O motor bloqueia essas entradas.
+    if (requested === 'DIGITEVEN' || requested === 'DIGITODD') return null
+    if (this.prices.length < 30) return null
+    const values = this.prices.slice(-30)
+    const fast = this.ema(values.slice(-21), 9)
+    const slow = this.ema(values, 21)
+    const rsi = this.rsi(values)
+    const rising = values[values.length - 1] > values[values.length - 2] && values[values.length - 2] > values[values.length - 3]
+    const falling = values[values.length - 1] < values[values.length - 2] && values[values.length - 2] < values[values.length - 3]
+    const call = fast > slow && rsi >= 52 && rsi <= 68 && rising
+    const put = fast < slow && rsi >= 32 && rsi <= 48 && falling
+    if (requested === 'CALL') return call ? 'CALL' : null
+    if (requested === 'PUT') return put ? 'PUT' : null
+    if (requested === 'AUTO') return call ? 'CALL' : put ? 'PUT' : null
+    return null
+  }
+
   private watch(id: number, price: number) {
     const req = ++this.sequence
-    this.order = { kind: 'contract', id, req, price }
+    this.order = { kind: 'contract', id, req, price, type: this.activeType ?? 'CALL' }
     this.request(req, {
       proposal_open_contract: 1,
       contract_id: id,
@@ -331,6 +387,15 @@ export class TradingSession {
   }
 
   private receive(message: DerivMessage) {
+    if (message.history?.prices?.length) {
+      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      if (this.state.mode === 'running' && !this.order) this.propose()
+    }
+    if (message.tick && Number.isFinite(message.tick.quote)) {
+      const quote = Number(message.tick.quote)
+      if (this.prices[this.prices.length - 1] !== quote) this.prices = [...this.prices, quote].slice(-100)
+      if (this.state.mode === 'running' && !this.order) this.propose()
+    }
     const balance = amount(
       message.balance?.balance ?? message.buy?.balance_after,
     )
@@ -372,7 +437,7 @@ export class TradingSession {
       this.state.mode === 'running'
     ) {
       const req = ++this.sequence
-      this.order = { kind: 'buy', req }
+      this.order = { kind: 'buy', req, type: order.type }
       this.request(req, { buy: message.proposal.id, price: this.state.stake })
     } else if (
       order.kind === 'buy' &&
@@ -403,13 +468,14 @@ export class TradingSession {
         this.settle(
           order.id,
           order.price,
+          order.type,
           profit,
           message.proposal_open_contract.sell_time,
         )
     }
   }
 
-  private settle(id: number, price: number, result: number, sellTime?: number) {
+  private settle(id: number, price: number, type: ContractType, result: number, sellTime?: number) {
     const settings = this.settings
     if (!settings || this.state.stake === null) return
     this.order = undefined
@@ -419,7 +485,7 @@ export class TradingSession {
       {
         id,
         time: sellTime ? sellTime * 1000 : Date.now(),
-        type: settings.type,
+        type,
         stake: price,
         profit: result,
       },
