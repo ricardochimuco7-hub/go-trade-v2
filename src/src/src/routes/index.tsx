@@ -1,0 +1,882 @@
+import { createFileRoute } from '@tanstack/react-router'
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesColumnIncreasing,
+  ChevronDown,
+  CircleAlert,
+  History,
+  Layers,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Play,
+  Settings2,
+  ShieldAlert,
+  Square,
+  Wallet,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+
+import { MarketPanel, MarketStatus } from '../components/market-panel'
+import {
+  DerivHttpError,
+  clearSession,
+  createDemoAccount,
+  createRealAccount,
+  getAccounts,
+  restoreSession,
+  signIn,
+  type Account,
+  type ContractType,
+} from '../lib/deriv'
+import {
+  TradingSession,
+  currencyDecimals,
+  type Settings,
+  type TradingState,
+} from '../lib/trading'
+import { useMarket } from '../lib/use-market'
+
+export const Route = createFileRoute('/')({ component: Dashboard })
+
+function errorText(error: unknown, fallback: string) {
+  return error instanceof DerivHttpError ||
+    (error instanceof Error && error.name === 'Error')
+    ? error.message
+    : fallback
+}
+
+function parseNumber(text: string) {
+  const value = text.trim()
+  return /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(',', '.')) : NaN
+}
+
+function money(
+  value: number | null | undefined,
+  currency?: string,
+  signed = false,
+) {
+  if (value == null) return '—'
+  const decimals = currency ? currencyDecimals(currency) : 2
+  const absolute = Math.abs(value).toLocaleString('pt-BR', {
+    minimumFractionDigits: Math.min(decimals, 2),
+    maximumFractionDigits: decimals,
+  })
+  return `${value < 0 ? '−' : value > 0 && signed ? '+' : ''}${absolute}`
+}
+
+function Dashboard() {
+  const market = useMarket()
+  const [token, setToken] = useState<string | null>(null)
+  const [checkingLogin, setCheckingLogin] = useState(true)
+  const [authError, setAuthError] = useState('')
+  const [accountError, setAccountError] = useState('')
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [account, setAccount] = useState<Account | null>(null)
+  const [accountsLoading, setAccountsLoading] = useState(false)
+  const [accountRetry, setAccountRetry] = useState(0)
+  const [realAccountCreating, setRealAccountCreating] = useState(false)
+  const [trade, setTrade] = useState<TradingState | null>(null)
+  const session = useRef<TradingSession | null>(null)
+  const login = useRef<ReturnType<typeof restoreSession> | null>(null)
+  const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
+
+  useEffect(() => {
+    let current = true
+    login.current ??= restoreSession()
+    void login.current
+      .then((auth) => {
+        if (current) setToken(auth?.access_token ?? null)
+      })
+      .catch((error: unknown) => {
+        if (current)
+          setAuthError(
+            errorText(error, 'Não foi possível concluir a entrada na Deriv.'),
+          )
+      })
+      .finally(() => {
+        if (current) setCheckingLogin(false)
+      })
+    return () => {
+      current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!token) return
+    const request = new AbortController()
+    setAccountsLoading(true)
+    setAccountError('')
+    void (async () => {
+      try {
+        let available = await getAccounts(token, request.signal)
+        if (request.signal.aborted) return
+        setAccounts(available)
+
+        // A Deriv normally supplies a default demo account. Only request one
+        // when the account list confirms that none is active.
+        if (!available.some((item) => item.account_type === 'demo')) {
+          await createDemoAccount(token, request.signal)
+          available = await getAccounts(token, request.signal)
+        }
+        if (request.signal.aborted) return
+        setAccounts(available)
+        setAccount(
+          available.find((item) => item.account_type === 'demo') ?? null,
+        )
+        if (!available.some((item) => item.account_type === 'demo')) {
+          setAccountError(
+            'Não foi possível localizar uma conta demo ativa. Verifique a sua conta Deriv e tente novamente.',
+          )
+        }
+      } catch (error: unknown) {
+        if (request.signal.aborted) return
+        setAccountError(
+          errorText(error, 'Não foi possível preparar a conta demo da Deriv.'),
+        )
+      } finally {
+        if (!request.signal.aborted) setAccountsLoading(false)
+      }
+    })()
+    return () => request.abort()
+  }, [token, accountRetry])
+
+  useEffect(() => {
+    if (!token || !account) return
+    const connection = new TradingSession(account, token, setTrade)
+    session.current = connection
+    return () => {
+      connection.dispose()
+      session.current = null
+    }
+  }, [account, token])
+
+  async function enter() {
+    setAuthError('')
+    setCheckingLogin(true)
+    try {
+      await signIn()
+    } catch (error) {
+      setAuthError(errorText(error, 'Não foi possível abrir o login da Deriv.'))
+      setCheckingLogin(false)
+    }
+  }
+
+  async function requestRealAccount() {
+    if (!token || realAccountCreating || busy) return
+    const approved = window.confirm(
+      'Deseja solicitar à Deriv a criação de uma conta REAL em USD? A disponibilidade depende da elegibilidade e da verificação da sua conta. A criação não inicia operações, mas a conta poderá negociar com dinheiro real.',
+    )
+    if (!approved) return
+
+    const request = new AbortController()
+    setRealAccountCreating(true)
+    setAccountError('')
+    try {
+      await createRealAccount(token, request.signal)
+      const available = await getAccounts(token, request.signal)
+      setAccounts(available)
+    } catch (error) {
+      setAccountError(
+        errorText(error, 'Não foi possível solicitar a conta real à Deriv.'),
+      )
+    } finally {
+      setRealAccountCreating(false)
+    }
+  }
+
+  function exit() {
+    if (busy || realAccountCreating) return
+    session.current?.dispose()
+    clearSession()
+    setToken(null)
+    setAccount(null)
+    setAccounts([])
+    setTrade(null)
+    setAuthError('')
+    setAccountError('')
+    setAccountsLoading(false)
+  }
+
+  const currency = account?.currency
+  const profit = trade?.profit ?? 0
+  const tone = profit > 0 ? 'positive' : profit < 0 ? 'negative' : ''
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="shell header-row">
+          <a className="brand" href="#painel" aria-label="Go Trade, painel">
+            <span className="brand-icon">
+              <Zap
+                size={20}
+                strokeWidth={2.5}
+                fill="currentColor"
+                aria-hidden="true"
+              />
+            </span>
+            <span>
+              Go<span className="brand-accent"> Trade</span>
+            </span>
+          </a>
+          <nav aria-label="Navegação principal">
+            <a className="nav-current" href="#painel">
+              <LayoutDashboard size={15} aria-hidden="true" /> Painel
+            </a>
+            <a href="#historico">
+              <History size={16} aria-hidden="true" /> Histórico
+            </a>
+          </nav>
+          {token ? (
+            <button
+              className="button button-outline auth-button"
+              type="button"
+              onClick={exit}
+              disabled={busy || realAccountCreating}
+            >
+              <LogOut size={16} aria-hidden="true" /> Sair
+            </button>
+          ) : (
+            <button
+              className="button button-primary auth-button"
+              type="button"
+              onClick={() => void enter()}
+              disabled={checkingLogin}
+            >
+              <LogIn size={16} aria-hidden="true" />{' '}
+              {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main id="painel" className="shell dashboard">
+        <header className="dashboard-heading">
+          <div>
+            <h1>Painel de negociação</h1>
+            <p>
+              Configure seu bot de Par ou Ímpar e acompanhe o mercado em tempo
+              real.
+            </p>
+          </div>
+          <MarketStatus status={market.status} />
+        </header>
+
+        {authError && <Alert>{authError}</Alert>}
+        {token && (
+          <section
+            className="account-row panel"
+            aria-label="Conta de negociação"
+          >
+            <div className="account-field">
+              <span className="metric-icon">
+                <Wallet size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <label htmlFor="account">Conta Deriv</label>
+                <div className="select-wrap">
+                  <select
+                    id="account"
+                    value={account?.account_id ?? ''}
+                    disabled={busy || accountsLoading || accounts.length === 0}
+                    onChange={(event) => {
+                      session.current?.dispose()
+                      setTrade(null)
+                      setAccount(
+                        accounts.find(
+                          (item) => item.account_id === event.target.value,
+                        ) ?? null,
+                      )
+                    }}
+                  >
+                    {!account && (
+                      <option value="">
+                        {accountsLoading
+                          ? 'Carregando contas…'
+                          : 'Selecione uma conta'}
+                      </option>
+                    )}
+                    {accounts.map((item) => (
+                      <option key={item.account_id} value={item.account_id}>
+                        {item.account_type === 'demo' ? 'Demonstração' : 'Real'}{' '}
+                        · {item.account_id} · {item.currency}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+            {!accounts.some((item) => item.account_type === 'real') && (
+              <button
+                className="button button-outline"
+                type="button"
+                onClick={() => void requestRealAccount()}
+                disabled={realAccountCreating || busy || accountsLoading}
+              >
+                {realAccountCreating ? 'A solicitar…' : 'Solicitar conta real'}
+              </button>
+            )}
+            {trade && (
+              <span
+                className={`market-status ${trade.connection === 'ready' ? 'is-live' : ''}`}
+                role="status"
+              >
+                <span className="status-dot" />
+                {
+                  {
+                    connecting: 'Conectando conta',
+                    ready: 'Conta conectada',
+                    retrying: 'Reconectando conta',
+                    unavailable: 'Conta indisponível',
+                  }[trade.connection]
+                }
+              </span>
+            )}
+            {accountError && (
+              <div className="account-error">
+                <Alert>{accountError}</Alert>
+                <button
+                  className="button button-outline"
+                  type="button"
+                  onClick={() => setAccountRetry((count) => count + 1)}
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        {account?.account_type === 'real' && (
+          <Alert icon={ShieldAlert}>
+            <strong>Conta real selecionada.</strong> As operações usam dinheiro
+            real e podem gerar perdas.
+          </Alert>
+        )}
+
+        <section className="metrics" aria-label="Resumo da sessão">
+          <Metric
+            icon={Wallet}
+            label="Saldo da conta"
+            value={money(trade?.balance ?? account?.balance, currency)}
+            suffix={currency}
+            description={
+              account
+                ? account.account_type === 'demo'
+                  ? 'Conta demonstração'
+                  : 'Conta real'
+                : 'Conta Deriv desconectada'
+            }
+          />
+          <Metric
+            icon={ChartNoAxesColumnIncreasing}
+            label="Lucro da sessão"
+            value={money(profit, currency, true)}
+            suffix={currency}
+            description="Resultado acumulado"
+            tone={tone}
+          />
+          <Metric
+            icon={Layers}
+            label="Stake atual"
+            value={money(trade?.stake ?? null, currency)}
+            suffix={currency}
+            description="Valor por operação"
+          />
+          <Metric
+            icon={Activity}
+            label="Passo atual"
+            value={String(trade?.step ?? 0)}
+            description="Progressão Martingale"
+          />
+        </section>
+
+        <div className="workspace">
+          <MarketPanel ticks={market.ticks} />
+          <BotPanel
+            account={account}
+            trade={trade}
+            busy={busy}
+            onStart={(settings) => session.current?.start(settings)}
+            onStop={() => session.current?.stop()}
+            onReview={() => session.current?.acknowledgeReview()}
+          />
+        </div>
+
+        <TradeHistory trade={trade} currency={currency} />
+
+        <footer className="footer">
+          <span>
+            <Zap size={14} fill="currentColor" aria-hidden="true" /> Go Trade
+          </span>
+          <p>
+            Markup de 1,5% somente se estiver configurado e aprovado na aplicação Deriv. Trading envolve risco.
+          </p>
+        </footer>
+      </main>
+    </>
+  )
+}
+
+function Metric({
+  icon: Icon,
+  label,
+  value,
+  suffix,
+  description,
+  tone,
+}: {
+  icon: LucideIcon
+  label: string
+  value: string
+  suffix?: string
+  description: string
+  tone?: string
+}) {
+  return (
+    <article className="panel metric">
+      <div className="metric-heading">
+        <span className="metric-icon">
+          <Icon size={17} aria-hidden="true" />
+        </span>
+        <h2>{label}</h2>
+      </div>
+      <p className={`metric-value ${tone ?? ''}`}>
+        {value}
+        {suffix && value !== '—' && <span>{suffix}</span>}
+      </p>
+      <p className="metric-note">{description}</p>
+    </article>
+  )
+}
+
+function Alert({
+  children,
+  icon: Icon = CircleAlert,
+}: {
+  children: React.ReactNode
+  icon?: LucideIcon
+}) {
+  return (
+    <p className="alert" role="alert">
+      <Icon size={17} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+function BotPanel({
+  account,
+  trade,
+  busy,
+  onStart,
+  onStop,
+  onReview,
+}: {
+  account: Account | null
+  trade: TradingState | null
+  busy: boolean
+  onStart: (settings: Settings) => void
+  onStop: () => void
+  onReview: () => void
+}) {
+  const [type, setType] = useState<ContractType>('DIGITEVEN')
+  const [initial, setInitial] = useState('0,35')
+  const [multiplier, setMultiplier] = useState('2,2')
+  const [maxSteps, setMaxSteps] = useState('5')
+  const [maxStake, setMaxStake] = useState('5,00')
+  const [maxLosses, setMaxLosses] = useState('3')
+  const [target, setTarget] = useState('')
+  const [limit, setLimit] = useState('')
+  const [activeField, setActiveField] = useState<string | null>(null)
+  const settings = {
+    initial: parseNumber(initial),
+    multiplier: parseNumber(multiplier),
+    maxSteps: parseNumber(maxSteps),
+    maxStake: parseNumber(maxStake),
+    maxLosses: parseNumber(maxLosses),
+    target: parseNumber(target),
+    limit: parseNumber(limit),
+    type,
+  }
+  const decimals = currencyDecimals(account?.currency ?? 'USD')
+  const allowedMoney = (value: number) => {
+    const units = Math.round(value * 10 ** decimals)
+    return (
+      value > 0 &&
+      Number.isSafeInteger(units) &&
+      units / 10 ** decimals === value
+    )
+  }
+  const errors = {
+    initial: !allowedMoney(settings.initial)
+      ? 'Informe uma stake positiva com precisão válida para a moeda.'
+      : '',
+    multiplier:
+      !Number.isFinite(settings.multiplier) || settings.multiplier < 1
+        ? 'Informe um multiplicador maior ou igual a 1.'
+        : '',
+    steps:
+      !Number.isInteger(settings.maxSteps) ||
+      settings.maxSteps < 1 ||
+      settings.maxSteps > 7
+        ? 'Informe de 1 a 7 passos.'
+        : '',
+    maxStake:
+      !allowedMoney(settings.maxStake) || settings.maxStake < settings.initial
+        ? 'O limite de stake deve ser válido e igual ou superior à stake inicial.'
+        : '',
+    maxLosses:
+      !Number.isInteger(settings.maxLosses) ||
+      settings.maxLosses < 1 ||
+      settings.maxLosses > 10
+        ? 'Informe de 1 a 10 perdas consecutivas.'
+        : '',
+    target:
+      target !== '' && !allowedMoney(settings.target)
+        ? 'Informe uma meta positiva com precisão válida para a moeda.'
+        : '',
+    limit:
+      limit !== '' && !allowedMoney(settings.limit)
+        ? 'Informe um limite positivo com precisão válida para a moeda.'
+        : '',
+  }
+  const canStart =
+    trade?.connection === 'ready' &&
+    trade.mode === 'idle' &&
+    target.trim() !== '' &&
+    limit.trim() !== '' &&
+    !Object.values(errors).some(Boolean)
+  const locked = busy || trade?.mode === 'review'
+  const stateLabel =
+    trade?.mode === 'running'
+      ? 'Em execução'
+      : trade?.mode === 'stopping'
+        ? 'Parando'
+        : trade?.mode === 'review'
+          ? 'Em revisão'
+          : 'Bot parado'
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (canStart) onStart(settings)
+  }
+
+  return (
+    <section className="panel bot-panel" aria-labelledby="bot-heading">
+      <header className="panel-heading">
+        <div className="panel-title">
+          <span className="icon-box">
+            <Settings2 size={19} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="bot-heading">Configuração do bot</h2>
+            <p>R_100 · Duração de 1 tick</p>
+          </div>
+        </div>
+        <span
+          className={`bot-status ${trade?.mode === 'running' ? 'is-live' : ''}`}
+          role="status"
+        >
+          <span className="status-dot" />
+          {stateLabel}
+        </span>
+      </header>
+
+      <form onSubmit={submit} noValidate>
+        <fieldset className="strategy" disabled={locked}>
+          <legend>Tipo de contrato</legend>
+          <div className="segmented">
+            <label className="segment">
+              <input
+                type="radio"
+                name="strategy"
+                checked={type === 'DIGITEVEN'}
+                onChange={() => setType('DIGITEVEN')}
+              />
+              <span>
+                <span className="segment-dot" /> Par
+              </span>
+            </label>
+            <label className="segment">
+              <input
+                type="radio"
+                name="strategy"
+                checked={type === 'DIGITODD'}
+                onChange={() => setType('DIGITODD')}
+              />
+              <span>
+                <span className="segment-dot" /> Ímpar
+              </span>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset
+          className="settings-fields"
+          disabled={locked}
+          aria-label="Valores e limites"
+        >
+          <Field
+            id="initial"
+            label="Stake inicial"
+            value={initial}
+            set={setInitial}
+            suffix={account?.currency}
+            error={activeField === 'initial' ? '' : errors.initial}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="multiplier"
+            label="Multiplicador"
+            value={multiplier}
+            set={setMultiplier}
+            suffix="×"
+            error={activeField === 'multiplier' ? '' : errors.multiplier}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="steps"
+            label="Máximo de passos"
+            value={maxSteps}
+            set={setMaxSteps}
+            suffix="máx. 7"
+            integer
+            wide
+            error={activeField === 'steps' ? '' : errors.steps}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="maxStake"
+            label="Stake máxima"
+            value={maxStake}
+            set={setMaxStake}
+            suffix={account?.currency}
+            error={activeField === 'maxStake' ? '' : errors.maxStake}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="maxLosses"
+            label="Máx. perdas seguidas"
+            value={maxLosses}
+            set={setMaxLosses}
+            suffix="máx. 10"
+            integer
+            error={activeField === 'maxLosses' ? '' : errors.maxLosses}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="target"
+            label="Take profit"
+            value={target}
+            set={setTarget}
+            suffix={account?.currency ?? 'Valor'}
+            required
+            error={activeField === 'target' ? '' : errors.target}
+            onFocus={setActiveField}
+          />
+          <Field
+            id="limit"
+            label="Stop loss"
+            value={limit}
+            set={setLimit}
+            suffix={account?.currency ?? 'Valor'}
+            required
+            error={activeField === 'limit' ? '' : errors.limit}
+            onFocus={setActiveField}
+          />
+        </fieldset>
+        <p className="bot-note">
+          Proteções ativas: stake máxima {money(settings.maxStake, account?.currency)}{' '}
+          {account?.currency ?? 'USD'} · perdas consecutivas{' '}
+          {trade?.lossStreak ?? 0}/{settings.maxLosses}
+        </p>
+        {trade?.error && <Alert>{trade.error}</Alert>}
+        {trade?.notice && (
+          <p className="bot-note" role="status">
+            {trade.notice}
+          </p>
+        )}
+        {trade?.mode === 'review' ? (
+          <button
+            className="button button-outline bot-action"
+            type="button"
+            onClick={onReview}
+          >
+            Já conferi na Deriv <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        ) : busy ? (
+          <button
+            className="button button-stop bot-action"
+            type="button"
+            onClick={onStop}
+            disabled={trade?.mode === 'stopping'}
+          >
+            <Square size={15} fill="currentColor" aria-hidden="true" />{' '}
+            {trade?.mode === 'stopping' ? 'Aguardando contrato…' : 'Parar'}
+          </button>
+        ) : (
+          <button
+            className="button button-primary bot-action"
+            type="submit"
+            disabled={!canStart}
+          >
+            <Play size={16} fill="currentColor" aria-hidden="true" /> Iniciar
+            bot
+          </button>
+        )}
+        {!busy && trade?.mode !== 'review' && (
+          <p className="start-help">
+            {!account
+              ? 'Conecte sua conta Deriv para iniciar.'
+              : !target || !limit
+                ? 'Preencha o take profit e o stop loss para iniciar.'
+                : ' '}
+          </p>
+        )}
+      </form>
+    </section>
+  )
+}
+
+function Field({
+  id,
+  label,
+  value,
+  set,
+  suffix,
+  error,
+  onFocus,
+  integer,
+  wide,
+  required,
+}: {
+  id: string
+  label: string
+  value: string
+  set: (value: string) => void
+  suffix?: string
+  error: string
+  onFocus: (id: string | null) => void
+  integer?: boolean
+  wide?: boolean
+  required?: boolean
+}) {
+  return (
+    <div className={`field ${wide ? 'field-wide' : ''}`}>
+      <label htmlFor={id}>
+        {label}
+        {required && (
+          <span className="required-mark" aria-hidden="true">
+            *
+          </span>
+        )}
+      </label>
+      <div className="input-wrap">
+        <input
+          id={id}
+          inputMode={integer ? 'numeric' : 'decimal'}
+          autoComplete="off"
+          value={value}
+          placeholder={required ? '0,00' : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          required={required}
+          onFocus={() => onFocus(id)}
+          onBlur={() => onFocus(null)}
+          onChange={(event) => set(event.target.value)}
+        />
+        {suffix && <span>{suffix}</span>}
+      </div>
+      {error && (
+        <small id={`${id}-error`} className="field-error">
+          {error}
+        </small>
+      )}
+    </div>
+  )
+}
+
+function TradeHistory({
+  trade,
+  currency,
+}: {
+  trade: TradingState | null
+  currency?: string
+}) {
+  const rows = trade?.trades ?? []
+  return (
+    <section
+      id="historico"
+      className="panel history-panel"
+      aria-labelledby="history-heading"
+    >
+      <header className="panel-heading">
+        <div className="panel-title">
+          <span className="icon-box">
+            <History size={19} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="history-heading">Histórico de operações</h2>
+            <p>Contratos encerrados nesta sessão</p>
+          </div>
+        </div>
+        <span className="instrument">
+          {rows.length} {rows.length === 1 ? 'operação' : 'operações'}
+        </span>
+      </header>
+      <div className="trade-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Hora</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Stake {currency && `(${currency})`}</th>
+              <th scope="col">Resultado {currency && `(${currency})`}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={4}>
+                  <div className="history-empty">
+                    <History size={22} aria-hidden="true" />
+                    <p>Nenhuma operação nesta sessão</p>
+                  </div>
+                </td>
+              </tr>
+            )}
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{new Date(row.time).toLocaleTimeString('pt-BR')}</td>
+                <td>{row.type === 'DIGITEVEN' ? 'Par' : 'Ímpar'}</td>
+                <td>{money(row.stake, currency)}</td>
+                <td
+                  className={
+                    row.profit > 0
+                      ? 'positive'
+                      : row.profit < 0
+                        ? 'negative'
+                        : undefined
+                  }
+                >
+                  {row.profit > 0 && (
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  )}
+                  {row.profit < 0 && (
+                    <ArrowDownRight size={14} aria-hidden="true" />
+                  )}
+                  {money(row.profit, currency, true)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
