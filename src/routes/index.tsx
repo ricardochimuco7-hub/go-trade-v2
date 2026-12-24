@@ -72,6 +72,7 @@ function money(
 
 function Dashboard() {
   const market = useMarket()
+  const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
   const [authError, setAuthError] = useState('')
@@ -267,6 +268,39 @@ function Dashboard() {
           <MarketStatus status={market.status} />
         </header>
 
+        <section className="mode-switcher panel" aria-label="Modalidades de negociação">
+          <button
+            type="button"
+            className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
+            aria-pressed={activeMode === 'manual'}
+            onClick={() => setActiveMode('manual')}
+          >
+            <span className="mode-kicker">01</span>
+            <strong>Manual</strong>
+            <small>Tu controlas cada entrada</small>
+          </button>
+          <button
+            type="button"
+            className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
+            aria-pressed={activeMode === 'robot'}
+            onClick={() => setActiveMode('robot')}
+          >
+            <span className="mode-kicker">02</span>
+            <strong>Robô</strong>
+            <small>Estratégia automática</small>
+          </button>
+          <button
+            type="button"
+            className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
+            aria-pressed={activeMode === 'ai'}
+            onClick={() => setActiveMode('ai')}
+          >
+            <span className="mode-kicker">03</span>
+            <strong>IA Híbrida</strong>
+            <small>Análise e execução autorizada</small>
+          </button>
+        </section>
+
         {authError && <Alert>{authError}</Alert>}
         {token && (
           <section
@@ -396,17 +430,43 @@ function Dashboard() {
           />
         </section>
 
-        <div className="workspace">
-          <MarketPanel ticks={market.ticks} />
-          <BotPanel
-            account={account}
-            trade={trade}
-            busy={busy}
-            onStart={(settings) => session.current?.start(settings)}
-            onStop={() => session.current?.stop()}
-            onReview={() => session.current?.acknowledgeReview()}
-          />
-        </div>
+        {activeMode === 'robot' ? (
+          <div className="workspace">
+            <MarketPanel ticks={market.ticks} />
+            <BotPanel
+              account={account}
+              trade={trade}
+              busy={busy}
+              onStart={(settings) => session.current?.start(settings)}
+              onStop={() => session.current?.stop()}
+              onReview={() => session.current?.acknowledgeReview()}
+            />
+          </div>
+        ) : (
+          <div className="workspace">
+            <MarketPanel ticks={market.ticks} />
+            <section className="panel mode-placeholder" aria-live="polite">
+              <span className="mode-kicker">GO TRADE V2 / {activeMode === 'manual' ? '01' : '03'}</span>
+              <h2>{activeMode === 'manual' ? 'Operação Manual' : 'Inteligência Artificial Híbrida'}</h2>
+              <p>
+                {activeMode === 'manual'
+                  ? 'A área de operação manual está a ser integrada ao motor de negociação da Deriv. As entradas permanecerão bloqueadas até a validação de contrato, mercado, duração e limites de risco.'
+                  : 'A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros. A execução automática só será permitida depois da tua autorização e da configuração dos limites de risco.'}
+              </p>
+              <div className="mode-status">
+                <span className="status-dot" />
+                {activeMode === 'manual' ? 'Execução manual ainda não ativada' : 'IA híbrida em preparação'}
+              </div>
+              <button
+                type="button"
+                className="button button-outline mode-return"
+                onClick={() => setActiveMode('robot')}
+              >
+                Voltar ao robô
+              </button>
+            </section>
+          </div>
+        )}
 
         <TradeHistory trade={trade} currency={currency} />
 
