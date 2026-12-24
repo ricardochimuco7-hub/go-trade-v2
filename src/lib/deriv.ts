@@ -1,6 +1,6 @@
 // The OAuth client ID identifies the public application. PKCE requires no client secret.
 export const CLIENT_ID = '35jY09I2Yt0kuim0AGbC8'
-export const REDIRECT_URI = 'https://go-trade-landing.netlify.app'
+export const REDIRECT_URI = 'https://go-trade-v2.netlify.app'
 export const SYMBOL = 'R_100'
 export const MARKET_SOCKET =
   'wss://api.derivws.com/trading/v1/options/ws/public'
