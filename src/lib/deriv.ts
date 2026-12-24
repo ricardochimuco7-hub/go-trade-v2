@@ -229,22 +229,34 @@ export async function getAccounts(
   token: string,
   signal: AbortSignal,
 ): Promise<Account[]> {
-  const accounts = await accountRequest<Array<Account & { status: string }>>(
-    '',
-    token,
-    'GET',
-    signal,
-  )
-  if (!Array.isArray(accounts))
-    throw new Error('A Deriv retornou uma lista de contas inválida.')
-  return accounts.filter(
-    (account) =>
-      account.status === 'active' &&
-      (account.account_type === 'demo' || account.account_type === 'real') &&
-      Boolean(account.account_id) &&
-      /^[a-z0-9]{2,20}$/i.test(account.currency) &&
-      Number.isFinite(account.balance),
-  )
+  // The Options API may serialize balances as numbers or numeric strings.
+  // Normalize them before validating so valid DOT accounts are not discarded.
+  const payload = await accountRequest<
+    Array<Partial<Account> & { status?: string }> |
+    (Partial<Account> & { status?: string })
+  >('', token, 'GET', signal)
+  const rows = Array.isArray(payload) ? payload : payload ? [payload] : []
+  return rows.flatMap((item) => {
+    const balance = Number(item.balance)
+    const accountId = item.account_id
+    const currency = item.currency
+    const accountType = item.account_type
+    if (
+      item.status !== 'active' ||
+      (accountType !== 'demo' && accountType !== 'real') ||
+      typeof accountId !== 'string' ||
+      !accountId.trim() ||
+      typeof currency !== 'string' ||
+      !/^[a-z0-9]{2,20}$/i.test(currency) ||
+      !Number.isFinite(balance)
+    ) return []
+    return [{
+      account_id: accountId,
+      account_type: accountType,
+      balance,
+      currency,
+    }]
+  })
 }
 
 async function createOptionsAccount(
