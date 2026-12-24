@@ -32,7 +32,6 @@ import {
   restoreSession,
   signIn,
   type Account,
-  type ContractType,
 } from '../lib/deriv'
 import {
   TradingSession,
@@ -545,7 +544,7 @@ function BotPanel({
   onStop: () => void
   onReview: () => void
 }) {
-  const [type, setType] = useState<ContractType>('DIGITEVEN')
+  const [type, setType] = useState<ContractType | 'AUTO'>('AUTO')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -650,31 +649,33 @@ function BotPanel({
 
       <form onSubmit={submit} noValidate>
         <fieldset className="strategy" disabled={locked}>
-          <legend>Tipo de contrato</legend>
+          <legend>Estratégia do motor</legend>
           <div className="segmented">
-            <label className="segment">
-              <input
-                type="radio"
-                name="strategy"
-                checked={type === 'DIGITEVEN'}
-                onChange={() => setType('DIGITEVEN')}
-              />
-              <span>
-                <span className="segment-dot" /> Par
-              </span>
-            </label>
-            <label className="segment">
-              <input
-                type="radio"
-                name="strategy"
-                checked={type === 'DIGITODD'}
-                onChange={() => setType('DIGITODD')}
-              />
-              <span>
-                <span className="segment-dot" /> Ímpar
-              </span>
-            </label>
+            {([
+              ['AUTO', 'Automático'],
+              ['CALL', 'CALL'],
+              ['PUT', 'PUT'],
+              ['DIGITEVEN', 'Par'],
+              ['DIGITODD', 'Ímpar'],
+            ] as const).map(([value, label]) => (
+              <label className="segment" key={value}>
+                <input
+                  type="radio"
+                  name="strategy"
+                  checked={type === value}
+                  onChange={() => setType(value)}
+                />
+                <span>
+                  <span className="segment-dot" />
+                  {label}
+                </span>
+              </label>
+            ))}
           </div>
+          <p className="field-hint">
+            Automático analisa EMA 9/21 e RSI 14. Par/Ímpar fica bloqueado
+            enquanto não houver vantagem estatística comprovada.
+          </p>
         </fieldset>
         <fieldset
           className="settings-fields"
@@ -913,7 +914,14 @@ function TradeHistory({
             {rows.map((row) => (
               <tr key={row.id}>
                 <td>{new Date(row.time).toLocaleTimeString('pt-BR')}</td>
-                <td>{row.type === 'DIGITEVEN' ? 'Par' : 'Ímpar'}</td>
+                <td>
+                  {{
+                    CALL: 'CALL',
+                    PUT: 'PUT',
+                    DIGITEVEN: 'Par',
+                    DIGITODD: 'Ímpar',
+                  }[row.type]}
+                </td>
                 <td>{money(row.stake, currency)}</td>
                 <td
                   className={
