@@ -32,6 +32,7 @@ import {
   restoreSession,
   signIn,
   type Account,
+  type ContractType,
 } from '../lib/deriv'
 import {
   TradingSession,
@@ -537,6 +538,7 @@ function BotPanel({
   onStop: () => void
   onReview: () => void
 }) {
+  const locked = busy || trade?.mode === 'review'
   const [type, setType] = useState<ContractType | 'AUTO'>('AUTO')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
