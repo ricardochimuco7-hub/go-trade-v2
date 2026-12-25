@@ -2,6 +2,7 @@ import { isParityRunChange } from './parity-strategy.ts'
 import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
+import { recordTradeHistory } from './trade-history.ts'
 
 import {
   SYMBOL,
@@ -580,6 +581,17 @@ export class TradingSession {
       ...this.state.trades,
     ]
     if (strategyId) recordStrategyResult(this.account.account_type, strategyId, result)
+    recordTradeHistory({
+      id,
+      time: sellTime ? sellTime * 1000 : Date.now(),
+      type,
+      stake: price,
+      profit: result,
+      accountType: this.account.account_type,
+      currency: this.account.currency,
+      symbol: this.symbol,
+      ...(strategyId ? { strategyId } : {}),
+    })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
     const step =
       result < 0 && this.state.step < settings.maxSteps
