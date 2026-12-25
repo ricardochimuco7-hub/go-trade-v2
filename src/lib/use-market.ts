@@ -9,6 +9,8 @@ export function useMarket(symbol: string = SYMBOL) {
   )
 
   useEffect(() => {
+    setTicks([])
+    setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
