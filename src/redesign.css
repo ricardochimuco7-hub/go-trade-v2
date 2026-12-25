@@ -313,3 +313,63 @@ body {
   .strategies-page .strategy-rule { transition: none; }
   .strategies-page .strategy-rule:hover { transform: none; }
 }
+
+
+/* Dedicated Go Trade workspaces */
+.section-page { min-height: calc(100vh - 5rem); padding-bottom: 3.5rem; }
+.section-page .section-eyebrow {
+  display: inline-block; margin-bottom: .6rem; color: var(--accent);
+  font: 750 .68rem/1.3 var(--mono); letter-spacing: .14em;
+}
+.section-card { padding: clamp(1rem, 2.6vw, 1.5rem); margin-bottom: 1.1rem; }
+.section-card .panel-heading { margin-bottom: 1.1rem; }
+.risk-warning {
+  display: flex; gap: .9rem; align-items: flex-start; padding: 1.1rem 1.25rem;
+  margin-bottom: 1.1rem; border-color: #40583a;
+  background: linear-gradient(120deg, #1b2c1c, #111b15);
+  color: #d5efc5;
+}
+.risk-warning p { margin-top: .25rem; color: var(--muted); line-height: 1.55; }
+.risk-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.risk-fields .field { min-width: 0; }
+.risk-fields .field > span { display: block; margin-bottom: .35rem; font-weight: 700; }
+.risk-fields .field-hint { display: block; margin-top: .35rem; }
+.risk-actions { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin-top: 1.25rem; }
+.save-confirmation { color: var(--accent); font-size: .8rem; font-weight: 650; }
+.risk-explainer { margin-top: 1.5rem; }
+.risk-explainer > h2 { margin-bottom: .8rem; font: 700 1.25rem var(--display); }
+.risk-explainer-grid, .settings-overview {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem;
+}
+.risk-explainer-grid article, .settings-overview article { padding: 1.1rem; }
+.risk-explainer-grid p, .settings-overview p { margin-top: .45rem; color: var(--muted); font-size: .83rem; line-height: 1.55; }
+.settings-overview { margin-block: 1.1rem; }
+.settings-overview article h2 { margin-top: .8rem; font-size: 1rem; }
+.settings-overview article small { display: block; margin-top: .6rem; color: var(--dim); }
+.settings-overview article a { display: inline-block; margin-top: .8rem; color: var(--accent); font-weight: 700; }
+.history-filters { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.filter-chip {
+  min-height: 38px; padding: .45rem .9rem; border: 1px solid var(--border);
+  border-radius: 999px; color: var(--muted); background: var(--inset); font-weight: 700;
+}
+.filter-chip.is-active { color: #10170e; background: var(--accent); border-color: var(--accent); }
+.history-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1.1rem; }
+.history-summary article { display: grid; gap: .35rem; padding: 1rem; }
+.history-summary article > span { color: var(--muted); font-size: .78rem; }
+.history-summary article > strong { font: 700 1.8rem var(--display); }
+.history-summary article > small { display: flex; align-items: center; gap: .25rem; color: var(--dim); font-size: .7rem; }
+.history-totals { margin-top: 1.1rem; padding: 1.1rem 1.25rem; }
+.history-totals h2 { margin-bottom: .65rem; font-size: 1rem; }
+.history-totals p { display: flex; justify-content: space-between; gap: 1rem; padding-block: .35rem; }
+.section-page .history-panel { margin-top: 0; }
+@media (max-width: 760px) {
+  .risk-explainer-grid, .settings-overview { grid-template-columns: 1fr; }
+  .history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .risk-fields { grid-template-columns: 1fr; }
+  .risk-actions { align-items: stretch; flex-direction: column; }
+  .risk-actions .button { width: 100%; }
+  .history-summary article { padding: .8rem; }
+  .history-summary article > strong { font-size: 1.5rem; }
+}
