@@ -1,6 +1,6 @@
 # Go Trade V2
 
-Painel em português, tema escuro e mobile-first para acompanhar o índice Volatility 100 (R_100) e operar contratos de Par ou Ímpar de 1 tick na Deriv. O bot só começa quando o utilizador configura Take Profit e Stop Loss e carrega explicitamente em **Iniciar bot**. A conta demo é selecionada por padrão.
+Terminal de negociação em português, tema escuro e mobile-first para acompanhar índices de volatilidade e operar contratos de Par ou Ímpar pelo robô/manual, ou CALL/PUT pela IA Híbrida, na Deriv. O bot só começa quando o utilizador configura Take Profit e Stop Loss e carrega explicitamente em **Iniciar bot**. A conta demo é selecionada por padrão.
 
 ## Desenvolvimento local
 
@@ -24,9 +24,26 @@ Abra http://localhost:3000. O login OAuth de produção exige que a URI `https:/
 ## Publicação no Netlify
 
 - Ligue o repositório Git do projeto ao site Netlify existente; este projeto usa TanStack Start e inclui uma rota server-side para trocar o código OAuth.
-- Mantenha o domínio `go-trade-landing.netlify.app` e a Redirect URI OAuth exatamente iguais.
+- Mantenha o domínio oficial `go-trade-v2.netlify.app` e a Redirect URI OAuth exatamente iguais.
 - `netlify.toml` configura Node.js 24 e o comando `vite build`.
 - Depois da publicação, teste login, criação/seleção demo, seleção manual real, desconexão, reconexão e o bot primeiro em demo.
+
+## Estrutura do terminal
+
+- **Painel:** resumo da conta, saldo, lucro da sessão, stake e estado do mercado.
+- **Negociar:** modos Manual, Robô e IA Híbrida, com cotações ao vivo.
+- **Estratégias:** quatro regras iniciais de paridade, criação de regras personalizadas entre 2 e 10 ticks, ativação individual ou combinada e assertividade calculada apenas a partir de operações concluídas.
+- **Gestão de risco:** stake inicial/máxima, multiplicador Martingale, máximo de passos, limite de perdas consecutivas, Take Profit e Stop Loss.
+- **Histórico:** até 500 operações concluídas guardadas localmente, separadas por conta DEMO/REAL e moeda. O histórico local não substitui o extrato oficial da Deriv.
+- **Configurações:** mercado padrão e resumo das preferências guardadas no navegador.
+
+## IA Híbrida
+
+- A análise utiliza cotações reais recebidas da Deriv e compara EMA 9/21, RSI 14 e inclinação recente dos preços.
+- A IA recomenda CALL, PUT ou AGUARDAR; a recomendação exige pelo menos duas leituras técnicas alinhadas.
+- A execução automática começa desativada. Para iniciar, o utilizador tem de marcar a autorização explícita, preencher os limites de risco e confirmar a sessão numa janela de confirmação. Em conta REAL, a confirmação identifica claramente que existe dinheiro real em risco.
+- A IA só considera um sinal associado a um tick novo, evita repetir a mesma cotação e respeita os controlos da sessão: stake máxima, Take Profit, Stop Loss, perdas consecutivas, saldo e paragem manual.
+- Os indicadores técnicos não representam probabilidade de lucro e não garantem vantagem estatística. Teste em DEMO antes de considerar uma conta REAL.
 
 ## Segurança e risco
 
