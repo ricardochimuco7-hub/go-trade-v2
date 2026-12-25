@@ -1,4 +1,5 @@
 import { canProposeNextTrade } from './trading-guards'
+import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle'
 
 import {
   SYMBOL,
@@ -188,7 +189,7 @@ export class TradingSession {
   stop() {
     if (this.state.mode !== 'running') return
     this.stopRequested = true
-    if (!this.order || this.order.kind === 'proposal') {
+    if (stopDisposition(this.order?.kind) === 'stop-now') {
       this.finish({ notice: 'Bot parado manualmente.' })
       return
     }
@@ -266,8 +267,11 @@ export class TradingSession {
           style: 'ticks',
           subscribe: 1,
         })
-        if (this.order?.kind === 'contract')
+        if (this.order?.kind === 'contract') {
+          clearTimeout(this.recovery)
+          this.recovery = undefined
           this.watch(this.order.id, this.order.price)
+        }
         this.heartbeat = setInterval(() => {
           if (Date.now() - lastMessage > 40_000) socket.close()
           else if (socket.readyState === WebSocket.OPEN)
@@ -478,6 +482,7 @@ export class TradingSession {
     } else if (
       order.kind === 'buy' &&
       message.req_id === order.req &&
+      shouldWatchConfirmedBuy(this.state.mode) &&
       message.buy?.contract_id
     ) {
       this.watch(
@@ -486,9 +491,11 @@ export class TradingSession {
       )
     } else if (
       order.kind === 'contract' &&
-      message.proposal_open_contract?.contract_id === order.id &&
-      message.proposal_open_contract.is_sold
+      message.proposal_open_contract?.contract_id === order.id
     ) {
+      clearTimeout(this.recovery)
+      this.recovery = undefined
+      if (!message.proposal_open_contract.is_sold) return
       if (
         message.subscription?.id &&
         this.socket?.readyState === WebSocket.OPEN
