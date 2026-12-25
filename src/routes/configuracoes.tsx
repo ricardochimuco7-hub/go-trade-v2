@@ -17,7 +17,7 @@ function SettingsPage() {
   return <>
     <header className="site-header"><div className="shell header-row">
       <Link className="brand" to="/"><span className="brand-icon"><Settings2 size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
-      <nav aria-label="Navegação principal"><a href="/#painel">Painel</a><a href="/#negociar">Negociar</a><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/configuracoes" className="nav-current">Configurações</Link></nav>
+      <nav aria-label="Navegação principal"><a href="/#painel">Painel</a><a href="/negociar">Negociar</a><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/configuracoes" className="nav-current">Configurações</Link></nav>
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16}/> Painel</Link>
     </div></header>
     <main className="shell dashboard section-page">
