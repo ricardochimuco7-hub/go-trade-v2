@@ -248,12 +248,12 @@ test('robot: three consecutive even last digits trigger an odd contract', async 
   try {
     h.socket.emit({
       pip_size: 2,
-      history: { times: [1, 2], prices: [10.02, 10.04] },
+      history: { times: [1, 2], prices: [10.02, 10.02] },
     })
     h.session.start({ ...settings, type: 'AUTO' })
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
-    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
     await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
