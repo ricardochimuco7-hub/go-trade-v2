@@ -489,8 +489,9 @@ function Dashboard() {
             <section className="panel mode-placeholder" aria-live="polite">
               <span className="mode-kicker">GO TRADE V2 / 03</span>
               <h2>Inteligência Artificial Híbrida</h2>
-              <p>A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros. A execução automática só será permitida depois da tua autorização e da configuração dos limites de risco.</p>
-              <div className="mode-status"><span className="status-dot" />IA híbrida em preparação</div>
+              <p>O motor de análise técnica já está ligado ao mercado selecionado. A leitura compara tendência EMA 9/21, momentum RSI 14 e inclinação recente, explicando os motivos de cada resultado.</p>
+              <div className="mode-status"><span className="status-dot" />Análise técnica ativa · execução desativada</div>
+              <p>A análise aparece no painel Mercado, à esquerda. Nesta fase, a IA apenas observa e recomenda aguardar quando os indicadores não estão alinhados. Não envia ordens nem altera as tuas configurações de risco.</p>
               <button type="button" className="button button-outline mode-return" onClick={() => setActiveMode('robot')}>Voltar ao robô</button>
             </section>
           )}
