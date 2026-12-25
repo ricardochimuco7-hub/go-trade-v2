@@ -1,3 +1,6 @@
+import { canProposeNextTrade } from './trading-guards.ts'
+import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
+
 import {
   SYMBOL,
   DerivHttpError,
@@ -7,7 +10,7 @@ import {
   type Account,
   type ContractType,
   type DerivMessage,
-} from './deriv'
+} from './deriv.ts'
 
 export type Settings = {
   initial: number
@@ -110,12 +113,24 @@ export class TradingSession {
   private settings?: Settings
   private prices: number[] = []
   private activeType?: ContractType
+  private manualType?: ContractType
+  private manualSessionActive = false
+  private stopRequested = false
+  private readonly account: Account
+  private readonly token: string
+  private readonly update: (state: TradingState) => void
+  private readonly symbol: string
 
   constructor(
-    private readonly account: Account,
-    private readonly token: string,
-    private readonly update: (state: TradingState) => void,
+    account: Account,
+    token: string,
+    update: (state: TradingState) => void,
+    symbol: string = SYMBOL,
   ) {
+    this.account = account
+    this.token = token
+    this.update = update
+    this.symbol = symbol
     this.scale = 10 ** currencyDecimals(account.currency)
     this.state = {
       connection: 'connecting',
@@ -141,6 +156,8 @@ export class TradingSession {
     )
       return
     this.settings = settings
+    this.manualSessionActive = false
+    this.stopRequested = false
     this.set({
       mode: 'running',
       stake: settings.initial,
@@ -154,9 +171,33 @@ export class TradingSession {
     this.propose()
   }
 
+  startManual(settings: Settings, type: 'DIGITEVEN' | 'DIGITODD') {
+    if (
+      this.state.mode !== 'idle' ||
+      this.state.connection !== 'ready' ||
+      this.socket?.readyState !== WebSocket.OPEN
+    )
+      return
+    this.settings = settings
+    this.manualType = type
+    this.stopRequested = false
+    const firstManualEntry = !this.manualSessionActive
+    this.manualSessionActive = true
+    this.set({
+      mode: 'running',
+      stake: settings.initial,
+      step: 1,
+      ...(firstManualEntry ? { lossStreak: 0, profit: 0, trades: [] } : {}),
+      error: '',
+      notice: `Entrada manual de ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'} preparada.`,
+    })
+    this.propose()
+  }
+
   stop() {
     if (this.state.mode !== 'running') return
-    if (!this.order || this.order.kind === 'proposal') {
+    this.stopRequested = true
+    if (stopDisposition(this.order?.kind) === 'stop-now') {
       this.finish({ notice: 'Bot parado manualmente.' })
       return
     }
@@ -191,7 +232,9 @@ export class TradingSession {
     this.recovery = undefined
     this.order = undefined
     this.settings = undefined
+    this.stopRequested = false
     this.activeType = undefined
+    this.manualType = undefined
     this.set({ mode: 'idle', ...next })
   }
 
@@ -226,14 +269,17 @@ export class TradingSession {
         this.balanceRequest = ++this.sequence
         send(socket, { balance: 1, subscribe: 1, req_id: this.balanceRequest })
         send(socket, {
-          ticks_history: SYMBOL,
+          ticks_history: this.symbol,
           count: 100,
           end: 'latest',
           style: 'ticks',
           subscribe: 1,
         })
-        if (this.order?.kind === 'contract')
+        if (this.order?.kind === 'contract') {
+          clearTimeout(this.recovery)
+          this.recovery = undefined
           this.watch(this.order.id, this.order.price)
+        }
         this.heartbeat = setInterval(() => {
           if (Date.now() - lastMessage > 40_000) socket.close()
           else if (socket.readyState === WebSocket.OPEN)
@@ -300,13 +346,15 @@ export class TradingSession {
 
   private propose() {
     if (
-      !this.settings ||
-      this.state.stake === null ||
-      this.state.mode !== 'running' ||
-      this.order
+      !canProposeNextTrade(
+        this.state,
+        this.stopRequested,
+        Boolean(this.order),
+        Boolean(this.settings),
+      )
     )
       return
-    const selected = this.selectSignal()
+    const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
       this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
       return
@@ -323,7 +371,7 @@ export class TradingSession {
       currency: this.account.currency,
       duration: 1,
       duration_unit: 't',
-      underlying_symbol: SYMBOL,
+      underlying_symbol: this.symbol,
     })
   }
 
@@ -442,6 +490,7 @@ export class TradingSession {
     } else if (
       order.kind === 'buy' &&
       message.req_id === order.req &&
+      shouldWatchConfirmedBuy(this.state.mode) &&
       message.buy?.contract_id
     ) {
       this.watch(
@@ -450,9 +499,11 @@ export class TradingSession {
       )
     } else if (
       order.kind === 'contract' &&
-      message.proposal_open_contract?.contract_id === order.id &&
-      message.proposal_open_contract.is_sold
+      message.proposal_open_contract?.contract_id === order.id
     ) {
+      clearTimeout(this.recovery)
+      this.recovery = undefined
+      if (!message.proposal_open_contract.is_sold) return
       if (
         message.subscription?.id &&
         this.socket?.readyState === WebSocket.OPEN
@@ -502,7 +553,19 @@ export class TradingSession {
         : settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
 
-    if (profit >= settings.target)
+    if (this.stopRequested) {
+      this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
+      return
+    }
+
+    if (this.manualType) {
+      if (profit >= settings.target)
+        this.finish({ notice: 'Meta de lucro manual atingida. Sessão pausada.' })
+      else if (profit <= -settings.limit)
+        this.finish({ notice: 'Limite de perda manual atingido. Sessão pausada.' })
+      else
+        this.finish({ notice: 'Entrada manual concluída. Escolha PAR ou ÍMPAR para a próxima entrada.' })
+    } else if (profit >= settings.target)
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })

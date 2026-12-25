@@ -11,13 +11,13 @@ pnpm install
 pnpm dev
 ```
 
-Abra http://localhost:3000. O login OAuth de produção exige que a URI `https://go-trade-landing.netlify.app` esteja registada exatamente na aplicação Deriv.
+Abra http://localhost:3000. O login OAuth de produção exige que a URI `https://go-trade-v2.netlify.app` esteja registada exatamente na aplicação Deriv.
 
 ## Configuração obrigatória da aplicação Deriv
 
 1. Confirme que o Client ID em `src/lib/deriv.ts` corresponde à aplicação OAuth registada.
 2. Na configuração da aplicação Deriv, permita os âmbitos `trade` e `account_manage`. O primeiro permite consultar contas e negociar; o segundo permite criar contas Options. Se `account_manage` não estiver autorizado na aplicação, a criação automática da demo será recusada.
-3. Registe exatamente `https://go-trade-landing.netlify.app` como Redirect URI.
+3. Registe exatamente `https://go-trade-v2.netlify.app` como Redirect URI.
 4. O Go Trade consulta primeiro as contas Options existentes. A Deriv normalmente já fornece uma conta demo padrão. Só se não existir uma demo ativa, o Go Trade solicita a criação de uma conta demo USD, grupo `row`.
 5. A conta real nunca é criada silenciosamente: o utilizador tem de carregar em **Solicitar conta real**, confirmar a ação e cumprir a elegibilidade/verificação exigida pela Deriv. A criação não inicia operações.
 
@@ -37,3 +37,24 @@ Abra http://localhost:3000. O login OAuth de produção exige que a URI `https:/
 - A mensagem de markup de 1,5% é condicional. A cobrança só ocorre se a percentagem estiver configurada e aprovada na aplicação Deriv. O código não tenta adicionar markup por parâmetro de proposta. Não publique a aplicação como cobrando markup até confirmar essa configuração no painel de programador da Deriv.
 
 Trading envolve risco de perda, inclusive perda rápida do capital. Teste em demo antes de considerar uma conta real.
+
+
+## Análise técnica e modo IA híbrida
+
+- O painel Mercado calcula uma leitura técnica com EMA 9/21, RSI 14 e inclinação dos últimos 15 ticks, além de classificar a amplitude recente.
+- As três leituras são comparadas e o painel apresenta a confluência e as razões. O resultado é um indicador experimental baseado em regras, não uma previsão, probabilidade de acerto ou garantia de vantagem estatística.
+- Com menos de 30 cotações válidas, a análise recomenda aguardar dados. Quando os critérios não estão alinhados, o viés permanece **AGUARDAR**.
+- A análise não envia ordens, não altera stakes e não ativa execução automática. Os modos Manual e Robô continuam separados e mantêm as respetivas proteções.
+- A leitura de distribuição Par/Ímpar é apenas descritiva; não é usada como sinal preditivo.
+- Valide qualquer alteração primeiro numa conta demo. Trading envolve risco de perda.
+
+
+## Testes automatizados
+
+Executa os testes de análise técnica e das proteções que impedem novas propostas após um pedido de paragem:
+
+```bash
+pnpm run test
+```
+
+O workflow do GitHub executa estes testes juntamente com o build de produção e a validação TypeScript.

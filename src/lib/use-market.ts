@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 
 import { MARKET_SOCKET, SYMBOL, readMessage, send, type Tick } from './deriv'
 
-export function useMarket() {
+export function useMarket(symbol: string = SYMBOL) {
   const [ticks, setTicks] = useState<Tick[]>([])
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>(
     'connecting',
   )
 
   useEffect(() => {
+    setTicks([])
+    setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
@@ -53,9 +55,9 @@ export function useMarket() {
 
       armWatchdog()
       connection.onopen = () => {
-        send(connection, { ticks: SYMBOL, subscribe: 1, req_id: 1 })
+        send(connection, { ticks: symbol, subscribe: 1, req_id: 1 })
         send(connection, {
-          ticks_history: SYMBOL,
+          ticks_history: symbol,
           count: 100,
           end: 'latest',
           style: 'ticks',
@@ -110,7 +112,7 @@ export function useMarket() {
       clearTimeout(watchdog)
       socket?.close()
     }
-  }, [])
+  }, [symbol])
 
   return { ticks, status }
 }

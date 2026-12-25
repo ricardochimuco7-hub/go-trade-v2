@@ -2,6 +2,14 @@
 export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
 export const REDIRECT_URI = 'https://go-trade-v2.netlify.app'
 export const SYMBOL = 'R_100'
+export const VOLATILITY_MARKETS = [
+  { symbol: 'R_10', label: 'Volatility 10 Index' },
+  { symbol: 'R_25', label: 'Volatility 25 Index' },
+  { symbol: 'R_50', label: 'Volatility 50 Index' },
+  { symbol: 'R_75', label: 'Volatility 75 Index' },
+  { symbol: 'R_100', label: 'Volatility 100 Index' },
+] as const
+export type VolatilitySymbol = (typeof VOLATILITY_MARKETS)[number]['symbol']
 export const MARKET_SOCKET =
   'wss://api.derivws.com/trading/v1/options/ws/public'
 const ACCOUNTS_URL = 'https://api.derivws.com/trading/v1/options/accounts'
@@ -185,11 +193,11 @@ export function clearSession() {
 }
 
 export class DerivHttpError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
+  public readonly status: number
+
+  constructor(status: number, message: string) {
     super(message)
+    this.status = status
   }
 }
 
