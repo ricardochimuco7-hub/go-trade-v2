@@ -231,6 +231,7 @@ function Dashboard() {
             <a className="nav-current" href="#painel">
               <LayoutDashboard size={15} aria-hidden="true" /> Painel
             </a>
+            <a href="/estrategias">Estratégias</a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
