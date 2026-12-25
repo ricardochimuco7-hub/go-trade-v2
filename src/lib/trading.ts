@@ -371,7 +371,9 @@ export class TradingSession {
       )
     )
       return
-    const selected = this.manualType ? { type: this.manualType } : this.selectSignal()
+    const selected: { type: ContractType; strategyId?: string } | null = this.manualType
+      ? { type: this.manualType }
+      : this.selectSignal()
     if (!selected) {
       this.set({ notice: 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.' })
       return
