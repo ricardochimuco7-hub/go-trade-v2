@@ -110,6 +110,7 @@ export class TradingSession {
   private settings?: Settings
   private prices: number[] = []
   private activeType?: ContractType
+  private manualType?: ContractType
 
   constructor(
     private readonly account: Account,
@@ -154,6 +155,28 @@ export class TradingSession {
     this.propose()
   }
 
+  startManual(settings: Settings, type: 'DIGITEVEN' | 'DIGITODD') {
+    if (
+      this.state.mode !== 'idle' ||
+      this.state.connection !== 'ready' ||
+      this.socket?.readyState !== WebSocket.OPEN
+    )
+      return
+    this.settings = settings
+    this.manualType = type
+    this.set({
+      mode: 'running',
+      stake: settings.initial,
+      step: 1,
+      lossStreak: 0,
+      profit: 0,
+      trades: [],
+      error: '',
+      notice: `Entrada manual de ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'} preparada.`,
+    })
+    this.propose()
+  }
+
   stop() {
     if (this.state.mode !== 'running') return
     if (!this.order || this.order.kind === 'proposal') {
@@ -192,6 +215,7 @@ export class TradingSession {
     this.order = undefined
     this.settings = undefined
     this.activeType = undefined
+    this.manualType = undefined
     this.set({ mode: 'idle', ...next })
   }
 
@@ -306,7 +330,7 @@ export class TradingSession {
       this.order
     )
       return
-    const selected = this.selectSignal()
+    const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
       this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
       return
@@ -502,7 +526,9 @@ export class TradingSession {
         : settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
 
-    if (profit >= settings.target)
+    if (this.manualType) {
+      this.finish({ notice: 'Operação manual concluída. Escolha PAR ou ÍMPAR para uma nova entrada.' })
+    } else if (profit >= settings.target)
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
