@@ -32,7 +32,6 @@ import {
   restoreSession,
   signIn,
   type Account,
-  type ContractType,
   VOLATILITY_MARKETS,
   type VolatilitySymbol,
 } from '../lib/deriv'
@@ -593,7 +592,7 @@ function BotPanel({
     maxLosses: parseNumber(maxLosses),
     target: parseNumber(target),
     limit: parseNumber(limit),
-    type: 'AUTO',
+    type: 'AUTO' as const,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
