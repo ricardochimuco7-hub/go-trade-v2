@@ -14,6 +14,7 @@ export type ParityStrategy = {
 export type StrategyPerformance = {
   wins: number
   losses: number
+  neutral: number
   completed: number
   accuracy: number | null
 }
@@ -28,7 +29,7 @@ export const DEFAULT_STRATEGIES: ParityStrategy[] = [
 const CONFIG_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
 
-type StoredPerformance = Record<string, Record<string, { wins: number; losses: number }>>
+type StoredPerformance = Record<string, Record<string, { wins: number; losses: number; neutral?: number }>>
 
 export function validateStrategy(strategy: ParityStrategy, existing: ParityStrategy[] = []) {
   const name = strategy.name.trim()
@@ -54,9 +55,9 @@ export function getStrategySignals(
     .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract }))
 }
 
-export function calculatePerformance(wins: number, losses: number): StrategyPerformance {
-  const completed = wins + losses
-  return { wins, losses, completed, accuracy: completed ? (wins / completed) * 100 : null }
+export function calculatePerformance(wins: number, losses: number, neutral = 0): StrategyPerformance {
+  const completed = wins + losses + neutral
+  return { wins, losses, neutral, completed, accuracy: completed ? (wins / completed) * 100 : null }
 }
 
 export function readStrategies(): ParityStrategy[] {
@@ -85,15 +86,16 @@ export function saveStrategies(strategies: ParityStrategy[]) {
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
-  if (typeof localStorage === 'undefined' || profit === 0) return
+  if (typeof localStorage === 'undefined') return
   const all: StoredPerformance = (() => {
     try { return JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance }
     catch { return {} }
   })()
   const account = all[accountType] ?? (all[accountType] = {})
-  const result = account[strategyId] ?? (account[strategyId] = { wins: 0, losses: 0 })
+  const result = account[strategyId] ?? (account[strategyId] = { wins: 0, losses: 0, neutral: 0 })
   if (profit > 0) result.wins += 1
-  else result.losses += 1
+  else if (profit < 0) result.losses += 1
+  else result.neutral = (result.neutral ?? 0) + 1
   localStorage.setItem(PERFORMANCE_KEY, JSON.stringify(all))
 }
 
@@ -102,7 +104,7 @@ export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId
   try {
     const all = JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance
     const result = all[accountType]?.[strategyId]
-    return calculatePerformance(result?.wins ?? 0, result?.losses ?? 0)
+    return calculatePerformance(result?.wins ?? 0, result?.losses ?? 0, result?.neutral ?? 0)
   } catch {
     return calculatePerformance(0, 0)
   }
