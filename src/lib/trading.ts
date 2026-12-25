@@ -1,3 +1,4 @@
+import { getLastDigit, getSequenceSignal } from './parity-strategy.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
@@ -397,17 +398,6 @@ export class TradingSession {
     return 100 - 100 / (1 + gains / losses)
   }
 
-  private currentDigitStreak() {
-    const last = this.lastDigits.at(-1)
-    if (last === undefined) return 0
-    let count = 0
-    for (let index = this.lastDigits.length - 1; index >= 0; index--) {
-      if (this.lastDigits[index] % 2 !== last % 2) break
-      count++
-    }
-    return count
-  }
-
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
     const requested = this.settings.type
@@ -460,7 +450,8 @@ export class TradingSession {
       ) {
         this.lastDigits = message.history.prices
           .slice(-100)
-          .map((price) => Number(Number(price).toFixed(message.pip_size).slice(-1)))
+          .map((price) => getLastDigit(Number(price), message.pip_size!))
+          .filter((digit): digit is number => digit !== null)
         this.lastTickEpoch = message.history.times.at(-1) ?? 0
       }
       if (this.state.mode === 'running' && !this.order) this.propose()
@@ -474,17 +465,16 @@ export class TradingSession {
       const quote = Number(message.tick.quote)
       this.lastTickEpoch = message.tick.epoch
       if (this.prices[this.prices.length - 1] !== quote) this.prices = [...this.prices, quote].slice(-100)
-      const digit = Number(quote.toFixed(message.tick.pip_size).slice(-1))
-      this.lastDigits = [...this.lastDigits, digit].slice(-100)
-      const streak = this.currentDigitStreak()
+      const digit = getLastDigit(quote, message.tick.pip_size)
+      if (digit !== null) this.lastDigits = [...this.lastDigits, digit].slice(-100)
+      const signal = getSequenceSignal(this.lastDigits)
       if (
-        (streak === 3 || streak === 4) &&
+        signal &&
         this.state.mode === 'running' &&
         this.settings?.type === 'AUTO' &&
         !this.manualType
       ) {
-        const opposite = digit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN'
-        this.sequenceSignals.push(opposite)
+        this.sequenceSignals.push(signal)
         if (this.sequenceSignals.length > 10) this.sequenceSignals.shift()
       }
       if (this.state.mode === 'running' && !this.order) this.propose()
