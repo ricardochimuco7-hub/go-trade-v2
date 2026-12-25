@@ -1245,3 +1245,13 @@ figure {
   .strategy-page-actions { flex-direction: column; }
   .strategy-page-actions .button { width: 100%; }
 }
+
+.brand-robot-name {
+  align-self: center;
+  margin-left: .05rem;
+  color: var(--muted);
+  font: 600 .62rem/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  opacity: .78;
+}
