@@ -3,6 +3,7 @@ import { getStrategySignals, readStrategies, recordStrategyResult, type ParitySt
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
+import { selectFreshAiContract, type AiBias } from './ai-execution.ts'
 
 import {
   SYMBOL,
@@ -127,6 +128,9 @@ export class TradingSession {
   private activeType?: ContractType
   private manualType?: ContractType
   private manualSessionActive = false
+  private aiMode = false
+  private aiSignal: { bias: AiBias; epoch: number } = { bias: 'AGUARDAR', epoch: 0 }
+  private lastAiEpoch = 0
   private stopRequested = false
   private readonly account: Account
   private readonly token: string
@@ -161,6 +165,7 @@ export class TradingSession {
   }
 
   start(settings: Settings) {
+    this.aiMode = false
     if (
       this.state.mode !== 'idle' ||
       this.state.connection !== 'ready' ||
@@ -186,6 +191,7 @@ export class TradingSession {
   }
 
   startManual(settings: Settings, type: 'DIGITEVEN' | 'DIGITODD') {
+    this.aiMode = false
     if (
       this.state.mode !== 'idle' ||
       this.state.connection !== 'ready' ||
@@ -208,6 +214,39 @@ export class TradingSession {
       notice: `Entrada manual de ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'} preparada.`,
     })
     this.propose()
+  }
+
+  startAI(settings: Settings) {
+    if (
+      this.state.mode !== 'idle' ||
+      this.state.connection !== 'ready' ||
+      this.socket?.readyState !== WebSocket.OPEN
+    ) return
+    this.settings = settings
+    this.activeStrategies = []
+    this.activeStrategyId = undefined
+    this.manualType = undefined
+    this.manualSessionActive = false
+    this.aiMode = true
+    this.lastAiEpoch = this.aiSignal.epoch
+    this.stopRequested = false
+    this.set({
+      mode: 'running',
+      stake: settings.initial,
+      step: 1,
+      lossStreak: 0,
+      profit: 0,
+      trades: [],
+      error: '',
+      notice: 'Execução IA autorizada. A aguardar uma nova cotação e um sinal confirmado.',
+    })
+    this.propose()
+  }
+
+  updateAiSignal(bias: AiBias, epoch: number) {
+    if (!Number.isFinite(epoch) || epoch <= 0) return
+    this.aiSignal = { bias, epoch }
+    if (this.aiMode && this.state.mode === 'running' && !this.order) this.propose()
   }
 
   stop() {
@@ -253,6 +292,7 @@ export class TradingSession {
     this.activeStrategyId = undefined
     this.activeStrategies = []
     this.manualType = undefined
+    this.aiMode = false
     this.set({ mode: 'idle', ...next })
   }
 
@@ -372,13 +412,23 @@ export class TradingSession {
       )
     )
       return
+    const aiSelection = this.aiMode
+      ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
+      : null
     const selected: { type: ContractType; strategyId?: string } | null = this.manualType
       ? { type: this.manualType }
-      : this.selectSignal()
+      : this.aiMode
+        ? aiSelection
+        : this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.' })
+      this.set({
+        notice: this.aiMode
+          ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
+          : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
+      })
       return
     }
+    if (this.aiMode && aiSelection) this.lastAiEpoch = aiSelection.epoch
     this.activeType = selected.type
     this.activeStrategyId = selected.strategyId
     const req = ++this.sequence
