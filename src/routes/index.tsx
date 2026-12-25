@@ -42,6 +42,7 @@ import {
   type TradingState,
 } from '../lib/trading'
 import { useMarket } from '../lib/use-market'
+import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -470,6 +471,7 @@ function Dashboard() {
             <BotPanel
               symbol={selectedSymbol}
               account={account}
+              accountType={account?.account_type ?? 'demo'}
               trade={trade}
               busy={busy}
               onStart={(settings) => session.current?.start(settings)}
@@ -563,6 +565,7 @@ function Alert({
 function BotPanel({
   symbol,
   account,
+  accountType,
   trade,
   busy,
   onStart,
@@ -571,6 +574,7 @@ function BotPanel({
 }: {
   symbol: VolatilitySymbol
   account: Account | null
+  accountType: 'demo' | 'real'
   trade: TradingState | null
   busy: boolean
   onStart: (settings: Settings) => void
@@ -586,6 +590,8 @@ function BotPanel({
   const [target, setTarget] = useState('')
   const [limit, setLimit] = useState('')
   const [activeField, setActiveField] = useState<string | null>(null)
+  const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
@@ -595,6 +601,7 @@ function BotPanel({
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
+    strategies: enabledStrategies,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -641,6 +648,7 @@ function BotPanel({
   const canStart =
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
+    enabledStrategies.length > 0 &&
     target.trim() !== '' &&
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
@@ -680,19 +688,33 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        <fieldset className="strategy" disabled={locked}>
-          <legend>Estratégia automática · Sequências de 3 e 4</legend>
-          <div className="strategy-sequence">
-            <strong>3 ou 4 últimos dígitos pares seguidos</strong>
-            <span>→ entrada no ÍMPAR</span>
-            <strong>3 ou 4 últimos dígitos ímpares seguidos</strong>
-            <span>→ entrada no PAR</span>
+        <fieldset className="strategy strategy-selector" disabled={locked}>
+          <legend>Estratégias ativas no robô</legend>
+          <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
+          <div className="strategy-select-list">
+            {strategies.map((strategy) => {
+              const performance = readStrategyPerformance(accountType, strategy.id)
+              return (
+                <label className="strategy-select-item" key={strategy.id}>
+                  <input
+                    type="checkbox"
+                    checked={strategy.enabled}
+                    onChange={(event) => {
+                      const next = strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item)
+                      setStrategies(next)
+                      saveStrategies(next)
+                    }}
+                  />
+                  <span className="strategy-select-copy">
+                    <strong>{strategy.name}</strong>
+                    <small>{performance.accuracy === null ? 'Sem dados' : `${performance.accuracy.toFixed(1)}% de assertividade`} · {performance.completed} operações · {accountType === 'demo' ? 'DEMO' : 'REAL'}</small>
+                  </span>
+                </label>
+              )
+            })}
           </div>
-          <p className="field-hint">
-            O robô identifica o último dígito de cada tick. Ao completar 3 resultados
-            iguais em paridade, prepara uma entrada contrária; se a sequência chegar a
-            4, prepara também o segundo sinal. As entradas são processadas uma de cada vez.
-          </p>
+          <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
+          <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
         </fieldset>
         <fieldset
           className="settings-fields"
@@ -813,7 +835,9 @@ function BotPanel({
               ? 'Conecte sua conta Deriv para iniciar.'
               : !target || !limit
                 ? 'Preencha o take profit e o stop loss para iniciar.'
-                : ' '}
+                : enabledStrategies.length === 0
+                  ? 'Ative pelo menos uma estratégia para iniciar.'
+                  : ' '}
           </p>
         )}
       </form>

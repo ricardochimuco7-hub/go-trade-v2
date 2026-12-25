@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
@@ -11,6 +13,32 @@ const rules = [
 ]
 
 function StrategiesPage() {
+  const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const [name, setName] = useState('')
+  const [parity, setParity] = useState<'even' | 'odd'>('even')
+  const [length, setLength] = useState('5')
+  const [error, setError] = useState('')
+  function persist(next: ParityStrategy[]) {
+    setStrategies(next)
+    saveStrategies(next)
+  }
+  function createStrategy(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const sequenceLength = Number(length)
+    const strategy: ParityStrategy = {
+      id: 'custom-' + parity + '-' + sequenceLength + '-' + Date.now(),
+      name: name.trim(),
+      triggerParity: parity,
+      sequenceLength,
+      contract: parity === 'even' ? 'DIGITODD' : 'DIGITEVEN',
+      enabled: true,
+    }
+    const validation = validateStrategy(strategy, strategies)
+    if (validation) { setError(validation); return }
+    persist([...strategies, strategy])
+    setName('')
+    setError('')
+  }
   return (
     <>
       <header className="site-header">
@@ -35,14 +63,14 @@ function StrategiesPage() {
             <h1>Estratégias</h1>
             <p>Regras de sequência para identificar entradas de PAR ou ÍMPAR.</p>
           </div>
-          <span className="strategy-page-status"><span className="status-dot" /> 4 regras definidas</span>
+          <span className="strategy-page-status"><span className="status-dot" /> {strategies.length} estratégias definidas</span>
         </header>
 
         <section className="strategy-intro panel">
           <div className="strategy-intro-icon"><Target size={22} aria-hidden="true" /></div>
           <div>
             <h2>Estratégia de sequência</h2>
-            <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras abaixo pertencem ao mesmo conjunto de estratégia.</p>
+            <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras iniciais podem ser combinadas com novas sequências personalizadas, sem perder o controlo individual de cada uma.</p>
           </div>
         </section>
 
@@ -66,17 +94,47 @@ function StrategiesPage() {
           ))}
         </section>
 
+
+        <section className="panel strategy-builder" aria-labelledby="strategy-builder-heading">
+          <div className="panel-heading">
+            <div className="panel-title"><span className="icon-box"><Plus size={18} /></span><div><h2 id="strategy-builder-heading">Criar estratégias</h2><p>Adiciona regras personalizadas e escolhe quais o robô pode executar.</p></div></div>
+          </div>
+          <form className="strategy-builder-form" onSubmit={createStrategy}>
+            <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: 5 pares → Ímpar" maxLength={48} required /></label>
+            <label>Quantidade consecutiva<input type="number" min="2" max="10" value={length} onChange={(event) => setLength(event.target.value)} required /></label>
+            <label>Observar<select value={parity} onChange={(event) => setParity(event.target.value as 'even' | 'odd')}><option value="even">Pares</option><option value="odd">Ímpares</option></select></label>
+            <p className="strategy-builder-result">Entrada gerada: <strong>{parity === 'even' ? 'ÍMPAR' : 'PAR'}</strong></p>
+            {error && <p className="strategy-builder-error" role="alert">{error}</p>}
+            <button className="button button-primary" type="submit"><Plus size={15} /> Adicionar estratégia</button>
+          </form>
+          <div className="strategy-custom-list">
+            {strategies.map((strategy) => {
+              const demo = readStrategyPerformance('demo', strategy.id)
+              const real = readStrategyPerformance('real', strategy.id)
+              return (
+                <article className="strategy-custom-item" key={strategy.id}>
+                  <label><input type="checkbox" checked={strategy.enabled} onChange={(event) => persist(strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item))} /><strong>{strategy.name}</strong></label>
+                  <span>DEMO: {demo.accuracy === null ? 'Sem dados' : demo.accuracy.toFixed(1) + '%'} · {demo.completed} operações</span>
+                  <span>REAL: {real.accuracy === null ? 'Sem dados' : real.accuracy.toFixed(1) + '%'} · {real.completed} operações</span>
+                  {!strategy.builtIn && <button type="button" className="strategy-delete" onClick={() => persist(strategies.filter((item) => item.id !== strategy.id))}><Trash2 size={14} /> Remover</button>}
+                </article>
+              )
+            })}
+          </div>
+          <p className="field-hint">As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
+        </section>
+
         <section className="strategy-flow panel">
           <div className="panel-heading">
             <div className="panel-title">
               <span className="icon-box"><Layers3 size={18} aria-hidden="true" /></span>
-              <div><h2>Como o conjunto trabalha</h2><p>Fluxo de leitura da sequência</p></div>
+              <div><h2>Como o conjunto trabalha</h2><p>Fluxo de seleção e leitura das regras</p></div>
             </div>
           </div>
           <div className="strategy-flow-steps">
             <div><span>01</span><strong>Observar</strong><p>Receber o último dígito de cada cotação.</p></div>
             <div><span>02</span><strong>Contar</strong><p>Contabilizar dígitos pares ou ímpares consecutivos.</p></div>
-            <div><span>03</span><strong>Identificar</strong><p>Reconhecer o gatilho de 3 ou 4 ocorrências.</p></div>
+            <div><span>03</span><strong>Identificar</strong><p>Reconhecer o comprimento configurado para cada estratégia.</p></div>
             <div><span>04</span><strong>Executar</strong><p>Enviar a entrada correspondente pelo motor de negociação, respeitando os limites da sessão.</p></div>
           </div>
         </section>
