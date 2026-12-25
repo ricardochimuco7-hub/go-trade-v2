@@ -43,6 +43,8 @@ import {
 } from '../lib/trading'
 import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
+import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
+import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -74,7 +76,7 @@ function money(
 }
 
 function Dashboard() {
-  const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>('R_100')
+  const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const market = useMarket(selectedSymbol)
   const aiAnalysis = analyzeMarket(market.ticks)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
@@ -232,13 +234,12 @@ function Dashboard() {
             <small className="brand-robot-name">Camila</small>
           </a>
           <nav aria-label="Navegação principal">
-            <a className="nav-current" href="#painel">
-              <LayoutDashboard size={15} aria-hidden="true" /> Painel
-            </a>
+            <a className="nav-current" href="/#painel"><LayoutDashboard size={15} aria-hidden="true" /> Painel</a>
+            <a href="/#negociar">Negociar</a>
             <a href="/estrategias">Estratégias</a>
-            <a href="#historico">
-              <History size={16} aria-hidden="true" /> Histórico
-            </a>
+            <a href="/risco">Gestão de risco</a>
+            <a href="/historico"><History size={16} aria-hidden="true" /> Histórico</a>
+            <a href="/configuracoes"><Settings2 size={15} aria-hidden="true" /> Configurações</a>
           </nav>
           {token ? (
             <button
@@ -409,6 +410,7 @@ function Dashboard() {
                       if (VOLATILITY_MARKETS.some((item) => item.symbol === next)) {
                         setTrade(null)
                         setSelectedSymbol(next)
+                         saveDefaultMarket(next)
                       }
                     }}
                   >
@@ -467,7 +469,7 @@ function Dashboard() {
           />
         </section>
 
-        <div className="workspace">
+        <div id="negociar" className="workspace">
           <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
           {activeMode === 'robot' ? (
             <BotPanel
@@ -623,16 +625,20 @@ function BotPanel({
   onReview: () => void
 }) {
   const locked = busy || trade?.mode === 'review'
-  const [initial, setInitial] = useState('0,35')
-  const [multiplier, setMultiplier] = useState('2,2')
-  const [maxSteps, setMaxSteps] = useState('5')
-  const [maxStake, setMaxStake] = useState('5,00')
-  const [maxLosses, setMaxLosses] = useState('3')
-  const [target, setTarget] = useState('')
-  const [limit, setLimit] = useState('')
+  const [savedRisk] = useState(() => readRiskSettings())
+  const [initial, setInitial] = useState(savedRisk.initial)
+  const [multiplier, setMultiplier] = useState(savedRisk.multiplier)
+  const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
+  const [maxStake, setMaxStake] = useState(savedRisk.maxStake)
+  const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
+  const [target, setTarget] = useState(savedRisk.target)
+  const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
+  useEffect(() => {
+    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
