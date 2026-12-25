@@ -1295,3 +1295,26 @@ figure {
   .strategy-builder-form { grid-template-columns: 1fr; }
   .strategy-builder-form button { width: 100%; }
 }
+
+
+/* Live technical analysis panel for the hybrid AI mode. */
+.ai-analysis-panel { align-items: stretch; justify-content: flex-start; gap: 1rem; }
+.ai-analysis-panel .panel-heading { width: 100%; align-items: flex-start; }
+.ai-analysis-panel .panel-heading h2 { margin-top: .45rem; }
+.ai-analysis-panel .panel-heading p { margin-top: .45rem; color: var(--muted); line-height: 1.55; }
+.ai-analysis-metrics { width: 100%; margin: 0; }
+.ai-analysis-metrics .metric { min-width: 0; }
+.ai-analysis-panel .mode-status { margin-top: 0; }
+.ai-analysis-details { width: 100%; padding: 1rem; border: 1px solid var(--border); border-radius: 10px; background: rgba(10, 14, 9, .28); }
+.ai-analysis-details h3 { margin: 0 0 .55rem; font-size: .9rem; }
+.ai-analysis-details ul { display: grid; gap: .4rem; margin: 0 0 1rem; padding-left: 1.2rem; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.ai-analysis-indicators { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.ai-analysis-indicator { display: grid; gap: .28rem; min-width: 0; padding: .75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.ai-analysis-indicator span { color: var(--muted); font-size: .72rem; }
+.ai-analysis-indicator strong { font-size: .88rem; }
+.ai-analysis-indicator small { color: var(--dim); font-size: .68rem; line-height: 1.35; }
+.ai-analysis-panel > .field-hint { max-width: 48rem; }
+@media (max-width: 620px) {
+  .ai-analysis-panel .panel-heading { flex-direction: column; }
+  .ai-analysis-indicators { grid-template-columns: 1fr; }
+}
