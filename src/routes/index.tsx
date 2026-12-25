@@ -680,17 +680,17 @@ function BotPanel({
 
       <form onSubmit={submit} noValidate>
         <fieldset className="strategy" disabled={locked}>
-          <legend>Estratégia automática · Sequência de 3</legend>
+          <legend>Estratégia automática · Sequências de 3 e 4</legend>
           <div className="strategy-sequence">
-            <strong>3 últimos dígitos pares seguidos</strong>
+            <strong>3 ou 4 últimos dígitos pares seguidos</strong>
             <span>→ entrada no ÍMPAR</span>
-            <strong>3 últimos dígitos ímpares seguidos</strong>
+            <strong>3 ou 4 últimos dígitos ímpares seguidos</strong>
             <span>→ entrada no PAR</span>
           </div>
           <p className="field-hint">
-            O robô identifica o último dígito de cada tick, aguarda três resultados
-            consecutivos da mesma paridade e prepara uma única entrada contrária.
-            Depois reinicia a contagem para procurar a próxima sequência.
+            O robô identifica o último dígito de cada tick. Ao completar 3 resultados
+            iguais em paridade, prepara uma entrada contrária; se a sequência chegar a
+            4, prepara também o segundo sinal. As entradas são processadas uma de cada vez.
           </p>
         </fieldset>
         <fieldset
