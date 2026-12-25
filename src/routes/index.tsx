@@ -42,6 +42,7 @@ import {
   type TradingState,
 } from '../lib/trading'
 import { useMarket } from '../lib/use-market'
+import { analyzeMarket } from '../lib/ai-analysis'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -75,6 +76,7 @@ function money(
 function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>('R_100')
   const market = useMarket(selectedSymbol)
+  const aiAnalysis = analyzeMarket(market.ticks)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
@@ -489,12 +491,51 @@ function Dashboard() {
               onReview={() => session.current?.acknowledgeReview()}
             />
           ) : (
-            <section className="panel mode-placeholder" aria-live="polite">
-              <span className="mode-kicker">GO TRADE V2 / 03</span>
-              <h2>Inteligência Artificial Híbrida</h2>
-              <p>O motor de análise técnica já está ligado ao mercado selecionado. A leitura compara tendência EMA 9/21, momentum RSI 14 e inclinação recente, explicando os motivos de cada resultado.</p>
-              <div className="mode-status"><span className="status-dot" />Análise técnica ativa · execução desativada</div>
-              <p>A análise aparece no painel Mercado, à esquerda. Nesta fase, a IA apenas observa e recomenda aguardar quando os indicadores não estão alinhados. Não envia ordens nem altera as tuas configurações de risco.</p>
+            <section className="panel mode-placeholder ai-analysis-panel" aria-live="polite">
+              <div className="panel-heading">
+                <div>
+                  <span className="mode-kicker">GO TRADE V2 / 03</span>
+                  <h2>Inteligência Artificial Híbrida</h2>
+                  <p>Análise em tempo real de {selectedSymbol}, com base nas cotações recebidas da Deriv.</p>
+                </div>
+                <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}>
+                  <span className="status-dot" />
+                  {market.status === 'live' ? 'Dados ao vivo' : market.status === 'retrying' ? 'A reconectar' : 'A recolher dados'}
+                </span>
+              </div>
+
+              <div className="metrics ai-analysis-metrics">
+                <Metric icon={Activity} label="Tendência" value={aiAnalysis.regime === 'alta' ? 'Alta' : aiAnalysis.regime === 'baixa' ? 'Baixa' : aiAnalysis.regime === 'lateral' ? 'Lateral' : 'A aguardar'} description="EMA 9 comparada com EMA 21" />
+                <Metric icon={ChartNoAxesColumnIncreasing} label="RSI 14" value={aiAnalysis.rsi === null ? '—' : aiAnalysis.rsi.toFixed(1)} description="Indicador de momentum (0–100)" />
+                <Metric icon={Layers} label="Confluência" value={`${aiAnalysis.confluence}/3`} description="Leituras técnicas alinhadas" />
+                <Metric icon={Activity} label="Volatilidade" value={aiAnalysis.volatility === 'indisponível' ? '—' : aiAnalysis.volatility === 'elevada' ? 'Elevada' : aiAnalysis.volatility === 'moderada' ? 'Moderada' : 'Baixa'} description="Amplitude média dos últimos ticks" />
+              </div>
+
+              <div className="mode-status">
+                <span className="status-dot" />
+                {aiAnalysis.bias === 'AGUARDAR' ? 'RECOMENDAÇÃO: AGUARDAR' : `SINAL TÉCNICO: ${aiAnalysis.bias}`}
+                <span>·</span>
+                {market.ticks.length} cotações disponíveis
+              </div>
+
+              <div className="ai-analysis-details">
+                <h3>Porque foi gerada esta leitura?</h3>
+                <ul>
+                  {aiAnalysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+                <h3>Comparação dos indicadores</h3>
+                <div className="ai-analysis-indicators">
+                  {aiAnalysis.strategies.map((item) => (
+                    <div className="ai-analysis-indicator" key={item.name}>
+                      <span>{item.name}</span>
+                      <strong>{item.reading}</strong>
+                      <small>{item.aligned === null ? 'Dados insuficientes' : item.aligned ? 'Alinhado com a leitura' : 'Sem confirmação'}</small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <p className="field-hint">A IA está em modo de análise e recomendação. Este sinal não é uma probabilidade de lucro nem garante o próximo dígito. A execução automática permanece desativada nesta etapa; nenhuma ordem é enviada pela IA.</p>
               <button type="button" className="button button-outline mode-return" onClick={() => setActiveMode('robot')}>Voltar ao robô</button>
             </section>
           )}
