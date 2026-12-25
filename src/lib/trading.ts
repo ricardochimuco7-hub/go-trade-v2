@@ -1,5 +1,5 @@
-import { canProposeNextTrade } from './trading-guards'
-import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle'
+import { canProposeNextTrade } from './trading-guards.ts'
+import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
 import {
   SYMBOL,
@@ -10,7 +10,7 @@ import {
   type Account,
   type ContractType,
   type DerivMessage,
-} from './deriv'
+} from './deriv.ts'
 
 export type Settings = {
   initial: number
