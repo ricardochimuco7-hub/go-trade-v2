@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleDot, Layers3, ShieldCheck, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target } from 'lucide-react'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
