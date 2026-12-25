@@ -399,15 +399,15 @@ export class TradingSession {
 
     if (parity === this.lastParity) this.parityStreak += 1
     else {
+      // Signals belong to the parity run that produced them. Discard any
+      // unconsumed signal when that run ends so stale entries are never traded.
+      if (this.lastParity !== null) this.pendingParitySignals = []
       this.lastParity = parity
       this.parityStreak = 1
     }
 
     const signal = getSequenceSignal(parity, this.parityStreak)
-    if (signal) {
-      this.pendingParitySignals.push(signal)
-      if (this.pendingParitySignals.length > 10) this.pendingParitySignals.shift()
-    }
+    if (signal) this.pendingParitySignals.push(signal)
   }
 
   private resetParitySequence() {
