@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -44,13 +45,14 @@ function StrategiesPage() {
       <header className="site-header">
         <div className="shell header-row">
           <Link className="brand" to="/" aria-label="Go Trade, voltar ao painel">
-            <span className="brand-icon"><Layers3 size={20} strokeWidth={2.5} aria-hidden="true" /></span>
+            <span className="brand-icon"><BrandMark /></span>
             <span>Go<span className="brand-accent"> Trade</span></span>
             <small className="brand-robot-name">Camila</small>
           </Link>
           <nav aria-label="Navegação principal">
-            <Link to="/">Painel</Link>
+            <Link to="/">Painel</Link><a href="/negociar">Negociar</a>
             <Link to="/estrategias" className="nav-current"><Target size={15} aria-hidden="true" /> Estratégias</Link>
+            <Link to="/risco">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/configuracoes">Configurações</Link>
           </nav>
           <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao painel</Link>
         </div>

@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/brand-mark'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Activity,
@@ -43,6 +44,8 @@ import {
 } from '../lib/trading'
 import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
+import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
+import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -73,11 +76,12 @@ function money(
   return `${value < 0 ? '−' : value > 0 && signed ? '+' : ''}${absolute}`
 }
 
-function Dashboard() {
-  const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>('R_100')
+export function Dashboard() {
+  const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const market = useMarket(selectedSymbol)
   const aiAnalysis = analyzeMarket(market.ticks)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
+  const [aiExecutionAuthorized, setAiExecutionAuthorized] = useState(false)
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
   const [authError, setAuthError] = useState('')
@@ -162,6 +166,19 @@ function Dashboard() {
     }
   }, [account, token, selectedSymbol])
 
+  useEffect(() => {
+    setAiExecutionAuthorized(false)
+  }, [account?.account_id, selectedSymbol])
+
+  useEffect(() => {
+    if (activeMode !== 'ai') setAiExecutionAuthorized(false)
+  }, [activeMode])
+
+  useEffect(() => {
+    const latestTick = market.ticks.at(-1)
+    if (latestTick) session.current?.updateAiSignal(aiAnalysis.bias, latestTick.epoch)
+  }, [aiAnalysis.bias, market.ticks])
+
   async function enter() {
     setAuthError('')
     setCheckingLogin(true)
@@ -218,27 +235,19 @@ function Dashboard() {
       <header className="site-header">
         <div className="shell header-row">
           <a className="brand" href="#painel" aria-label="Go Trade, painel">
-            <span className="brand-icon">
-              <Zap
-                size={20}
-                strokeWidth={2.5}
-                fill="currentColor"
-                aria-hidden="true"
-              />
-            </span>
+<span className="brand-icon"><BrandMark /></span>
             <span>
               Go<span className="brand-accent"> Trade</span>
             </span>
             <small className="brand-robot-name">Camila</small>
           </a>
           <nav aria-label="Navegação principal">
-            <a className="nav-current" href="#painel">
-              <LayoutDashboard size={15} aria-hidden="true" /> Painel
-            </a>
+            <a className="nav-current" href="/#painel"><LayoutDashboard size={15} aria-hidden="true" /> Painel</a>
+            <a href="/negociar">Negociar</a>
             <a href="/estrategias">Estratégias</a>
-            <a href="#historico">
-              <History size={16} aria-hidden="true" /> Histórico
-            </a>
+            <a href="/risco">Gestão de risco</a>
+            <a href="/historico"><History size={16} aria-hidden="true" /> Histórico</a>
+            <a href="/configuracoes"><Settings2 size={15} aria-hidden="true" /> Configurações</a>
           </nav>
           {token ? (
             <button
@@ -409,6 +418,7 @@ function Dashboard() {
                       if (VOLATILITY_MARKETS.some((item) => item.symbol === next)) {
                         setTrade(null)
                         setSelectedSymbol(next)
+                         saveDefaultMarket(next)
                       }
                     }}
                   >
@@ -467,7 +477,7 @@ function Dashboard() {
           />
         </section>
 
-        <div className="workspace">
+        <div id="negociar" className="workspace">
           <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
           {activeMode === 'robot' ? (
             <BotPanel
@@ -535,7 +545,28 @@ function Dashboard() {
                 </div>
               </div>
 
-              <p className="field-hint">A IA está em modo de análise e recomendação. Este sinal não é uma probabilidade de lucro nem garante o próximo dígito. A execução automática permanece desativada nesta etapa; nenhuma ordem é enviada pela IA.</p>
+              <p className="field-hint">A análise não representa probabilidade de lucro. A IA só poderá enviar ordens CALL/PUT depois de ativares a autorização abaixo e confirmares a operação. Cada sessão continua sujeita ao take profit, stop loss, stake máxima e limite de perdas.</p>
+              <label className="ai-execution-authorization">
+                <input type="checkbox" checked={aiExecutionAuthorized} disabled={busy || trade?.mode === 'review'} onChange={(event) => setAiExecutionAuthorized(event.target.checked)} />
+                <span><strong>Autorizo a execução automática pela IA nesta sessão.</strong><small>Compreendo que a IA poderá enviar operações na conta selecionada. A autorização é cancelada ao mudar de conta ou mercado.</small></span>
+              </label>
+              <BotPanel
+                symbol={selectedSymbol}
+                account={account}
+                accountType={account?.account_type ?? 'demo'}
+                trade={trade}
+                busy={busy}
+                aiMode
+                aiAuthorized={aiExecutionAuthorized}
+                onStart={(settings) => {
+                  if (!aiExecutionAuthorized || !account) return
+                  const accountLabel = account.account_type === 'real' ? 'CONTA REAL — dinheiro real em risco' : 'conta DEMO'
+                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
+                  if (approved) session.current?.startAI(settings)
+                }}
+                onStop={() => session.current?.stop()}
+                onReview={() => session.current?.acknowledgeReview()}
+              />
               <button type="button" className="button button-outline mode-return" onClick={() => setActiveMode('robot')}>Voltar ao robô</button>
             </section>
           )}
@@ -612,6 +643,8 @@ function BotPanel({
   onStart,
   onStop,
   onReview,
+  aiMode = false,
+  aiAuthorized = false,
 }: {
   symbol: VolatilitySymbol
   account: Account | null
@@ -621,18 +654,24 @@ function BotPanel({
   onStart: (settings: Settings) => void
   onStop: () => void
   onReview: () => void
+  aiMode?: boolean
+  aiAuthorized?: boolean
 }) {
   const locked = busy || trade?.mode === 'review'
-  const [initial, setInitial] = useState('0,35')
-  const [multiplier, setMultiplier] = useState('2,2')
-  const [maxSteps, setMaxSteps] = useState('5')
-  const [maxStake, setMaxStake] = useState('5,00')
-  const [maxLosses, setMaxLosses] = useState('3')
-  const [target, setTarget] = useState('')
-  const [limit, setLimit] = useState('')
+  const [savedRisk] = useState(() => readRiskSettings())
+  const [initial, setInitial] = useState(savedRisk.initial)
+  const [multiplier, setMultiplier] = useState(savedRisk.multiplier)
+  const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
+  const [maxStake, setMaxStake] = useState(savedRisk.maxStake)
+  const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
+  const [target, setTarget] = useState(savedRisk.target)
+  const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
+  useEffect(() => {
+    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
@@ -689,7 +728,7 @@ function BotPanel({
   const canStart =
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
-    enabledStrategies.length > 0 &&
+    (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
     target.trim() !== '' &&
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
@@ -715,8 +754,8 @@ function BotPanel({
             <Settings2 size={19} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="bot-heading">Configuração do bot</h2>
-            <p>{symbol} · Duração de 1 tick</p>
+            <h2 id="bot-heading">{aiMode ? "Configuração de execução IA" : "Configuração do bot"}</h2>
+            <p>{symbol} · {aiMode ? "CALL/PUT por sinal técnico" : "Duração de 1 tick"}</p>
           </div>
         </div>
         <span
@@ -729,7 +768,7 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        <fieldset className="strategy strategy-selector" disabled={locked}>
+        {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
           <legend>Estratégias ativas no robô</legend>
           <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
           <div className="strategy-select-list">
@@ -756,7 +795,7 @@ function BotPanel({
           </div>
           <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
-        </fieldset>
+        </fieldset>}
         <fieldset
           className="settings-fields"
           disabled={locked}
@@ -866,8 +905,7 @@ function BotPanel({
             type="submit"
             disabled={!canStart}
           >
-            <Play size={16} fill="currentColor" aria-hidden="true" /> Iniciar
-            bot
+            <Play size={16} fill="currentColor" aria-hidden="true" /> {aiMode ? "Iniciar execução IA" : "Iniciar bot"}
           </button>
         )}
         {!busy && trade?.mode !== 'review' && (
@@ -876,9 +914,11 @@ function BotPanel({
               ? 'Conecte sua conta Deriv para iniciar.'
               : !target || !limit
                 ? 'Preencha o take profit e o stop loss para iniciar.'
-                : enabledStrategies.length === 0
-                  ? 'Ative pelo menos uma estratégia para iniciar.'
-                  : ' '}
+                : aiMode && !aiAuthorized
+                  ? 'Ative a autorização explícita da IA antes de iniciar.'
+                  : !aiMode && enabledStrategies.length === 0
+                    ? 'Ative pelo menos uma estratégia para iniciar.'
+                    : ' '}
           </p>
         )}
       </form>
