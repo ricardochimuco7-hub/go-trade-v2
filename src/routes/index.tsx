@@ -818,7 +818,12 @@ function ManualPanel({
   const [limit, setLimit] = useState('2,00')
   const ready = trade?.connection === 'ready' && trade.mode === 'idle'
   const values = [parseNumber(stake), parseNumber(target), parseNumber(limit)]
-  const valid = values.every((value) => Number.isFinite(value) && value > 0)
+  const decimals = currencyDecimals(account?.currency ?? 'USD')
+  const validMoney = (value: number) => {
+    const units = Math.round(value * 10 ** decimals)
+    return value > 0 && Number.isSafeInteger(units) && units / 10 ** decimals === value
+  }
+  const valid = values.every(validMoney) && values[0] <= (trade?.balance ?? account?.balance ?? 0)
   const settings: Settings = {
     initial: values[0],
     multiplier: 1,
@@ -847,7 +852,7 @@ function ManualPanel({
         <Field id="manual-limit" label="Stop loss da sessão" value={limit} set={setLimit} suffix={account?.currency} error="" onFocus={() => undefined} />
       </div>
       <p className="field-hint">Cada toque envia apenas uma entrada. PAR e ÍMPAR são independentes; não existe repetição automática nem Martingale neste modo.</p>
-      <p className="bot-note">Proteção por entrada: stake máxima igual à stake definida. Take profit e stop loss limitam a sessão manual.</p>
+      <p className="bot-note">Proteção por entrada: stake máxima igual à stake definida. Take profit e stop loss limitam o resultado acumulado da sessão manual.</p>
       {trade?.error && <Alert>{trade.error}</Alert>}
       {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
       {trade?.mode === 'review' ? (
