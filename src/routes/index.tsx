@@ -75,7 +75,7 @@ function money(
   return `${value < 0 ? '−' : value > 0 && signed ? '+' : ''}${absolute}`
 }
 
-function Dashboard() {
+export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const market = useMarket(selectedSymbol)
   const aiAnalysis = analyzeMarket(market.ticks)
@@ -235,7 +235,7 @@ function Dashboard() {
           </a>
           <nav aria-label="Navegação principal">
             <a className="nav-current" href="/#painel"><LayoutDashboard size={15} aria-hidden="true" /> Painel</a>
-            <a href="/#negociar">Negociar</a>
+            <a href="/negociar">Negociar</a>
             <a href="/estrategias">Estratégias</a>
             <a href="/risco">Gestão de risco</a>
             <a href="/historico"><History size={16} aria-hidden="true" /> Histórico</a>
