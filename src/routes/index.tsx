@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/brand-mark'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Activity,
@@ -234,14 +235,7 @@ export function Dashboard() {
       <header className="site-header">
         <div className="shell header-row">
           <a className="brand" href="#painel" aria-label="Go Trade, painel">
-            <span className="brand-icon">
-              <Zap
-                size={20}
-                strokeWidth={2.5}
-                fill="currentColor"
-                aria-hidden="true"
-              />
-            </span>
+<span className="brand-icon"><BrandMark /></span>
             <span>
               Go<span className="brand-accent"> Trade</span>
             </span>
