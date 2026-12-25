@@ -1,4 +1,5 @@
-import { getSequenceSignal, isParityRunChange } from './parity-strategy.ts'
+import { isParityRunChange } from './parity-strategy.ts'
+import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
@@ -22,6 +23,7 @@ export type Settings = {
   target: number
   limit: number
   type: ContractType | 'AUTO'
+  strategies?: ParityStrategy[]
 }
 
 type Trade = {
@@ -30,6 +32,7 @@ type Trade = {
   type: ContractType
   stake: number
   profit: number
+  strategyId?: string
 }
 
 export type TradingState = {
@@ -46,8 +49,8 @@ export type TradingState = {
 }
 
 type Order =
-  | { kind: 'proposal' | 'buy'; req: number; type: ContractType }
-  | { kind: 'contract'; req: number; id: number; price: number; type: ContractType }
+  | { kind: 'proposal' | 'buy'; req: number; type: ContractType; strategyId?: string }
+  | { kind: 'contract'; req: number; id: number; price: number; type: ContractType; strategyId?: string }
 
 const NETWORK_STOP =
   'A conexão caiu. O bot foi pausado e precisa ser iniciado novamente.'
@@ -116,7 +119,9 @@ export class TradingSession {
   private pipSize: number | null = null
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
-  private pendingParitySignals: ContractType[] = []
+  private pendingParitySignals: { strategyId: string; type: ContractType }[] = []
+  private activeStrategies: ParityStrategy[] = []
+  private activeStrategyId?: string
   private sequenceInitialized = false
   private activeType?: ContractType
   private manualType?: ContractType
@@ -162,6 +167,7 @@ export class TradingSession {
     )
       return
     this.settings = settings
+    this.activeStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     this.resetParitySequence()
     this.manualSessionActive = false
     this.stopRequested = false
@@ -186,6 +192,8 @@ export class TradingSession {
     )
       return
     this.settings = settings
+    this.activeStrategies = []
+    this.activeStrategyId = undefined
     this.manualType = type
     this.stopRequested = false
     const firstManualEntry = !this.manualSessionActive
@@ -241,6 +249,8 @@ export class TradingSession {
     this.settings = undefined
     this.stopRequested = false
     this.activeType = undefined
+    this.activeStrategyId = undefined
+    this.activeStrategies = []
     this.manualType = undefined
     this.set({ mode: 'idle', ...next })
   }
@@ -361,20 +371,21 @@ export class TradingSession {
       )
     )
       return
-    const selected = this.manualType ?? this.selectSignal()
+    const selected = this.manualType ? { type: this.manualType } : this.selectSignal()
     if (!selected) {
       this.set({ notice: 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.' })
       return
     }
-    this.activeType = selected
+    this.activeType = selected.type
+    this.activeStrategyId = selected.strategyId
     const req = ++this.sequence
-    this.order = { kind: 'proposal', req, type: selected }
-    this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected)}. A solicitar proposta.` })
+    this.order = { kind: 'proposal', req, type: selected.type, strategyId: selected.strategyId }
+    this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected.type)}. A solicitar proposta.` })
     this.request(req, {
       proposal: 1,
       amount: this.state.stake,
       basis: 'stake',
-      contract_type: selected,
+      contract_type: selected.type,
       currency: this.account.currency,
       duration: 1,
       duration_unit: 't',
@@ -406,8 +417,8 @@ export class TradingSession {
       this.parityStreak = 1
     }
 
-    const signal = getSequenceSignal(parity, this.parityStreak)
-    if (signal) this.pendingParitySignals.push(signal)
+    const signals = getStrategySignals(parity, this.parityStreak, this.activeStrategies)
+    this.pendingParitySignals.push(...signals)
   }
 
   private resetParitySequence() {
@@ -416,16 +427,17 @@ export class TradingSession {
     this.pendingParitySignals = []
     this.sequenceInitialized = this.pipSize !== null
     if (!this.sequenceInitialized) return
-    for (const quote of this.prices.slice(-2)) this.observeParity(quote)
+    const maxSequence = Math.max(2, ...this.activeStrategies.map((strategy) => strategy.sequenceLength))
+    for (const quote of this.prices.slice(-maxSequence + 1)) this.observeParity(quote)
   }
 
-  private selectSignal(): ContractType | null {
+  private selectSignal(): { strategyId: string; type: ContractType } | null {
     return this.pendingParitySignals.shift() ?? null
   }
 
   private watch(id: number, price: number) {
     const req = ++this.sequence
-    this.order = { kind: 'contract', id, req, price, type: this.activeType ?? 'CALL' }
+    this.order = { kind: 'contract', id, req, price, type: this.activeType ?? 'CALL', strategyId: this.activeStrategyId }
     this.request(req, {
       proposal_open_contract: 1,
       contract_id: id,
@@ -504,7 +516,7 @@ export class TradingSession {
       this.state.mode === 'running'
     ) {
       const req = ++this.sequence
-      this.order = { kind: 'buy', req, type: order.type }
+      this.order = { kind: 'buy', req, type: order.type, strategyId: order.strategyId }
       this.request(req, { buy: message.proposal.id, price: this.state.stake })
     } else if (
       order.kind === 'buy' &&
@@ -558,9 +570,11 @@ export class TradingSession {
         type,
         stake: price,
         profit: result,
+        ...(this.activeStrategyId ? { strategyId: this.activeStrategyId } : {}),
       },
       ...this.state.trades,
     ]
+    if (this.activeStrategyId) recordStrategyResult(this.account.account_type, this.activeStrategyId, result)
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
     const step =
       result < 0 && this.state.step < settings.maxSteps
