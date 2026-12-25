@@ -1,7 +1,7 @@
 import { Activity, Radio } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { type Tick } from '../lib/deriv'
+import { VOLATILITY_MARKETS, type Tick, type VolatilitySymbol } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
 
 const number = (value: number, decimals: number) =>
@@ -37,7 +37,8 @@ export function MarketStatus({
   )
 }
 
-export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: string }) {
+export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: VolatilitySymbol }) {
+  const marketName = VOLATILITY_MARKETS.find((market) => market.symbol === symbol)?.label ?? symbol
   const latest = ticks.at(-1)
   const evens = ticks.filter((tick) => lastDigit(tick) % 2 === 0).length
   const even = ticks.length ? Math.round((evens * 1000) / ticks.length) / 10 : 0
@@ -51,7 +52,7 @@ export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: string }
           </span>
           <div>
             <h2 id="market-heading">Mercado</h2>
-            <p>{symbol === 'R_10' ? 'Volatility 10 Index' : symbol === 'R_25' ? 'Volatility 25 Index' : symbol === 'R_50' ? 'Volatility 50 Index' : symbol === 'R_75' ? 'Volatility 75 Index' : 'Volatility 100 Index'}</p>
+            <p>{marketName}</p>
           </div>
         </div>
         <span className="instrument">{symbol}</span>
@@ -110,7 +111,7 @@ export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: string }
   )
 }
 
-function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: string }) {
+function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: VolatilitySymbol }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const first = ticks[0]
