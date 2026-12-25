@@ -165,13 +165,13 @@ export class TradingSession {
   }
 
   start(settings: Settings) {
-    this.aiMode = false
     if (
       this.state.mode !== 'idle' ||
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     )
       return
+    this.aiMode = false
     this.settings = settings
     this.activeStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     this.resetParitySequence()
@@ -191,13 +191,13 @@ export class TradingSession {
   }
 
   startManual(settings: Settings, type: 'DIGITEVEN' | 'DIGITODD') {
-    this.aiMode = false
     if (
       this.state.mode !== 'idle' ||
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     )
       return
+    this.aiMode = false
     this.settings = settings
     this.activeStrategies = []
     this.activeStrategyId = undefined
