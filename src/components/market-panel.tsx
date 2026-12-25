@@ -37,7 +37,7 @@ export function MarketStatus({
   )
 }
 
-export function MarketPanel({ ticks }: { ticks: Tick[] }) {
+export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: string }) {
   const latest = ticks.at(-1)
   const evens = ticks.filter((tick) => lastDigit(tick) % 2 === 0).length
   const even = ticks.length ? Math.round((evens * 1000) / ticks.length) / 10 : 0
@@ -51,17 +51,17 @@ export function MarketPanel({ ticks }: { ticks: Tick[] }) {
           </span>
           <div>
             <h2 id="market-heading">Mercado</h2>
-            <p>Volatility 100 Index</p>
+            <p>{symbol === 'R_10' ? 'Volatility 10 Index' : symbol === 'R_25' ? 'Volatility 25 Index' : symbol === 'R_50' ? 'Volatility 50 Index' : symbol === 'R_75' ? 'Volatility 75 Index' : 'Volatility 100 Index'}</p>
           </div>
         </div>
-        <span className="instrument">R_100</span>
+        <span className="instrument">{symbol}</span>
       </header>
 
       <div className="quote">
         <span className="meta-label">Cotação atual</span>
         <strong>{latest ? number(latest.quote, latest.pip_size) : '—'}</strong>
       </div>
-      <PriceChart ticks={ticks} />
+      <PriceChart ticks={ticks} symbol={symbol} />
 
       <div className="market-summary">
         <div className="last-tick">
@@ -110,7 +110,7 @@ export function MarketPanel({ ticks }: { ticks: Tick[] }) {
   )
 }
 
-function PriceChart({ ticks }: { ticks: Tick[] }) {
+function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const first = ticks[0]
@@ -175,8 +175,8 @@ function PriceChart({ ticks }: { ticks: Tick[] }) {
       className={`chart ${last ? 'chart-has-data' : ''}`}
       aria-label={
         last
-          ? `Gráfico das últimas ${ticks.length} cotações de R_100`
-          : 'Gráfico sem cotações'
+          ? `Gráfico das últimas ${ticks.length} cotações de ${symbol}`
+           : `Gráfico sem cotações de ${symbol}`
       }
     >
       <div className="chart-body">
