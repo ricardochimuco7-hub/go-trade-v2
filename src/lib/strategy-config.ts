@@ -1,0 +1,106 @@
+export type StrategyParity = 'even' | 'odd'
+export type StrategyContract = 'DIGITEVEN' | 'DIGITODD'
+
+export type ParityStrategy = {
+  id: string
+  name: string
+  triggerParity: StrategyParity
+  sequenceLength: number
+  contract: StrategyContract
+  enabled: boolean
+  builtIn?: boolean
+}
+
+export type StrategyPerformance = {
+  wins: number
+  losses: number
+  completed: number
+  accuracy: number | null
+}
+
+export const DEFAULT_STRATEGIES: ParityStrategy[] = [
+  { id: 'even-3', name: '3 pares → Ímpar', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITODD', enabled: true, builtIn: true },
+  { id: 'odd-3', name: '3 ímpares → Par', triggerParity: 'odd', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, builtIn: true },
+  { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true, builtIn: true },
+  { id: 'odd-4', name: '4 ímpares → Par', triggerParity: 'odd', sequenceLength: 4, contract: 'DIGITEVEN', enabled: true, builtIn: true },
+]
+
+const CONFIG_KEY = 'go-trade-v2.strategies.v1'
+const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
+
+type StoredPerformance = Record<string, Record<string, { wins: number; losses: number }>>
+
+export function validateStrategy(strategy: ParityStrategy, existing: ParityStrategy[] = []) {
+  const name = strategy.name.trim()
+  if (!name) return 'Dê um nome à estratégia.'
+  if (!Number.isInteger(strategy.sequenceLength) || strategy.sequenceLength < 2 || strategy.sequenceLength > 10)
+    return 'A sequência deve ter entre 2 e 10 dígitos.'
+  if (existing.some((item) => item.id !== strategy.id && item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()))
+    return 'Já existe uma estratégia com esse nome.'
+  if (existing.some((item) => item.id !== strategy.id && item.triggerParity === strategy.triggerParity && item.sequenceLength === strategy.sequenceLength))
+    return 'Já existe uma regra para essa sequência.'
+  const expected = strategy.triggerParity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
+  if (strategy.contract !== expected) return 'A entrada deve ser na paridade oposta à sequência.'
+  return ''
+}
+
+export function getStrategySignals(
+  parity: StrategyParity,
+  streak: number,
+  strategies: ParityStrategy[],
+) {
+  return strategies
+    .filter((strategy) => strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
+    .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract }))
+}
+
+export function calculatePerformance(wins: number, losses: number): StrategyPerformance {
+  const completed = wins + losses
+  return { wins, losses, completed, accuracy: completed ? (wins / completed) * 100 : null }
+}
+
+export function readStrategies(): ParityStrategy[] {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY)
+    if (!raw) return DEFAULT_STRATEGIES
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return DEFAULT_STRATEGIES
+    const valid = parsed.filter((item): item is ParityStrategy =>
+      item && typeof item.id === 'string' && typeof item.name === 'string' &&
+      (item.triggerParity === 'even' || item.triggerParity === 'odd') &&
+      Number.isInteger(item.sequenceLength) && item.sequenceLength >= 2 && item.sequenceLength <= 10 &&
+      (item.contract === 'DIGITEVEN' || item.contract === 'DIGITODD') &&
+      typeof item.enabled === 'boolean',
+    )
+    return valid.length ? valid : DEFAULT_STRATEGIES
+  } catch {
+    return DEFAULT_STRATEGIES
+  }
+}
+
+export function saveStrategies(strategies: ParityStrategy[]) {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(strategies))
+}
+
+export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
+  if (profit === 0) return
+  const all: StoredPerformance = (() => {
+    try { return JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance }
+    catch { return {} }
+  })()
+  const account = all[accountType] ?? (all[accountType] = {})
+  const result = account[strategyId] ?? (account[strategyId] = { wins: 0, losses: 0 })
+  if (profit > 0) result.wins += 1
+  else result.losses += 1
+  localStorage.setItem(PERFORMANCE_KEY, JSON.stringify(all))
+}
+
+export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId: string): StrategyPerformance {
+  try {
+    const all = JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance
+    const result = all[accountType]?.[strategyId]
+    return calculatePerformance(result?.wins ?? 0, result?.losses ?? 0)
+  } catch {
+    return calculatePerformance(0, 0)
+  }
+}
