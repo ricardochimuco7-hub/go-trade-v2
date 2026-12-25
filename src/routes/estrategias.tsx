@@ -70,7 +70,7 @@ function StrategiesPage() {
           <div className="strategy-intro-icon"><Target size={22} aria-hidden="true" /></div>
           <div>
             <h2>Estratégia de sequência</h2>
-            <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras abaixo pertencem ao mesmo conjunto de estratégia.</p>
+            <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras iniciais podem ser combinadas com novas sequências personalizadas, sem perder o controlo individual de cada uma.</p>
           </div>
         </section>
 
@@ -128,13 +128,13 @@ function StrategiesPage() {
           <div className="panel-heading">
             <div className="panel-title">
               <span className="icon-box"><Layers3 size={18} aria-hidden="true" /></span>
-              <div><h2>Como o conjunto trabalha</h2><p>Fluxo de leitura da sequência</p></div>
+              <div><h2>Como o conjunto trabalha</h2><p>Fluxo de seleção e leitura das regras</p></div>
             </div>
           </div>
           <div className="strategy-flow-steps">
             <div><span>01</span><strong>Observar</strong><p>Receber o último dígito de cada cotação.</p></div>
             <div><span>02</span><strong>Contar</strong><p>Contabilizar dígitos pares ou ímpares consecutivos.</p></div>
-            <div><span>03</span><strong>Identificar</strong><p>Reconhecer o gatilho de 3 ou 4 ocorrências.</p></div>
+            <div><span>03</span><strong>Identificar</strong><p>Reconhecer o comprimento configurado para cada estratégia.</p></div>
             <div><span>04</span><strong>Executar</strong><p>Enviar a entrada correspondente pelo motor de negociação, respeitando os limites da sessão.</p></div>
           </div>
         </section>
