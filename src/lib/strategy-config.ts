@@ -82,7 +82,7 @@ export function readStrategies(): ParityStrategy[] {
 
 export function saveStrategies(strategies: ParityStrategy[]) {
   if (typeof localStorage === 'undefined') return
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(strategies))
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(strategies)) } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
@@ -96,7 +96,7 @@ export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: s
   if (profit > 0) result.wins += 1
   else if (profit < 0) result.losses += 1
   else result.neutral = (result.neutral ?? 0) + 1
-  localStorage.setItem(PERFORMANCE_KEY, JSON.stringify(all))
+  try { localStorage.setItem(PERFORMANCE_KEY, JSON.stringify(all)) } catch { /* Keep trading independent from browser storage availability. */ }
 }
 
 export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId: string): StrategyPerformance {
