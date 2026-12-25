@@ -295,7 +295,7 @@ export class TradingSession {
         if (this.order?.kind === 'contract') {
           clearTimeout(this.recovery)
           this.recovery = undefined
-          this.watch(this.order.id, this.order.price)
+          this.watch(this.order.id, this.order.price, this.order.type, this.order.strategyId)
         }
         this.heartbeat = setInterval(() => {
           if (Date.now() - lastMessage > 40_000) socket.close()
@@ -437,9 +437,9 @@ export class TradingSession {
     return this.pendingParitySignals.shift() ?? null
   }
 
-  private watch(id: number, price: number) {
+  private watch(id: number, price: number, type: ContractType = this.activeType ?? 'CALL', strategyId = this.activeStrategyId) {
     const req = ++this.sequence
-    this.order = { kind: 'contract', id, req, price, type: this.activeType ?? 'CALL', strategyId: this.activeStrategyId }
+    this.order = { kind: 'contract', id, req, price, type, strategyId }
     this.request(req, {
       proposal_open_contract: 1,
       contract_id: id,
@@ -529,6 +529,8 @@ export class TradingSession {
       this.watch(
         message.buy.contract_id,
         amount(message.buy.buy_price) ?? this.state.stake!,
+        order.type,
+        order.strategyId,
       )
     } else if (
       order.kind === 'contract' &&
@@ -555,11 +557,12 @@ export class TradingSession {
           order.type,
           profit,
           message.proposal_open_contract.sell_time,
+          order.strategyId,
         )
     }
   }
 
-  private settle(id: number, price: number, type: ContractType, result: number, sellTime?: number) {
+  private settle(id: number, price: number, type: ContractType, result: number, sellTime?: number, strategyId?: string) {
     const settings = this.settings
     if (!settings || this.state.stake === null) return
     this.order = undefined
@@ -572,11 +575,11 @@ export class TradingSession {
         type,
         stake: price,
         profit: result,
-        ...(this.activeStrategyId ? { strategyId: this.activeStrategyId } : {}),
+        ...(strategyId ? { strategyId } : {}),
       },
       ...this.state.trades,
     ]
-    if (this.activeStrategyId) recordStrategyResult(this.account.account_type, this.activeStrategyId, result)
+    if (strategyId) recordStrategyResult(this.account.account_type, strategyId, result)
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
     const step =
       result < 0 && this.state.step < settings.maxSteps
