@@ -112,6 +112,7 @@ export class TradingSession {
   private activeType?: ContractType
   private manualType?: ContractType
   private manualSessionActive = false
+  private stopRequested = false
 
   constructor(
     private readonly account: Account,
@@ -144,6 +145,7 @@ export class TradingSession {
       return
     this.settings = settings
     this.manualSessionActive = false
+    this.stopRequested = false
     this.set({
       mode: 'running',
       stake: settings.initial,
@@ -166,6 +168,7 @@ export class TradingSession {
       return
     this.settings = settings
     this.manualType = type
+    this.stopRequested = false
     const firstManualEntry = !this.manualSessionActive
     this.manualSessionActive = true
     this.set({
@@ -181,6 +184,7 @@ export class TradingSession {
 
   stop() {
     if (this.state.mode !== 'running') return
+    this.stopRequested = true
     if (!this.order || this.order.kind === 'proposal') {
       this.finish({ notice: 'Bot parado manualmente.' })
       return
@@ -216,6 +220,7 @@ export class TradingSession {
     this.recovery = undefined
     this.order = undefined
     this.settings = undefined
+    this.stopRequested = false
     this.activeType = undefined
     this.manualType = undefined
     this.set({ mode: 'idle', ...next })
@@ -329,6 +334,7 @@ export class TradingSession {
       !this.settings ||
       this.state.stake === null ||
       this.state.mode !== 'running' ||
+      this.stopRequested ||
       this.order
     )
       return
@@ -527,6 +533,11 @@ export class TradingSession {
         ? this.round(this.state.stake * settings.multiplier)
         : settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
+
+    if (this.stopRequested) {
+      this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
+      return
+    }
 
     if (this.manualType) {
       if (profit >= settings.target)
