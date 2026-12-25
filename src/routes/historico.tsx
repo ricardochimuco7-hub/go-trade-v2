@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, History, TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -19,7 +20,7 @@ function HistoryPage() {
   const totals = visible.reduce<Record<string, number>>((all, row) => { all[row.currency] = (all[row.currency] ?? 0) + row.profit; return all }, {})
   return <>
     <header className="site-header"><div className="shell header-row">
-      <Link className="brand" to="/"><span className="brand-icon"><History size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
+      <Link className="brand" to="/"><span className="brand-icon"><BrandMark /></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
       <nav aria-label="Navegação principal"><a href="/#painel">Painel</a><a href="/negociar">Negociar</a><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico" className="nav-current">Histórico</Link><Link to="/configuracoes">Configurações</Link></nav>
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16}/> Painel</Link>
     </div></header>
