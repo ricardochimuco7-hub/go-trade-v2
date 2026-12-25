@@ -1,0 +1,47 @@
+export type RiskSettings = {
+  initial: string
+  multiplier: string
+  maxSteps: string
+  maxStake: string
+  maxLosses: string
+  target: string
+  limit: string
+}
+
+export const DEFAULT_RISK_SETTINGS: RiskSettings = {
+  initial: '0,35',
+  multiplier: '2,2',
+  maxSteps: '5',
+  maxStake: '5,00',
+  maxLosses: '3',
+  target: '',
+  limit: '',
+}
+
+const STORAGE_KEY = 'go-trade-v2.risk-settings.v1'
+const fields = Object.keys(DEFAULT_RISK_SETTINGS) as (keyof RiskSettings)[]
+
+export function readRiskSettings(): RiskSettings {
+  if (typeof localStorage === 'undefined') return { ...DEFAULT_RISK_SETTINGS }
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_RISK_SETTINGS }
+    const values = parsed as Record<string, unknown>
+    return Object.fromEntries(fields.map((field) => [
+      field,
+      typeof values[field] === 'string' ? values[field] : DEFAULT_RISK_SETTINGS[field],
+    ])) as RiskSettings
+  } catch {
+    return { ...DEFAULT_RISK_SETTINGS }
+  }
+}
+
+export function saveRiskSettings(settings: RiskSettings) {
+  if (typeof localStorage === 'undefined') return
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)) } catch { /* Trading remains available if browser storage is full. */ }
+}
+
+export function resetRiskSettings() {
+  saveRiskSettings(DEFAULT_RISK_SETTINGS)
+  return { ...DEFAULT_RISK_SETTINGS }
+}
