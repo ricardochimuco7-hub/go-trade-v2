@@ -226,6 +226,7 @@ function Dashboard() {
             <span>
               Go<span className="brand-accent"> Trade</span>
             </span>
+            <small className="brand-robot-name">Camila</small>
           </a>
           <nav aria-label="Navegação principal">
             <a className="nav-current" href="#painel">
