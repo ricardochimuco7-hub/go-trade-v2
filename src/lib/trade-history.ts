@@ -1,0 +1,48 @@
+import type { ContractType } from './deriv'
+
+export type StoredTrade = {
+  id: number
+  time: number
+  type: ContractType
+  stake: number
+  profit: number
+  accountType: 'demo' | 'real'
+  currency: string
+  symbol: string
+  strategyId?: string
+}
+
+const STORAGE_KEY = 'go-trade-v2.trade-history.v1'
+const MAX_HISTORY = 500
+
+export function readTradeHistory(): StoredTrade[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is StoredTrade =>
+      item && typeof item === 'object' &&
+      Number.isFinite(item.id) && Number.isFinite(item.time) &&
+      ['CALL', 'PUT', 'DIGITEVEN', 'DIGITODD'].includes(item.type) &&
+      Number.isFinite(item.stake) && Number.isFinite(item.profit) &&
+      (item.accountType === 'demo' || item.accountType === 'real') &&
+      typeof item.currency === 'string' && typeof item.symbol === 'string',
+    ).slice(0, MAX_HISTORY)
+  } catch {
+    return []
+  }
+}
+
+export function recordTradeHistory(trade: StoredTrade) {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const history = readTradeHistory()
+    if (history.some((item) => item.id === trade.id && item.accountType === trade.accountType)) return
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([trade, ...history].slice(0, MAX_HISTORY)))
+  } catch { /* Keep the live trading session independent from browser storage. */ }
+}
+
+export function clearTradeHistory() {
+  if (typeof localStorage === 'undefined') return
+  try { localStorage.removeItem(STORAGE_KEY) } catch { /* Ignore storage restrictions. */ }
+}
