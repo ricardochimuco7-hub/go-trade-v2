@@ -116,13 +116,21 @@ export class TradingSession {
   private manualType?: ContractType
   private manualSessionActive = false
   private stopRequested = false
+  private readonly account: Account
+  private readonly token: string
+  private readonly update: (state: TradingState) => void
+  private readonly symbol: string
 
   constructor(
-    private readonly account: Account,
-    private readonly token: string,
-    private readonly update: (state: TradingState) => void,
-    private readonly symbol: string = SYMBOL,
+    account: Account,
+    token: string,
+    update: (state: TradingState) => void,
+    symbol: string = SYMBOL,
   ) {
+    this.account = account
+    this.token = token
+    this.update = update
+    this.symbol = symbol
     this.scale = 10 ** currencyDecimals(account.currency)
     this.state = {
       connection: 'connecting',
