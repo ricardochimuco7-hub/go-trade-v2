@@ -32,6 +32,7 @@ import {
   restoreSession,
   signIn,
   type Account,
+  type ContractType,
 } from '../lib/deriv'
 import {
   TradingSession,
@@ -429,9 +430,9 @@ function Dashboard() {
           />
         </section>
 
-        {activeMode === 'robot' ? (
-          <div className="workspace">
-            <MarketPanel ticks={market.ticks} />
+        <div className="workspace">
+          <MarketPanel ticks={market.ticks} />
+          {activeMode === 'robot' ? (
             <BotPanel
               account={account}
               trade={trade}
@@ -440,32 +441,25 @@ function Dashboard() {
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
-          </div>
-        ) : (
-          <div className="workspace">
-            <MarketPanel ticks={market.ticks} />
+          ) : activeMode === 'manual' ? (
+            <ManualPanel
+              account={account}
+              trade={trade}
+              busy={busy}
+              onStart={(settings, type) => session.current?.startManual(settings, type)}
+              onStop={() => session.current?.stop()}
+              onReview={() => session.current?.acknowledgeReview()}
+            />
+          ) : (
             <section className="panel mode-placeholder" aria-live="polite">
-              <span className="mode-kicker">GO TRADE V2 / {activeMode === 'manual' ? '01' : '03'}</span>
-              <h2>{activeMode === 'manual' ? 'Operação Manual' : 'Inteligência Artificial Híbrida'}</h2>
-              <p>
-                {activeMode === 'manual'
-                  ? 'A área de operação manual está a ser integrada ao motor de negociação da Deriv. As entradas permanecerão bloqueadas até a validação de contrato, mercado, duração e limites de risco.'
-                  : 'A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros. A execução automática só será permitida depois da tua autorização e da configuração dos limites de risco.'}
-              </p>
-              <div className="mode-status">
-                <span className="status-dot" />
-                {activeMode === 'manual' ? 'Execução manual ainda não ativada' : 'IA híbrida em preparação'}
-              </div>
-              <button
-                type="button"
-                className="button button-outline mode-return"
-                onClick={() => setActiveMode('robot')}
-              >
-                Voltar ao robô
-              </button>
+              <span className="mode-kicker">GO TRADE V2 / 03</span>
+              <h2>Inteligência Artificial Híbrida</h2>
+              <p>A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros. A execução automática só será permitida depois da tua autorização e da configuração dos limites de risco.</p>
+              <div className="mode-status"><span className="status-dot" />IA híbrida em preparação</div>
+              <button type="button" className="button button-outline mode-return" onClick={() => setActiveMode('robot')}>Voltar ao robô</button>
             </section>
-          </div>
-        )}
+          )}
+        </div>
 
         <TradeHistory trade={trade} currency={currency} />
 
@@ -800,6 +794,74 @@ function BotPanel({
           </p>
         )}
       </form>
+    </section>
+  )
+}
+
+
+function ManualPanel({
+  account,
+  trade,
+  busy,
+  onStart,
+  onStop,
+  onReview,
+}: {
+  account: Account | null
+  trade: TradingState | null
+  busy: boolean
+  onStart: (settings: Settings, type: 'DIGITEVEN' | 'DIGITODD') => void
+  onStop: () => void
+  onReview: () => void
+}) {
+  const [stake, setStake] = useState('0,35')
+  const [target, setTarget] = useState('2,00')
+  const [limit, setLimit] = useState('2,00')
+  const ready = trade?.connection === 'ready' && trade.mode === 'idle'
+  const values = [parseNumber(stake), parseNumber(target), parseNumber(limit)]
+  const valid = values.every((value) => Number.isFinite(value) && value > 0)
+  const settings: Settings = {
+    initial: values[0],
+    multiplier: 1,
+    maxSteps: 1,
+    maxStake: values[0],
+    maxLosses: 1,
+    target: values[1],
+    limit: values[2],
+    type: 'DIGITEVEN',
+  }
+  const locked = busy || trade?.mode === 'review'
+  const stateLabel = trade?.mode === 'running' ? 'Em execução' : trade?.mode === 'stopping' ? 'Aguardando contrato' : trade?.mode === 'review' ? 'Em revisão' : 'Pronto para entrada'
+
+  return (
+    <section className="panel bot-panel" aria-labelledby="manual-heading">
+      <header className="panel-heading">
+        <div className="panel-title">
+          <span className="icon-box"><Settings2 size={19} aria-hidden="true" /></span>
+          <div><h2 id="manual-heading">Operação manual</h2><p>R_100 · Duração de 1 tick</p></div>
+        </div>
+        <span className={'bot-status ' + (trade?.mode === 'running' ? 'is-live' : '')} role="status"><span className="status-dot" />{stateLabel}</span>
+      </header>
+      <div className="settings-fields">
+        <Field id="manual-stake" label="Stake por entrada" value={stake} set={setStake} suffix={account?.currency} error="" onFocus={() => undefined} />
+        <Field id="manual-target" label="Take profit da sessão" value={target} set={setTarget} suffix={account?.currency} error="" onFocus={() => undefined} />
+        <Field id="manual-limit" label="Stop loss da sessão" value={limit} set={setLimit} suffix={account?.currency} error="" onFocus={() => undefined} />
+      </div>
+      <p className="field-hint">Cada toque envia apenas uma entrada. PAR e ÍMPAR são independentes; não existe repetição automática nem Martingale neste modo.</p>
+      <p className="bot-note">Proteção por entrada: stake máxima igual à stake definida. Take profit e stop loss limitam a sessão manual.</p>
+      {trade?.error && <Alert>{trade.error}</Alert>}
+      {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
+      {trade?.mode === 'review' ? (
+        <button className="button button-outline bot-action" type="button" onClick={onReview}>Já conferi na Deriv <ArrowRight size={16} aria-hidden="true" /></button>
+      ) : busy ? (
+        <button className="button button-stop bot-action" type="button" onClick={onStop} disabled={trade?.mode === 'stopping'}><Square size={15} fill="currentColor" aria-hidden="true" />{trade?.mode === 'stopping' ? 'Aguardando contrato…' : 'Parar'}</button>
+      ) : (
+        <div className="manual-actions">
+          <button className="button button-primary" type="button" disabled={!ready || !valid || !account} onClick={() => onStart(settings, 'DIGITEVEN')}>Entrar PAR</button>
+          <button className="button button-outline" type="button" disabled={!ready || !valid || !account} onClick={() => onStart({...settings, type: 'DIGITODD'}, 'DIGITODD')}>Entrar ÍMPAR</button>
+        </div>
+      )}
+      {!ready && !busy && <p className="start-help">Conecte uma conta Deriv e aguarde a ligação ficar pronta.</p>}
     </section>
   )
 }
