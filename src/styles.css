@@ -1081,3 +1081,167 @@ figure {
   font-weight: 700;
   margin-bottom: 0.35rem;
 }
+
+
+/* Página dedicada de estratégias — identidade Go Trade V2 */
+.strategies-page { padding-bottom: 2.5rem; }
+.section-eyebrow {
+  display: inline-block;
+  margin-bottom: .55rem;
+  color: var(--accent);
+  font: 700 .68rem/1.3 var(--mono);
+  letter-spacing: .12em;
+}
+.strategy-page-status,
+.strategy-defined {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  color: #c9e89b;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.strategy-page-status {
+  padding: .55rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #171d15;
+  white-space: nowrap;
+}
+.strategy-page-status .status-dot { background: var(--accent); }
+.strategy-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.45rem);
+  margin-bottom: 1rem;
+  background: linear-gradient(120deg, #20291b, #1a1e1a 65%);
+}
+.strategy-intro-icon,
+.strategy-rule-number {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  border: 1px solid #52643b;
+  border-radius: 9px;
+  color: var(--accent);
+  background: #293522;
+}
+.strategy-intro h2 { font: 700 1.08rem/1.25 var(--display); }
+.strategy-intro p {
+  max-width: 58rem;
+  margin-top: .4rem;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.strategy-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin-bottom: 1rem;
+}
+.strategy-rule { min-width: 0; padding: 1.1rem; }
+.strategy-rule-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+}
+.strategy-rule-number {
+  width: 2rem;
+  height: 2rem;
+  font: 700 .72rem/1 var(--mono);
+}
+.strategy-defined { color: var(--muted); font-size: .7rem; }
+.strategy-rule h2 {
+  margin-top: .85rem;
+  font: 700 1.15rem/1.2 var(--display);
+}
+.strategy-sequence-visual {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 1rem 0 .8rem;
+}
+.parity-chip {
+  padding: .34rem .48rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .64rem;
+  font-weight: 800;
+}
+.parity-even { color: var(--accent); background: var(--accent-soft); border-color: #465637; }
+.parity-odd { color: #d0c3ff; background: #302a3f; border-color: #51466d; }
+.sequence-arrow { color: var(--dim); }
+.entry-odd, .entry-even {
+  padding: .35rem .55rem;
+  border-radius: 6px;
+  font: 800 .75rem/1 var(--mono);
+}
+.entry-odd { color: #d0c3ff; background: #302a3f; }
+.entry-even { color: var(--accent); background: var(--accent-soft); }
+.strategy-rule > p {
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.6;
+}
+.strategy-flow { margin-bottom: 1rem; }
+.strategy-flow .panel-heading { padding: 1rem 1.1rem; }
+.strategy-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .7rem;
+  padding: 0 1.1rem 1.1rem;
+}
+.strategy-flow-steps > div {
+  min-width: 0;
+  padding: .85rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--inset);
+}
+.strategy-flow-steps span {
+  display: block;
+  margin-bottom: .55rem;
+  color: var(--accent);
+  font: 700 .68rem/1 var(--mono);
+}
+.strategy-flow-steps strong { font-size: .84rem; }
+.strategy-flow-steps p {
+  margin-top: .35rem;
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.5;
+}
+.strategy-safety {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted);
+  background: #171b17;
+}
+.strategy-safety svg { color: var(--accent); }
+.strategy-safety p { font-size: .78rem; line-height: 1.6; }
+.strategy-safety strong { color: var(--text); }
+.strategy-page-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: .7rem;
+  margin-top: 1rem;
+}
+@media (max-width: 42rem) {
+  .strategy-rules { grid-template-columns: 1fr; }
+  .strategy-flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strategy-page-status { margin-top: .4rem; }
+}
+@media (max-width: 23rem) {
+  .strategy-flow-steps { grid-template-columns: 1fr; }
+  .strategy-page-actions { flex-direction: column; }
+  .strategy-page-actions .button { width: 100%; }
+}
