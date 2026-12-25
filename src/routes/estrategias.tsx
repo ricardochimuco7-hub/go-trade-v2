@@ -18,6 +18,7 @@ function StrategiesPage() {
           <Link className="brand" to="/" aria-label="Go Trade, voltar ao painel">
             <span className="brand-icon"><Layers3 size={20} strokeWidth={2.5} aria-hidden="true" /></span>
             <span>Go<span className="brand-accent"> Trade</span></span>
+            <small className="brand-robot-name">Camila</small>
           </Link>
           <nav aria-label="Navegação principal">
             <Link to="/">Painel</Link>
