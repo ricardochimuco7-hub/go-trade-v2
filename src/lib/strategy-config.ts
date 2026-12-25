@@ -60,6 +60,7 @@ export function calculatePerformance(wins: number, losses: number): StrategyPerf
 }
 
 export function readStrategies(): ParityStrategy[] {
+  if (typeof localStorage === 'undefined') return DEFAULT_STRATEGIES
   try {
     const raw = localStorage.getItem(CONFIG_KEY)
     if (!raw) return DEFAULT_STRATEGIES
@@ -79,11 +80,12 @@ export function readStrategies(): ParityStrategy[] {
 }
 
 export function saveStrategies(strategies: ParityStrategy[]) {
+  if (typeof localStorage === 'undefined') return
   localStorage.setItem(CONFIG_KEY, JSON.stringify(strategies))
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
-  if (profit === 0) return
+  if (typeof localStorage === 'undefined' || profit === 0) return
   const all: StoredPerformance = (() => {
     try { return JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance }
     catch { return {} }
@@ -96,6 +98,7 @@ export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: s
 }
 
 export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId: string): StrategyPerformance {
+  if (typeof localStorage === 'undefined') return calculatePerformance(0, 0)
   try {
     const all = JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance
     const result = all[accountType]?.[strategyId]
