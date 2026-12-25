@@ -33,6 +33,8 @@ import {
   signIn,
   type Account,
   type ContractType,
+  VOLATILITY_MARKETS,
+  type VolatilitySymbol,
 } from '../lib/deriv'
 import {
   TradingSession,
@@ -71,7 +73,8 @@ function money(
 }
 
 function Dashboard() {
-  const market = useMarket()
+  const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>('R_100')
+  const market = useMarket(selectedSymbol)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
@@ -149,13 +152,13 @@ function Dashboard() {
 
   useEffect(() => {
     if (!token || !account) return
-    const connection = new TradingSession(account, token, setTrade)
+    const connection = new TradingSession(account, token, setTrade, selectedSymbol)
     session.current = connection
     return () => {
       connection.dispose()
       session.current = null
     }
-  }, [account, token])
+  }, [account, token, selectedSymbol])
 
   async function enter() {
     setAuthError('')
@@ -317,7 +320,7 @@ function Dashboard() {
                   <select
                     id="account"
                     value={account?.account_id ?? ''}
-                    disabled={busy || accountsLoading || accounts.length === 0}
+                    disabled={busy || trade?.mode === 'review' || accountsLoading || accounts.length === 0}
                     onChange={(event) => {
                       session.current?.dispose()
                       setTrade(null)
@@ -386,6 +389,36 @@ function Dashboard() {
             )}
           </section>
         )}
+        {token && (
+          <section className="account-row panel" aria-label="Mercado de volatilidade">
+            <div className="account-field">
+              <span className="metric-icon"><Activity size={18} aria-hidden="true" /></span>
+              <div>
+                <label htmlFor="volatility-market">Índice de volatilidade</label>
+                <div className="select-wrap">
+                  <select
+                    id="volatility-market"
+                    value={selectedSymbol}
+                    disabled={busy || trade?.mode === 'review'}
+                    onChange={(event) => {
+                      const next = event.target.value as VolatilitySymbol
+                      if (VOLATILITY_MARKETS.some((item) => item.symbol === next)) {
+                        setTrade(null)
+                        setSelectedSymbol(next)
+                      }
+                    }}
+                  >
+                    {VOLATILITY_MARKETS.map((item) => (
+                      <option key={item.symbol} value={item.symbol}>{item.label} · {item.symbol}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+            <span className="field-hint">A alteração atualiza as cotações, o gráfico e o mercado usado nas próximas propostas. Só é possível mudar com a sessão parada.</span>
+          </section>
+        )}
         {account?.account_type === 'real' && (
           <Alert icon={ShieldAlert}>
             <strong>Conta real selecionada.</strong> As operações usam dinheiro
@@ -431,7 +464,7 @@ function Dashboard() {
         </section>
 
         <div className="workspace">
-          <MarketPanel ticks={market.ticks} />
+          <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
           {activeMode === 'robot' ? (
             <BotPanel
               account={account}
