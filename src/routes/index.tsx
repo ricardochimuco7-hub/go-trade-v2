@@ -833,7 +833,6 @@ function ManualPanel({
     limit: values[2],
     type: 'DIGITEVEN',
   }
-  const locked = busy || trade?.mode === 'review'
   const stateLabel = trade?.mode === 'running' ? 'Em execução' : trade?.mode === 'stopping' ? 'Aguardando contrato' : trade?.mode === 'review' ? 'Em revisão' : 'Pronto para entrada'
 
   return (
