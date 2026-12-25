@@ -1,4 +1,4 @@
-import { getSequenceSignal } from './parity-strategy.ts'
+import { getSequenceSignal, isParityRunChange } from './parity-strategy.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
@@ -401,7 +401,7 @@ export class TradingSession {
     else {
       // Signals belong to the parity run that produced them. Discard any
       // unconsumed signal when that run ends so stale entries are never traded.
-      if (this.lastParity !== null) this.pendingParitySignals = []
+      if (isParityRunChange(this.lastParity, parity)) this.pendingParitySignals = []
       this.lastParity = parity
       this.parityStreak = 1
     }
