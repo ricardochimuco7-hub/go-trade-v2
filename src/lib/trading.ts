@@ -239,6 +239,7 @@ export class TradingSession {
     this.stopRequested = false
     this.activeType = undefined
     this.manualType = undefined
+    this.sequenceSignals = []
     this.set({ mode: 'idle', ...next })
   }
 
@@ -360,7 +361,7 @@ export class TradingSession {
       return
     const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
+      this.set({ notice: 'A aguardar uma sequência de 3 ou 4 resultados da mesma paridade.' })
       return
     }
     this.activeType = selected
@@ -476,9 +477,15 @@ export class TradingSession {
       const digit = Number(quote.toFixed(message.tick.pip_size).slice(-1))
       this.lastDigits = [...this.lastDigits, digit].slice(-100)
       const streak = this.currentDigitStreak()
-      if (streak === 3 || streak === 4) {
+      if (
+        (streak === 3 || streak === 4) &&
+        this.state.mode === 'running' &&
+        this.settings?.type === 'AUTO' &&
+        !this.manualType
+      ) {
         const opposite = digit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN'
         this.sequenceSignals.push(opposite)
+        if (this.sequenceSignals.length > 10) this.sequenceSignals.shift()
       }
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
