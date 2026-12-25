@@ -420,9 +420,7 @@ export class TradingSession {
   }
 
   private selectSignal(): ContractType | null {
-    const signal = this.pendingParitySignal
-    this.pendingParitySignal = null
-    return signal
+    return this.pendingParitySignals.shift() ?? null
   }
 
   private watch(id: number, price: number) {
