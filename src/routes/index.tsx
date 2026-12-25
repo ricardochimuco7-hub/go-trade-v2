@@ -170,6 +170,10 @@ export function Dashboard() {
   }, [account?.account_id, selectedSymbol])
 
   useEffect(() => {
+    if (activeMode !== 'ai') setAiExecutionAuthorized(false)
+  }, [activeMode])
+
+  useEffect(() => {
     const latestTick = market.ticks.at(-1)
     if (latestTick) session.current?.updateAiSignal(aiAnalysis.bias, latestTick.epoch)
   }, [aiAnalysis.bias, market.ticks])
