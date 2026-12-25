@@ -111,6 +111,7 @@ export class TradingSession {
   private prices: number[] = []
   private activeType?: ContractType
   private manualType?: ContractType
+  private manualSessionActive = false
 
   constructor(
     private readonly account: Account,
@@ -142,6 +143,7 @@ export class TradingSession {
     )
       return
     this.settings = settings
+    this.manualSessionActive = false
     this.set({
       mode: 'running',
       stake: settings.initial,
@@ -164,10 +166,13 @@ export class TradingSession {
       return
     this.settings = settings
     this.manualType = type
+    const firstManualEntry = !this.manualSessionActive
+    this.manualSessionActive = true
     this.set({
       mode: 'running',
       stake: settings.initial,
       step: 1,
+      ...(firstManualEntry ? { lossStreak: 0, profit: 0, trades: [] } : {}),
       error: '',
       notice: `Entrada manual de ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'} preparada.`,
     })
