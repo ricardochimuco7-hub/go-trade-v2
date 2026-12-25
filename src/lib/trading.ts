@@ -112,6 +112,11 @@ export class TradingSession {
   private order?: Order
   private settings?: Settings
   private prices: number[] = []
+  private pipSize: number | null = null
+  private lastParity: 'even' | 'odd' | null = null
+  private parityStreak = 0
+  private pendingParitySignal: ContractType | null = null
+  private sequenceInitialized = false
   private activeType?: ContractType
   private manualType?: ContractType
   private manualSessionActive = false
@@ -156,6 +161,7 @@ export class TradingSession {
     )
       return
     this.settings = settings
+    this.resetParitySequence()
     this.manualSessionActive = false
     this.stopRequested = false
     this.set({
@@ -356,7 +362,7 @@ export class TradingSession {
       return
     const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
+      this.set({ notice: 'A aguardar três últimos dígitos consecutivos da mesma paridade.' })
       return
     }
     this.activeType = selected
@@ -379,38 +385,43 @@ export class TradingSession {
     return ({ CALL: 'CALL', PUT: 'PUT', DIGITEVEN: 'PAR', DIGITODD: 'ÍMPAR' })[type]
   }
 
-  private ema(values: number[], period: number) {
-    const alpha = 2 / (period + 1)
-    return values.slice(1).reduce((value, price) => value + alpha * (price - value), values[0])
+  private digitParity(quote: number): 'even' | 'odd' | null {
+    if (this.pipSize === null || this.pipSize < 0 || this.pipSize > 8) return null
+    const scaled = Math.round(Math.abs(quote) * 10 ** this.pipSize)
+    if (!Number.isSafeInteger(scaled)) return null
+    return scaled % 10 % 2 === 0 ? 'even' : 'odd'
   }
 
-  private rsi(values: number[], period = 14) {
-    const changes = values.slice(-period - 1).slice(1).map((value, index) => value - values.slice(-period - 1)[index])
-    const gains = changes.reduce((sum, change) => sum + Math.max(0, change), 0) / period
-    const losses = changes.reduce((sum, change) => sum + Math.max(0, -change), 0) / period
-    if (losses === 0) return gains === 0 ? 50 : 100
-    return 100 - 100 / (1 + gains / losses)
+  private observeParity(quote: number) {
+    if (this.pendingParitySignal) return
+    const parity = this.digitParity(quote)
+    if (!parity) return
+
+    if (parity === this.lastParity) this.parityStreak += 1
+    else {
+      this.lastParity = parity
+      this.parityStreak = 1
+    }
+
+    if (this.parityStreak >= 3) {
+      this.pendingParitySignal = parity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
+      this.lastParity = null
+      this.parityStreak = 0
+    }
+  }
+
+  private resetParitySequence() {
+    this.lastParity = null
+    this.parityStreak = 0
+    this.pendingParitySignal = null
+    this.sequenceInitialized = true
+    for (const quote of this.prices.slice(-2)) this.observeParity(quote)
   }
 
   private selectSignal(): ContractType | null {
-    if (!this.settings) return null
-    const requested = this.settings.type
-    // PAR/ÍMPAR dependem do último dígito, que não oferece por si só uma
-    // vantagem preditiva demonstrável. O motor bloqueia essas entradas.
-    if (requested === 'DIGITEVEN' || requested === 'DIGITODD') return null
-    if (this.prices.length < 30) return null
-    const values = this.prices.slice(-30)
-    const fast = this.ema(values.slice(-21), 9)
-    const slow = this.ema(values, 21)
-    const rsi = this.rsi(values)
-    const rising = values[values.length - 1] > values[values.length - 2] && values[values.length - 2] > values[values.length - 3]
-    const falling = values[values.length - 1] < values[values.length - 2] && values[values.length - 2] < values[values.length - 3]
-    const call = fast > slow && rsi >= 52 && rsi <= 68 && rising
-    const put = fast < slow && rsi >= 32 && rsi <= 48 && falling
-    if (requested === 'CALL') return call ? 'CALL' : null
-    if (requested === 'PUT') return put ? 'PUT' : null
-    if (requested === 'AUTO') return call ? 'CALL' : put ? 'PUT' : null
-    return null
+    const signal = this.pendingParitySignal
+    this.pendingParitySignal = null
+    return signal
   }
 
   private watch(id: number, price: number) {
@@ -435,13 +446,22 @@ export class TradingSession {
   }
 
   private receive(message: DerivMessage) {
+    if (Number.isInteger(message.pip_size) && message.pip_size! >= 0 && message.pip_size! <= 8) {
+      this.pipSize = message.pip_size!
+    }
     if (message.history?.prices?.length) {
       this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
     if (message.tick && Number.isFinite(message.tick.quote)) {
       const quote = Number(message.tick.quote)
-      if (this.prices[this.prices.length - 1] !== quote) this.prices = [...this.prices, quote].slice(-100)
+      if (Number.isInteger(message.tick.pip_size) && message.tick.pip_size >= 0 && message.tick.pip_size <= 8) {
+        this.pipSize = message.tick.pip_size
+      }
+      if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
+      this.prices = [...this.prices, quote].slice(-100)
+      this.observeParity(quote)
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
     const balance = amount(
