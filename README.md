@@ -49,7 +49,7 @@ Trading envolve risco de perda, inclusive perda rápida do capital. Teste em dem
 
 ## Testes automatizados
 
-Executa os testes de análise técnica e das proteções que impedem novas propostas após um pedido de paragem:
+Executa os testes das sequências PAR/ÍMPAR e das proteções que impedem novas propostas após um pedido de paragem:
 
 ```bash
 pnpm run test
