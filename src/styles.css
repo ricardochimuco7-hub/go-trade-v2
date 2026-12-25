@@ -1042,3 +1042,20 @@ figure {
     font-size: 0.61rem;
   }
 }
+
+
+.manual-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+}
+.manual-actions .button {
+  width: 100%;
+  min-height: 42px;
+}
+@media (max-width: 340px) {
+  .manual-actions {
+    grid-template-columns: 1fr;
+  }
+}
