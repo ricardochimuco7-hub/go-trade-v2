@@ -1,3 +1,4 @@
+import { getSequenceSignal } from './parity-strategy.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
@@ -362,7 +363,7 @@ export class TradingSession {
       return
     const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A aguardar três últimos dígitos consecutivos da mesma paridade.' })
+      this.set({ notice: 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.' })
       return
     }
     this.activeType = selected
@@ -403,11 +404,8 @@ export class TradingSession {
       this.parityStreak = 1
     }
 
-    if (this.parityStreak >= 3) {
-      this.pendingParitySignal = parity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
-      this.lastParity = null
-      this.parityStreak = 0
-    }
+    const signal = getSequenceSignal(parity, this.parityStreak)
+    if (signal) this.pendingParitySignal = signal
   }
 
   private resetParitySequence() {
