@@ -467,6 +467,7 @@ function Dashboard() {
           <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
           {activeMode === 'robot' ? (
             <BotPanel
+              symbol={selectedSymbol}
               account={account}
               trade={trade}
               busy={busy}
@@ -476,6 +477,7 @@ function Dashboard() {
             />
           ) : activeMode === 'manual' ? (
             <ManualPanel
+              symbol={selectedSymbol}
               account={account}
               trade={trade}
               busy={busy}
@@ -557,6 +559,7 @@ function Alert({
 }
 
 function BotPanel({
+  symbol,
   account,
   trade,
   busy,
@@ -564,6 +567,7 @@ function BotPanel({
   onStop,
   onReview,
 }: {
+  symbol: VolatilitySymbol
   account: Account | null
   trade: TradingState | null
   busy: boolean
@@ -662,7 +666,7 @@ function BotPanel({
           </span>
           <div>
             <h2 id="bot-heading">Configuração do bot</h2>
-            <p>R_100 · Duração de 1 tick</p>
+            <p>{symbol} · Duração de 1 tick</p>
           </div>
         </div>
         <span
@@ -833,6 +837,7 @@ function BotPanel({
 
 
 function ManualPanel({
+  symbol,
   account,
   trade,
   busy,
@@ -840,6 +845,7 @@ function ManualPanel({
   onStop,
   onReview,
 }: {
+  symbol: VolatilitySymbol
   account: Account | null
   trade: TradingState | null
   busy: boolean
@@ -875,7 +881,7 @@ function ManualPanel({
       <header className="panel-heading">
         <div className="panel-title">
           <span className="icon-box"><Settings2 size={19} aria-hidden="true" /></span>
-          <div><h2 id="manual-heading">Operação manual</h2><p>R_100 · Duração de 1 tick</p></div>
+          <div><h2 id="manual-heading">Operação manual</h2><p>{symbol} · Duração de 1 tick</p></div>
         </div>
         <span className={'bot-status ' + (trade?.mode === 'running' ? 'is-live' : '')} role="status"><span className="status-dot" />{stateLabel}</span>
       </header>
