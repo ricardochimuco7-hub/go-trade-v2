@@ -414,7 +414,8 @@ export class TradingSession {
     this.lastParity = null
     this.parityStreak = 0
     this.pendingParitySignal = null
-    this.sequenceInitialized = true
+    this.sequenceInitialized = this.pipSize !== null
+    if (!this.sequenceInitialized) return
     for (const quote of this.prices.slice(-2)) this.observeParity(quote)
   }
 
