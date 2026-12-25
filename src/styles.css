@@ -1116,3 +1116,24 @@ figure {
 @media (min-width: 520px) {
   .ai-insight-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+
+/* Go Trade V2 — sequência automática de três dígitos */
+.strategy-sequence {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+  border-radius: 0.8rem;
+  background: rgba(15, 23, 42, 0.42);
+}
+.strategy-sequence strong {
+  color: var(--text, #e5e7eb);
+  font-size: 0.9rem;
+}
+.strategy-sequence span {
+  color: var(--accent, #38bdf8);
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
