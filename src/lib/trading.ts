@@ -332,11 +332,12 @@ export class TradingSession {
 
   private propose() {
     if (
-      !this.settings ||
-      this.state.stake === null ||
-      this.state.mode !== 'running' ||
-      this.stopRequested ||
-      this.order
+      !canProposeNextTrade(
+        this.state,
+        this.stopRequested,
+        Boolean(this.order),
+        Boolean(this.settings),
+      )
     )
       return
     const selected = this.manualType ?? this.selectSignal()
