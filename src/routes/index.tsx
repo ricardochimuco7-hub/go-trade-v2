@@ -684,7 +684,7 @@ function BotPanel({
           <legend>Estratégia do motor</legend>
           <div className="segmented">
             {([
-              ['AUTO', 'Automático'],
+              ['AUTO', 'Sequências 3 + 4'],
               ['CALL', 'CALL'],
               ['PUT', 'PUT'],
               ['DIGITEVEN', 'Par'],
@@ -705,8 +705,8 @@ function BotPanel({
             ))}
           </div>
           <p className="field-hint">
-            Automático analisa EMA 9/21 e RSI 14. Par/Ímpar fica bloqueado
-            enquanto não houver vantagem estatística comprovada.
+            3 pares seguidos acionam ÍMPAR; 3 ímpares acionam PAR. O mesmo
+            acontece ao completar 4 resultados consecutivos da mesma paridade.
           </p>
         </fieldset>
         <fieldset
