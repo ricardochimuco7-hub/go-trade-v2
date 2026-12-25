@@ -577,7 +577,6 @@ function BotPanel({
   onReview: () => void
 }) {
   const locked = busy || trade?.mode === 'review'
-  const [type, setType] = useState<ContractType | 'AUTO'>('AUTO')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -594,7 +593,7 @@ function BotPanel({
     maxLosses: parseNumber(maxLosses),
     target: parseNumber(target),
     limit: parseNumber(limit),
-    type,
+    type: 'AUTO',
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -681,32 +680,17 @@ function BotPanel({
 
       <form onSubmit={submit} noValidate>
         <fieldset className="strategy" disabled={locked}>
-          <legend>Estratégia do motor</legend>
-          <div className="segmented">
-            {([
-              ['AUTO', 'Automático'],
-              ['CALL', 'CALL'],
-              ['PUT', 'PUT'],
-              ['DIGITEVEN', 'Par'],
-              ['DIGITODD', 'Ímpar'],
-            ] as const).map(([value, label]) => (
-              <label className="segment" key={value}>
-                <input
-                  type="radio"
-                  name="strategy"
-                  checked={type === value}
-                  onChange={() => setType(value)}
-                />
-                <span>
-                  <span className="segment-dot" />
-                  {label}
-                </span>
-              </label>
-            ))}
+          <legend>Estratégia automática · Sequência de 3</legend>
+          <div className="strategy-sequence">
+            <strong>3 últimos dígitos pares seguidos</strong>
+            <span>→ entrada no ÍMPAR</span>
+            <strong>3 últimos dígitos ímpares seguidos</strong>
+            <span>→ entrada no PAR</span>
           </div>
           <p className="field-hint">
-            Automático analisa EMA 9/21 e RSI 14. Par/Ímpar fica bloqueado
-            enquanto não houver vantagem estatística comprovada.
+            O robô identifica o último dígito de cada tick, aguarda três resultados
+            consecutivos da mesma paridade e prepara uma única entrada contrária.
+            Depois reinicia a contagem para procurar a próxima sequência.
           </p>
         </fieldset>
         <fieldset
