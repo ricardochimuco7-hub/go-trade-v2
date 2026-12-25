@@ -112,6 +112,9 @@ export class TradingSession {
   private order?: Order
   private settings?: Settings
   private prices: number[] = []
+  private lastDigits: number[] = []
+  private lastTickEpoch = 0
+  private sequenceSignals: ContractType[] = []
   private activeType?: ContractType
   private manualType?: ContractType
   private manualSessionActive = false
@@ -158,6 +161,7 @@ export class TradingSession {
     this.settings = settings
     this.manualSessionActive = false
     this.stopRequested = false
+    this.sequenceSignals = []
     this.set({
       mode: 'running',
       stake: settings.initial,
@@ -392,11 +396,21 @@ export class TradingSession {
     return 100 - 100 / (1 + gains / losses)
   }
 
+  private currentDigitStreak() {
+    const last = this.lastDigits.at(-1)
+    if (last === undefined) return 0
+    let count = 0
+    for (let index = this.lastDigits.length - 1; index >= 0; index--) {
+      if (this.lastDigits[index] % 2 !== last % 2) break
+      count++
+    }
+    return count
+  }
+
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
     const requested = this.settings.type
-    // PAR/ÍMPAR dependem do último dígito, que não oferece por si só uma
-    // vantagem preditiva demonstrável. O motor bloqueia essas entradas.
+    if (requested === 'AUTO') return this.sequenceSignals.shift() ?? null
     if (requested === 'DIGITEVEN' || requested === 'DIGITODD') return null
     if (this.prices.length < 30) return null
     const values = this.prices.slice(-30)
@@ -437,11 +451,35 @@ export class TradingSession {
   private receive(message: DerivMessage) {
     if (message.history?.prices?.length) {
       this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      if (
+        this.lastDigits.length === 0 &&
+        Number.isInteger(message.pip_size) &&
+        message.pip_size! >= 0 &&
+        message.pip_size! <= 12
+      ) {
+        this.lastDigits = message.history.prices
+          .slice(-100)
+          .map((price) => Number(Number(price).toFixed(message.pip_size).slice(-1)))
+        this.lastTickEpoch = message.history.times.at(-1) ?? 0
+      }
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
-    if (message.tick && Number.isFinite(message.tick.quote)) {
+    if (
+      message.tick &&
+      Number.isFinite(message.tick.quote) &&
+      Number.isFinite(message.tick.epoch) &&
+      message.tick.epoch > this.lastTickEpoch
+    ) {
       const quote = Number(message.tick.quote)
+      this.lastTickEpoch = message.tick.epoch
       if (this.prices[this.prices.length - 1] !== quote) this.prices = [...this.prices, quote].slice(-100)
+      const digit = Number(quote.toFixed(message.tick.pip_size).slice(-1))
+      this.lastDigits = [...this.lastDigits, digit].slice(-100)
+      const streak = this.currentDigitStreak()
+      if (streak === 3 || streak === 4) {
+        const opposite = digit % 2 === 0 ? 'DIGITODD' : 'DIGITEVEN'
+        this.sequenceSignals.push(opposite)
+      }
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
     const balance = amount(
