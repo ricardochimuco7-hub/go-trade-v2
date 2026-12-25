@@ -604,7 +604,6 @@ function BotPanel({
     target.trim() !== '' &&
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
-  const locked = busy || trade?.mode === 'review'
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
