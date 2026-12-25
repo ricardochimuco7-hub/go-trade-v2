@@ -168,9 +168,6 @@ export class TradingSession {
       mode: 'running',
       stake: settings.initial,
       step: 1,
-      lossStreak: 0,
-      profit: 0,
-      trades: [],
       error: '',
       notice: `Entrada manual de ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'} preparada.`,
     })
@@ -527,7 +524,12 @@ export class TradingSession {
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.manualType) {
-      this.finish({ notice: 'Operação manual concluída. Escolha PAR ou ÍMPAR para uma nova entrada.' })
+      if (profit >= settings.target)
+        this.finish({ notice: 'Meta de lucro manual atingida. Sessão pausada.' })
+      else if (profit <= -settings.limit)
+        this.finish({ notice: 'Limite de perda manual atingido. Sessão pausada.' })
+      else
+        this.finish({ notice: 'Entrada manual concluída. Escolha PAR ou ÍMPAR para a próxima entrada.' })
     } else if (profit >= settings.target)
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
