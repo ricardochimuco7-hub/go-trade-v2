@@ -26,9 +26,9 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Production build (generates route types)
+        run: pnpm run build
       - name: TypeScript validation
         run: pnpm run typecheck
       - name: Formatting validation
         run: pnpm run format:check
-      - name: Production build
-        run: pnpm run build
