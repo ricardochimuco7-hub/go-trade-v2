@@ -1,3 +1,4 @@
+import { getSequenceSignal } from './parity-strategy.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 
@@ -115,7 +116,7 @@ export class TradingSession {
   private pipSize: number | null = null
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
-  private pendingParitySignal: ContractType | null = null
+  private pendingParitySignals: ContractType[] = []
   private sequenceInitialized = false
   private activeType?: ContractType
   private manualType?: ContractType
@@ -362,7 +363,7 @@ export class TradingSession {
       return
     const selected = this.manualType ?? this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A aguardar três últimos dígitos consecutivos da mesma paridade.' })
+      this.set({ notice: 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.' })
       return
     }
     this.activeType = selected
@@ -393,7 +394,6 @@ export class TradingSession {
   }
 
   private observeParity(quote: number) {
-    if (this.pendingParitySignal) return
     const parity = this.digitParity(quote)
     if (!parity) return
 
@@ -403,26 +403,24 @@ export class TradingSession {
       this.parityStreak = 1
     }
 
-    if (this.parityStreak >= 3) {
-      this.pendingParitySignal = parity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
-      this.lastParity = null
-      this.parityStreak = 0
+    const signal = getSequenceSignal(parity, this.parityStreak)
+    if (signal) {
+      this.pendingParitySignals.push(signal)
+      if (this.pendingParitySignals.length > 10) this.pendingParitySignals.shift()
     }
   }
 
   private resetParitySequence() {
     this.lastParity = null
     this.parityStreak = 0
-    this.pendingParitySignal = null
+    this.pendingParitySignals = []
     this.sequenceInitialized = this.pipSize !== null
     if (!this.sequenceInitialized) return
     for (const quote of this.prices.slice(-2)) this.observeParity(quote)
   }
 
   private selectSignal(): ContractType | null {
-    const signal = this.pendingParitySignal
-    this.pendingParitySignal = null
-    return signal
+    return this.pendingParitySignals.shift() ?? null
   }
 
   private watch(id: number, price: number) {

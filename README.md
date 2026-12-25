@@ -39,19 +39,17 @@ Abra http://localhost:3000. O login OAuth de produção exige que a URI `https:/
 Trading envolve risco de perda, inclusive perda rápida do capital. Teste em demo antes de considerar uma conta real.
 
 
-## Análise técnica e modo IA híbrida
+## Estratégia automática de sequência PAR/ÍMPAR
 
-- O painel Mercado calcula uma leitura técnica com EMA 9/21, RSI 14 e inclinação dos últimos 15 ticks, além de classificar a amplitude recente.
-- As três leituras são comparadas e o painel apresenta a confluência e as razões. O resultado é um indicador experimental baseado em regras, não uma previsão, probabilidade de acerto ou garantia de vantagem estatística.
-- Com menos de 30 cotações válidas, a análise recomenda aguardar dados. Quando os critérios não estão alinhados, o viés permanece **AGUARDAR**.
-- A análise não envia ordens, não altera stakes e não ativa execução automática. Os modos Manual e Robô continuam separados e mantêm as respetivas proteções.
-- A leitura de distribuição Par/Ímpar é apenas descritiva; não é usada como sinal preditivo.
-- Valide qualquer alteração primeiro numa conta demo. Trading envolve risco de perda.
+- Três resultados pares consecutivos acionam uma entrada de ÍMPAR; três ímpares consecutivos acionam PAR.
+- Quatro resultados pares consecutivos também acionam ÍMPAR; quatro ímpares consecutivos acionam PAR.
+- Os sinais são processados um de cada vez e respeitam as proteções da sessão.
+- A sequência anterior não garante que o próximo dígito será diferente nem demonstra vantagem estatística ou lucro. Teste primeiro numa conta Demo.
 
 
 ## Testes automatizados
 
-Executa os testes de análise técnica e das proteções que impedem novas propostas após um pedido de paragem:
+Executa os testes das sequências PAR/ÍMPAR e das proteções que impedem novas propostas após um pedido de paragem:
 
 ```bash
 pnpm run test
