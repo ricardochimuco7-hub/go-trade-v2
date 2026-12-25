@@ -47,3 +47,14 @@ Trading envolve risco de perda, inclusive perda rápida do capital. Teste em dem
 - A análise não envia ordens, não altera stakes e não ativa execução automática. Os modos Manual e Robô continuam separados e mantêm as respetivas proteções.
 - A leitura de distribuição Par/Ímpar é apenas descritiva; não é usada como sinal preditivo.
 - Valide qualquer alteração primeiro numa conta demo. Trading envolve risco de perda.
+
+
+## Testes automatizados
+
+Executa os testes de análise técnica e das proteções que impedem novas propostas após um pedido de paragem:
+
+```bash
+pnpm run test
+```
+
+O workflow do GitHub executa estes testes juntamente com o build de produção e a validação TypeScript.
