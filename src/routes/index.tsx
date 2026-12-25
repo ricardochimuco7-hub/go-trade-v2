@@ -226,11 +226,13 @@ function Dashboard() {
             <span>
               Go<span className="brand-accent"> Trade</span>
             </span>
+            <small className="brand-robot-name">Camila</small>
           </a>
           <nav aria-label="Navegação principal">
             <a className="nav-current" href="#painel">
               <LayoutDashboard size={15} aria-hidden="true" /> Painel
             </a>
+            <a href="/estrategias">Estratégias</a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
