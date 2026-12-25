@@ -241,3 +241,44 @@ test('simulated demo: reconnect resumes contract tracking without placing anothe
     h.cleanup()
   }
 })
+
+
+test('robot: three consecutive even last digits trigger an odd contract', async () => {
+  const h = await createHarness()
+  try {
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1, 2], prices: [10.02, 10.04] },
+    })
+    h.session.start({ ...settings, type: 'AUTO' })
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: three consecutive odd last digits trigger an even contract', async () => {
+  const h = await createHarness()
+  try {
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1, 2], prices: [10.01, 10.03] },
+    })
+    h.session.start({ ...settings, type: 'AUTO' })
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+
+    h.socket.emit({ tick: { quote: 10.05, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITEVEN')
+  } finally {
+    h.cleanup()
+  }
+})
+
+function lastRequestType(socket, key) {
+  return [...socket.sent].reverse().find((message) => key in message)?.contract_type
+}
