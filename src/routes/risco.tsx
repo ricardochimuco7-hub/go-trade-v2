@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ShieldCheck, Save, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
@@ -32,7 +33,7 @@ function RiskPage() {
   }
   return <>
     <header className="site-header"><div className="shell header-row">
-      <Link className="brand" to="/"><span className="brand-icon"><ShieldCheck size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
+      <Link className="brand" to="/"><span className="brand-icon"><BrandMark /></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
       <nav aria-label="Navegação principal">
         <a href="/#painel">Painel</a><a href="/negociar">Negociar</a><Link to="/estrategias">Estratégias</Link><Link to="/risco" className="nav-current">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/configuracoes">Configurações</Link>
       </nav>
