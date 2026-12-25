@@ -1,7 +1,6 @@
-import { Activity, BrainCircuit, Radio } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Activity, Radio } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
-import { analyzeMarket } from '../lib/ai-analysis'
 import { VOLATILITY_MARKETS, type Tick, type VolatilitySymbol } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
 
@@ -25,7 +24,6 @@ export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: Volatili
   const latest = ticks.at(-1)
   const evens = ticks.filter((tick) => lastDigit(tick) % 2 === 0).length
   const even = ticks.length ? Math.round((evens * 1000) / ticks.length) / 10 : 0
-  const analysis = useMemo(() => analyzeMarket(ticks), [ticks])
 
   return (
     <section className="panel market-panel" aria-labelledby="market-heading">
@@ -64,44 +62,6 @@ export function MarketPanel({ ticks, symbol }: { ticks: Tick[]; symbol: Volatili
         </div>
       </div>
 
-      <section className="ai-insight" aria-labelledby="ai-insight-heading">
-        <header className="ai-insight-heading">
-          <span className="icon-box"><BrainCircuit size={18} aria-hidden="true" /></span>
-          <div><h3 id="ai-insight-heading">Análise inteligente do mercado</h3><p>Motor técnico · atualização em tempo real</p></div>
-          <span className="instrument">BETA</span>
-        </header>
-        <div className="ai-insight-grid">
-          <div className="ai-insight-stat">
-            <span className="meta-label">Regime</span>
-            <strong>{analysis.regime === 'dados-insuficientes' ? 'A recolher dados' : analysis.regime === 'alta' ? 'Tendência de alta' : analysis.regime === 'baixa' ? 'Tendência de baixa' : 'Lateral / indefinido'}</strong>
-          </div>
-          <div className="ai-insight-stat">
-            <span className="meta-label">Viés técnico</span>
-            <strong className={analysis.bias === 'CALL' ? 'positive' : analysis.bias === 'PUT' ? 'negative' : ''}>{analysis.bias === 'AGUARDAR' ? 'Aguardar' : analysis.bias}</strong>
-          </div>
-          <div className="ai-insight-stat">
-            <span className="meta-label">Volatilidade recente</span>
-            <strong>{analysis.volatility === 'indisponível' ? '—' : analysis.volatility === 'elevada' ? 'Elevada' : analysis.volatility === 'moderada' ? 'Moderada' : 'Baixa'}</strong>
-          </div>
-          <div className="ai-insight-stat">
-            <span className="meta-label">Confluência</span>
-            <strong>{analysis.confluence}/3 leituras</strong>
-          </div>
-        </div>
-        <div className="ai-strategies">
-          {analysis.strategies.map((strategy) => (
-            <div className="ai-strategy" key={strategy.name}>
-              <span>{strategy.name}</span>
-              <strong>{strategy.reading}</strong>
-              <small>{strategy.aligned === null ? 'Sem dados' : strategy.aligned ? 'Alinhada' : 'Não alinhada'}</small>
-            </div>
-          ))}
-        </div>
-        <ul className="ai-reasons">
-          {analysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-        </ul>
-        <p className="ai-disclaimer">Esta é uma análise técnica experimental baseada em regras e indicadores, não uma previsão nem uma probabilidade de acerto. Não envia ordens. Par/Ímpar não é usado como sinal preditivo.</p>
-      </section>
     </section>
   )
 }
