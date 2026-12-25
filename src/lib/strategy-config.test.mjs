@@ -31,6 +31,7 @@ test('custom strategy validation rejects invalid and duplicate rules', () => {
 })
 
 test('accuracy uses completed wins and losses only and has no invented zero-trade percentage', () => {
-  assert.deepEqual(calculatePerformance(0, 0), { wins: 0, losses: 0, completed: 0, accuracy: null })
-  assert.deepEqual(calculatePerformance(3, 1), { wins: 3, losses: 1, completed: 4, accuracy: 75 })
+  assert.deepEqual(calculatePerformance(0, 0), { wins: 0, losses: 0, neutral: 0, completed: 0, accuracy: null })
+  assert.deepEqual(calculatePerformance(3, 1), { wins: 3, losses: 1, neutral: 0, completed: 4, accuracy: 75 })
+  assert.equal(calculatePerformance(3, 1, 1).accuracy, 60)
 })
