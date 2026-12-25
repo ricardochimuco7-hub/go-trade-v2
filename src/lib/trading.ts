@@ -1,3 +1,5 @@
+import { canProposeNextTrade } from './trading-guards'
+
 import {
   SYMBOL,
   DerivHttpError,
