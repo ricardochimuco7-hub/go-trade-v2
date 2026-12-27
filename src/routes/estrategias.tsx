@@ -7,7 +7,7 @@ import { readStrategies, saveStrategies, validateStrategy, readStrategyPerforman
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
 const rules = [
-  { id: '05', title: 'Par/Ímpar — 4 consecutivos', sequence: ['PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR'], entry: 'OPPOSTO', detail: 'Uma única estratégia combinada: quatro dígitos pares seguidos geram ÍMPAR; quatro dígitos ímpares seguidos geram PAR.', tone: 'even' },
+  { id: '05', title: 'Par/Ímpar — 4 consecutivos', sequence: ['PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR'], entry: 'OPOSTO', detail: 'Uma única estratégia combinada: quatro dígitos pares seguidos geram ÍMPAR; quatro dígitos ímpares seguidos geram PAR.', tone: 'even' },
   { id: '01', title: '3 pares consecutivos', sequence: ['PAR', 'PAR', 'PAR'], entry: 'ÍMPAR', detail: 'Após três últimos dígitos pares seguidos, o motor identifica uma entrada ÍMPAR.', tone: 'even' },
   { id: '02', title: '3 ímpares consecutivos', sequence: ['ÍMPAR', 'ÍMPAR', 'ÍMPAR'], entry: 'PAR', detail: 'Após três últimos dígitos ímpares seguidos, o motor identifica uma entrada PAR.', tone: 'odd' },
   { id: '03', title: '4 pares consecutivos', sequence: ['PAR', 'PAR', 'PAR', 'PAR'], entry: 'ÍMPAR', detail: 'A quarta ocorrência par corresponde ao gatilho de sequência longa para ÍMPAR.', tone: 'even' },
