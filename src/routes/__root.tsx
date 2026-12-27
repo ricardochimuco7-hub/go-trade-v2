@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import '../styles.css'
 import '../redesign.css'
+import '../premium.css'
 
 const siteName = 'Go Trade'
 const siteDescription =

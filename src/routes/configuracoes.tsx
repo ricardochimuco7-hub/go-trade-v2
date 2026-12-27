@@ -29,7 +29,7 @@ function SettingsPage() {
         <div className="risk-actions"><button className="button button-primary" type="button" onClick={save}><Save size={16}/> Guardar preferência</button>{saved && <span className="save-confirmation" role="status">Mercado padrão guardado.</span>}</div>
       </section>
       <section className="settings-overview">
-        <article className="panel"><span className="icon-box"><ShieldCheck size={18}/></span><h2>Autenticação Deriv</h2><p>O acesso é feito pelo OAuth oficial com PKCE. O site usa o domínio go-trade-v2.netlify.app como endereço de retorno.</p><small>As credenciais não são exibidas nesta página.</small></article>
+        <article className="panel"><span className="icon-box"><ShieldCheck size={18}/></span><h2>Autenticação Deriv</h2><p>O acesso é feito pelo OAuth oficial com PKCE. O endereço de retorno é o domínio HTTPS onde o terminal está aberto. Regista separadamente o endereço exato de cada ambiente (pré-visualização e produção) na aplicação Go Trade da Deriv.</p><small>As credenciais não são exibidas nesta página.</small></article>
         <article className="panel"><span className="icon-box"><Activity size={18}/></span><h2>Estratégias</h2><p>{strategies.length} regras guardadas no navegador, incluindo regras personalizadas.</p><Link to="/estrategias">Gerir estratégias →</Link></article>
         <article className="panel"><span className="icon-box"><ShieldCheck size={18}/></span><h2>Gestão de risco</h2><p>Stake {risk.initial || 'não definida'} · multiplicador {risk.multiplier}× · {risk.maxSteps} passos máximos.</p><Link to="/risco">Rever limites →</Link></article>
       </section>

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { CLIENT_ID, REDIRECT_URI } from '../lib/deriv'
+import { CLIENT_ID, getRedirectUri } from '../lib/deriv'
 
 const authHeaders = { 'Cache-Control': 'no-store', Pragma: 'no-cache' }
 
@@ -12,7 +12,8 @@ export const Route = createFileRoute('/api/deriv-token')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (request.headers.get('Origin') !== new URL(request.url).origin) {
+        const redirectUri = getRedirectUri(new URL(request.url).origin)
+        if (request.headers.get('Origin') !== redirectUri) {
           return json({ error: 'Origem de autorização inválida.' }, 403)
         }
         if (
@@ -46,7 +47,7 @@ export const Route = createFileRoute('/api/deriv-token')({
             body: new URLSearchParams({
               grant_type: 'authorization_code',
               client_id: CLIENT_ID,
-              redirect_uri: REDIRECT_URI,
+              redirect_uri: redirectUri,
               code: params.code,
               code_verifier: params.verifier,
             }),

@@ -47,6 +47,7 @@ import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -477,6 +478,8 @@ export function Dashboard() {
           />
         </section>
 
+        <StrategyPerformancePanel ticks={market.ticks} />
+
         <div id="negociar" className="workspace">
           <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
           {activeMode === 'robot' ? (
@@ -584,6 +587,48 @@ export function Dashboard() {
         </footer>
       </main>
     </>
+  )
+}
+
+function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtestStrategies>[0] }) {
+  const strategies = readStrategies()
+  const results = backtestStrategies(ticks, strategies)
+  return (
+    <section className="panel dashboard-strategy-performance" aria-labelledby="dashboard-strategy-heading">
+      <header className="panel-heading">
+        <div className="panel-title">
+          <span className="icon-box"><ChartNoAxesColumnIncreasing size={18} aria-hidden="true" /></span>
+          <div>
+            <h2 id="dashboard-strategy-heading">Desempenho das estratégias</h2>
+            <p>Simulação das últimas 100 oportunidades históricas disponíveis</p>
+          </div>
+        </div>
+        <span className="instrument">BACKTEST · ATÉ 100 SINAIS</span>
+      </header>
+      <div className="dashboard-strategy-grid">
+        {strategies.map((strategy) => {
+          const result = results.find((item) => item.strategyId === strategy.id)
+          return (
+            <article className="dashboard-strategy-card" key={strategy.id}>
+              <div className="dashboard-strategy-title">
+                <strong>{strategy.name}</strong>
+                <span className={strategy.enabled ? 'strategy-active-label' : 'strategy-inactive-label'}>{strategy.enabled ? 'Ativa' : 'Pausada'}</span>
+              </div>
+              <p className="dashboard-strategy-accuracy">{result?.accuracy === null || result?.accuracy === undefined ? '—' : result.accuracy.toFixed(1) + '%'}</p>
+              <div className="dashboard-strategy-stats">
+                <span><strong>{result?.operations ?? 0}/100</strong> sinais</span>
+                <span><strong>{result?.wins ?? 0}</strong> acertos</span>
+                <span><strong>{result?.losses ?? 0}</strong> falhas</span>
+              </div>
+              <div className="dashboard-strategy-track" aria-label={result?.operations ? result.accuracy!.toFixed(1) + '% de acerto' : 'Sem sinais avaliados'}>
+                <span style={{ width: (result?.accuracy ?? 0) + '%' }} />
+              </div>
+            </article>
+          )
+        })}
+      </div>
+      <p className="dashboard-strategy-disclaimer">Assertividade = sinais simulados que acertaram a paridade do tick seguinte ÷ sinais avaliados. Não são operações reais, lucro, nem garantia de resultados. Com poucos ticks ou sem sinais, o painel mostra “—” em vez de inventar uma percentagem.</p>
+    </section>
   )
 }
 
