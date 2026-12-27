@@ -643,14 +643,10 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
-    const step =
-      result < 0 && this.state.step < settings.maxSteps
-        ? this.state.step + 1
-        : 1
-    const stake =
-      step > 1
-        ? this.round(this.state.stake * settings.multiplier)
-        : settings.initial
+    // Three-level cycle: advance after every settled contract, regardless of
+    // win or loss, then return to the operator's initial stake.
+    const step = this.state.step >= 3 ? 1 : this.state.step + 1
+    const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
@@ -671,14 +667,6 @@ export class TradingSession {
       this.finish({ notice: 'Limite de perda atingido.' })
     else if (this.state.mode === 'stopping')
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
-    else if (lossStreak >= settings.maxLosses)
-      this.finish({
-        notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. O bot foi parado.`,
-      })
-    else if (stake > settings.maxStake)
-      this.finish({
-        notice: 'A próxima stake ultrapassa o limite máximo configurado. O bot foi parado.',
-      })
     else if (!Number.isSafeInteger(Math.round(stake * this.scale)))
       this.finish({
         error: 'A stake calculada excede o valor aceito pelo painel.',
