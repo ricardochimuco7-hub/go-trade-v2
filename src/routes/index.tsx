@@ -600,10 +600,10 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
           <span className="icon-box"><ChartNoAxesColumnIncreasing size={18} aria-hidden="true" /></span>
           <div>
             <h2 id="dashboard-strategy-heading">Desempenho das estratégias</h2>
-            <p>Simulação histórica sobre os últimos {Math.min(ticks.length, 100)} ticks deste mercado</p>
+            <p>Simulação das últimas 100 oportunidades históricas disponíveis</p>
           </div>
         </div>
-        <span className="instrument">BACKTEST · 100 TICKS</span>
+        <span className="instrument">BACKTEST · ATÉ 100 SINAIS</span>
       </header>
       <div className="dashboard-strategy-grid">
         {strategies.map((strategy) => {
@@ -616,7 +616,7 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
               </div>
               <p className="dashboard-strategy-accuracy">{result?.accuracy === null || result?.accuracy === undefined ? '—' : result.accuracy.toFixed(1) + '%'}</p>
               <div className="dashboard-strategy-stats">
-                <span><strong>{result?.operations ?? 0}</strong> sinais</span>
+                <span><strong>{result?.operations ?? 0}/100</strong> sinais</span>
                 <span><strong>{result?.wins ?? 0}</strong> acertos</span>
                 <span><strong>{result?.losses ?? 0}</strong> falhas</span>
               </div>
