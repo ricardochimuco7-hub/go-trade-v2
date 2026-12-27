@@ -12,6 +12,8 @@ export const VOLATILITY_MARKETS = [
   { symbol: 'R_50', label: 'Volatility 50 Index' },
   { symbol: 'R_75', label: 'Volatility 75 Index' },
   { symbol: 'R_100', label: 'Volatility 100 Index' },
+  { symbol: '1HZ100V', label: 'Volatility 100 (1s) Index' },
+  { symbol: '1HZ75V', label: 'Volatility 75 (1s) Index' },
 ] as const
 export type VolatilitySymbol = (typeof VOLATILITY_MARKETS)[number]['symbol']
 export const MARKET_SOCKET =
@@ -28,7 +30,7 @@ export type Account = {
 }
 
 type Session = { access_token: string; expiresAt: number }
-export type ContractType = 'CALL' | 'PUT' | 'DIGITEVEN' | 'DIGITODD'
+export type ContractType = 'CALL' | 'PUT' | 'DIGITEVEN' | 'DIGITODD' | 'DIGITMATCH' | 'DIGITDIFF'
 export type Tick = { epoch: number; quote: number; pip_size: number }
 
 export type DerivMessage = {
