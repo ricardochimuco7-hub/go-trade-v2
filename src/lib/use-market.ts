@@ -43,7 +43,7 @@ export function useMarket(symbol: string = SYMBOL) {
       const latestCachedEpoch = currentSeries.at(-1)?.epoch ?? nowEpoch
       const historyStart = currentSeries.length && latestCachedEpoch - currentSeries[0].epoch >= EIGHT_HOURS - 60
         ? latestCachedEpoch
-        : latestCachedEpoch - EIGHT_HOURS
+        : nowEpoch - EIGHT_HOURS
       let historyEnd = 'latest'
       let historyReq = 2
       let previousEarliest = Number.POSITIVE_INFINITY
