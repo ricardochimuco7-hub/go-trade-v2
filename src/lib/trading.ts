@@ -254,9 +254,9 @@ export class TradingSession {
     this.propose()
   }
 
-  updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode) {
+  updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode, minimumStrength: 4 | 5 | 6 = 4) {
     // Confluence is a mandatory confirmation filter for every automated parity entry.
-    this.confluenceSignal = getConfluenceTradeSignal(analysis, mode)
+    this.confluenceSignal = getConfluenceTradeSignal(analysis, mode, minimumStrength)
     if (this.state.mode === 'running' && !this.order) this.propose()
   }
 
@@ -446,7 +446,7 @@ export class TradingSession {
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
           : this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
-            ? 'Sem confluência 4/6. Aguardar confirmação nas seis janelas.'
+            ? 'Força mínima de confluência ainda não atingida. Aguardar confirmação nas seis janelas.'
             : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
       return
