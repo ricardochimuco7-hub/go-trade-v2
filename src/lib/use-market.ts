@@ -20,7 +20,7 @@ export function useMarket(symbol: string = SYMBOL) {
     } catch { cached = [] }
     setTicks(cached)
     const now = Math.floor(Date.now() / 1000)
-    const cachedCoversWindow = cached.length > 0 && cached[0].epoch <= now - EIGHT_HOURS + 60
+    const cachedCoversWindow = cached.length > 0 && cached.at(-1)!.epoch - cached[0].epoch >= EIGHT_HOURS - 60
     const cachedIsCurrent = cached.length > 0 && cached.at(-1)!.epoch >= now - 2
     setHistoryReady(cachedCoversWindow && cachedIsCurrent)
     setStatus('connecting')
@@ -40,13 +40,14 @@ export function useMarket(symbol: string = SYMBOL) {
       let precision: number | undefined
       let series: Tick[] = [...currentSeries]
       const nowEpoch = Math.floor(Date.now() / 1000)
-      const historyStart = currentSeries.length && currentSeries[0].epoch <= nowEpoch - EIGHT_HOURS + 60
-        ? Math.max(nowEpoch - EIGHT_HOURS, (currentSeries.at(-1)?.epoch ?? 0))
-        : nowEpoch - EIGHT_HOURS
+      const latestCachedEpoch = currentSeries.at(-1)?.epoch ?? nowEpoch
+      const historyStart = currentSeries.length && latestCachedEpoch - currentSeries[0].epoch >= EIGHT_HOURS - 60
+        ? latestCachedEpoch
+        : latestCachedEpoch - EIGHT_HOURS
       let historyEnd = 'latest'
       let historyReq = 2
       let previousEarliest = Number.POSITIVE_INFINITY
-      if (historyStart > nowEpoch) setHistoryReady(currentSeries.length > 0 && currentSeries[0].epoch <= nowEpoch - EIGHT_HOURS + 60)
+      if (historyStart > nowEpoch) setHistoryReady(currentSeries.length > 0 && (currentSeries.at(-1)!.epoch - currentSeries[0].epoch >= EIGHT_HOURS - 60))
       function armWatchdog() {
         clearTimeout(watchdog)
         watchdog = setTimeout(() => connection.close(), 16_000)
@@ -125,7 +126,7 @@ export function useMarket(symbol: string = SYMBOL) {
               req_id: historyReq,
             })
           } else {
-            setHistoryReady(currentSeries.length > 0 && currentSeries[0].epoch <= Math.floor(Date.now() / 1000) - EIGHT_HOURS + 60)
+            setHistoryReady(currentSeries.length > 0 && (currentSeries.at(-1)!.epoch - currentSeries[0].epoch >= EIGHT_HOURS - 60))
             clearTimeout(cacheTimer)
             cacheTimer = undefined
             try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
