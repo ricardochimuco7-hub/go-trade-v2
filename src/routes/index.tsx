@@ -853,7 +853,7 @@ function BotPanel({
               <option value={5}>5/6 — forte</option>
               <option value={6}>6/6 — máxima</option>
             </select>
-            <span>Confluência atual: {confluenceAnalysis?.parityAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.parityAgreement >= minimumConfluence ? 'Força mínima atingida; aguardar também a sequência da estratégia.' : `Aguardar ${minimumConfluence}/6.`}</span>
+            <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; aguardar também a sequência da estratégia.' : `Aguardar ${minimumConfluence}/6.`}</span>
           </div>}
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: execução restrita à conta DEMO. Usa o mesmo ciclo de até {settings.maxSteps} entradas e multiplicador 2,2 das restantes estratégias.</p>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
