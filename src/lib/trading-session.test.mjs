@@ -338,6 +338,65 @@ test('robot: a loss immediately repeats the confirmed parity signal through thre
   }
 })
 
+
+test('robot: confirmed recovery waits for a fresh parity signal before each next entry', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1], prices: [10.02] },
+    })
+    h.session.start({
+      ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'confirmed',
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+
+    const settleLoss = (contractId, timestamp) => {
+      const buy = h.confirmProposal()
+      const watch = h.confirmBuy(buy, contractId)
+      h.socket.emit({
+        req_id: watch.req_id,
+        subscription: { id: 'confirmed-' + contractId },
+        proposal_open_contract: {
+          contract_id: contractId, is_sold: 1, profit: -1, sell_time: timestamp,
+        },
+      })
+    }
+
+    settleLoss(7654700, 1_700_400_000)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1,
+      'a loss must not trigger an immediate recovery proposal')
+
+    // A new run of two even ticks creates a fresh confirmation.
+    h.socket.emit({ tick: { quote: 10.01, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    assert.equal([...h.socket.sent].reverse().find((message) => 'proposal' in message).amount, 2)
+
+    settleLoss(7654701, 1_700_400_001)
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 2,
+      'the second loss must also wait for a fresh confirmation')
+
+    h.socket.emit({ tick: { quote: 10.03, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.08, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 3)
+    assert.equal([...h.socket.sent].reverse().find((message) => 'proposal' in message).amount, 4)
+    assert.equal(h.states.at(-1).step, 3)
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('robot: a winning initial confirmation does not start a gale', async () => {
   const h = await createHarness()
   try {
