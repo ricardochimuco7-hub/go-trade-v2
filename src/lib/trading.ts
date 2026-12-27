@@ -1,6 +1,6 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
-import { canProposeNextTrade } from './trading-guards.ts'
+import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
 import { selectFreshAiContract, type AiBias } from './ai-execution.ts'
@@ -643,10 +643,9 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
-    // Three-level cycle: advance after every settled contract, regardless of
-    // win or loss, then return to the operator's initial stake.
-    const levels = Math.max(1, Math.floor(settings.maxSteps))
-    const step = this.state.step >= levels ? 1 : this.state.step + 1
+    // Martingale advances only after a loss. A win or the final configured
+    // loss resets the next entry to the operator's initial stake.
+    const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     this.set({ profit, trades, stake, step, lossStreak })
 
