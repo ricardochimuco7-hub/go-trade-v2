@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 
 import { MARKET_SOCKET, SYMBOL, readMessage, send, type Tick } from './deriv'
 
+const CACHE_PREFIX = 'go-trade-v2.ticks-8h.'
+const EIGHT_HOURS = 8 * 60 * 60
+
 export function useMarket(symbol: string = SYMBOL) {
   const [ticks, setTicks] = useState<Tick[]>([])
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>(
@@ -9,7 +12,12 @@ export function useMarket(symbol: string = SYMBOL) {
   )
 
   useEffect(() => {
-    setTicks([])
+    let cached: Tick[] = []
+    try {
+      const stored = localStorage.getItem(CACHE_PREFIX + symbol)
+      if (stored) cached = (JSON.parse(stored) as Tick[]).filter((tick) => Number.isFinite(tick.epoch) && tick.epoch >= Math.floor(Date.now() / 1000) - EIGHT_HOURS)
+    } catch { cached = [] }
+    setTicks(cached)
     setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -48,9 +56,12 @@ export function useMarket(symbol: string = SYMBOL) {
         }
         if (tick) window.set(tick.epoch, tick)
         series = [...window.values()]
+          .filter((sample) => sample.epoch >= Math.floor(Date.now() / 1000) - EIGHT_HOURS)
           .sort((a, b) => a.epoch - b.epoch)
-          .slice(-5000)
-        if (series.length) setTicks(series)
+        if (series.length) {
+          setTicks(series)
+          try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
+        }
       }
 
       armWatchdog()
@@ -58,7 +69,7 @@ export function useMarket(symbol: string = SYMBOL) {
         send(connection, { ticks: symbol, subscribe: 1, req_id: 1 })
         send(connection, {
           ticks_history: symbol,
-          count: 5000,
+          start: Math.floor(Date.now() / 1000) - EIGHT_HOURS,
           end: 'latest',
           style: 'ticks',
           req_id: 2,
