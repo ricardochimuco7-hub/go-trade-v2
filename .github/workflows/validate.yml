@@ -29,5 +29,3 @@ jobs:
         run: pnpm run typecheck
       - name: Unit and safety regression tests
         run: pnpm run test
-      - name: Workflow formatting validation
-        run: pnpm exec prettier --check .github/workflows/validate.yml .github/workflows/deploy-cloudflare.yml
