@@ -27,6 +27,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
+  recoveryMode?: 'confirmed' | 'automatic'
 }
 
 type Trade = {
@@ -429,11 +430,15 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
+      (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
         ? aiSelection
-        : this.selectSignal()
+        : recovering
+          ? { type: this.activeType!, strategyId: this.activeStrategyId }
+          : this.selectSignal()
     if (!selected) {
       this.set({
         notice: this.aiMode
@@ -442,6 +447,10 @@ export class TradingSession {
             ? 'Sem confluência 4/6. Aguardar confirmação nas seis janelas.'
             : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
+      return
+    }
+    if (!this.manualType && !this.aiMode && selected.type !== 'DIGITEVEN' && selected.type !== 'DIGITODD') {
+      this.finish({ error: 'O robô Par/Ímpar bloqueou um contrato incompatível. Nenhuma ordem foi enviada.', notice: '' })
       return
     }
     if (this.aiMode && aiSelection) this.lastAiEpoch = aiSelection.epoch
@@ -669,6 +678,12 @@ export class TradingSession {
     // loss resets the next entry to the operator's initial stake.
     const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
+    const sequenceFinished = result >= 0 || step === 1
+    if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
+      this.pendingParitySignals = []
+      this.activeType = undefined
+      this.activeStrategyId = undefined
+    }
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
