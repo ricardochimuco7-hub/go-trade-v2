@@ -243,14 +243,14 @@ test('simulated demo: reconnect resumes contract tracking without placing anothe
 })
 
 
-test('robot: six consecutive even digits trigger DIGITODD without requesting tick history', async () => {
+test('robot: four consecutive even digits trigger DIGITODD without requesting tick history', async () => {
   const h = await createHarness()
   try {
-    h.session.start({ ...settings, type: 'AUTO', tickWindow: 8 })
+    h.session.start({ ...settings, type: 'AUTO', tickWindow: 8, strategies: [{ id: 'evenodd-4', name: 'Par/Ímpar', triggerParity: 'both', sequenceLength: 4, contract: 'OPPOSITE', enabled: true }] })
     assert.equal(h.socket.sent.some((message) => 'ticks_history' in message), false)
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
-    for (const quote of [10.02, 10.04, 10.06, 10.08, 10.00]) {
+    for (const quote of [10.02, 10.04, 10.06]) {
       h.socket.emit({ tick: { quote, pip_size: 2 } })
     }
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
@@ -262,11 +262,11 @@ test('robot: six consecutive even digits trigger DIGITODD without requesting tic
   }
 })
 
-test('robot: six consecutive odd digits trigger DIGITEVEN', async () => {
+test('robot: four consecutive odd digits trigger DIGITEVEN', async () => {
   const h = await createHarness()
   try {
-    h.session.start({ ...settings, type: 'AUTO' })
-    for (const quote of [10.01, 10.03, 10.05, 10.07, 10.09]) {
+    h.session.start({ ...settings, type: 'AUTO', strategies: [{ id: 'evenodd-4', name: 'Par/Ímpar', triggerParity: 'both', sequenceLength: 4, contract: 'OPPOSITE', enabled: true }] })
+    for (const quote of [10.01, 10.03, 10.05]) {
       h.socket.emit({ tick: { quote, pip_size: 2 } })
     }
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
@@ -278,11 +278,11 @@ test('robot: six consecutive odd digits trigger DIGITEVEN', async () => {
   }
 })
 
-test('robot: configured five-tick window still validates the six-tick streak', async () => {
+test('robot: configured five-tick window still validates the four-tick strategy', async () => {
   const h = await createHarness()
   try {
-    h.session.start({ ...settings, type: 'AUTO', tickWindow: 5 })
-    for (const quote of [10.01, 10.03, 10.05, 10.07, 10.09]) {
+    h.session.start({ ...settings, type: 'AUTO', tickWindow: 5, strategies: [{ id: 'evenodd-4', name: 'Par/Ímpar', triggerParity: 'both', sequenceLength: 4, contract: 'OPPOSITE', enabled: true }] })
+    for (const quote of [10.01, 10.03, 10.05]) {
       h.socket.emit({ tick: { quote, pip_size: 2 } })
     }
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
