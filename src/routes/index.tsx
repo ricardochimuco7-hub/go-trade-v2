@@ -705,24 +705,25 @@ function BotPanel({
   const locked = busy || trade?.mode === 'review'
   const [savedRisk] = useState(() => readRiskSettings())
   const [initial, setInitial] = useState(savedRisk.initial)
-  const [multiplier, setMultiplier] = useState(savedRisk.multiplier)
-  const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
-  const [maxStake, setMaxStake] = useState(savedRisk.maxStake)
-  const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
+  // Fixed three-level progression; the operator chooses the initial stake.
+  const multiplier = '2,2'
+  const maxSteps = '3'
+  const maxStake = '999999999'
+  const maxLosses = '999999999'
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
-    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
-  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
+    saveRiskSettings({ ...savedRisk, initial, target, limit })
+  }, [initial, target, limit])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
-    maxSteps: parseNumber(maxSteps),
-    maxStake: parseNumber(maxStake),
-    maxLosses: parseNumber(maxLosses),
+    maxSteps: 3,
+    maxStake: Number.MAX_SAFE_INTEGER,
+    maxLosses: Number.MAX_SAFE_INTEGER,
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
