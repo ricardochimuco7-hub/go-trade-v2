@@ -46,7 +46,7 @@ import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readStrategyPerformance } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -717,8 +717,6 @@ function BotPanel({
   const [stopLossPercent, setStopLossPercent] = useState(savedRisk.stopLossPercent)
   const [recoveryEnabled, setRecoveryEnabled] = useState(savedRisk.recoveryEnabled === 'true')
   const [activeField, setActiveField] = useState<string | null>(null)
-  const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
-  const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
     saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled: String(recoveryEnabled) })
   }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled])
@@ -731,7 +729,6 @@ function BotPanel({
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
-    strategies: enabledStrategies,
     tickWindow: parseNumber(tickWindow),
     stakePercent: parseNumber(stakePercent),
     takeProfitPercent: parseNumber(takeProfitPercent),
@@ -787,7 +784,7 @@ function BotPanel({
   const canStart =
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
-    (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
+    (aiMode ? aiAuthorized : true) &&
     target.trim() !== '' &&
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
@@ -827,34 +824,7 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
-          <legend>Estratégias ativas no robô</legend>
-          <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
-          <div className="strategy-select-list">
-            {strategies.map((strategy) => {
-              const performance = readStrategyPerformance(accountType, strategy.id)
-              return (
-                <label className="strategy-select-item" key={strategy.id}>
-                  <input
-                    type="checkbox"
-                    checked={strategy.enabled}
-                    onChange={(event) => {
-                      const next = strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item)
-                      setStrategies(next)
-                      saveStrategies(next)
-                    }}
-                  />
-                  <span className="strategy-select-copy">
-                    <strong>{strategy.name}</strong>
-                    <small>{performance.accuracy === null ? 'Sem dados' : `${performance.accuracy.toFixed(1)}% de assertividade`} · {performance.completed} operações · {accountType === 'demo' ? 'DEMO' : 'REAL'}</small>
-                  </span>
-                </label>
-              )
-            })}
-          </div>
-          <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
-          <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
-        </fieldset>}
+        {!aiMode && <div className="strategy strategy-selector"><strong>Gatilho Even / Odd</strong><p className="field-hint">6 dígitos ímpares consecutivos → DIGITEVEN (Par). 6 dígitos pares consecutivos → DIGITODD (Ímpar). Sem sequência completa, o robô aguarda.</p></div>}
         <fieldset
           className="settings-fields"
           disabled={locked}
@@ -983,9 +953,7 @@ function BotPanel({
                 ? 'Preencha o take profit e o stop loss para iniciar.'
                 : aiMode && !aiAuthorized
                   ? 'Ative a autorização explícita da IA antes de iniciar.'
-                  : !aiMode && enabledStrategies.length === 0
-                    ? 'Ative pelo menos uma estratégia para iniciar.'
-                    : ' '}
+                  : ' '}
           </p>
         )}
       </form>
