@@ -46,7 +46,7 @@ import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readStrategyPerformance, readRecoveryMode, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -727,6 +727,7 @@ function BotPanel({
     limit: parseNumber(limit),
     type: 'AUTO' as const,
     strategies: enabledStrategies,
+    recoveryMode: readRecoveryMode(),
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
