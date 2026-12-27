@@ -27,6 +27,7 @@ export function useMarket(symbol: string = SYMBOL) {
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
+    let cacheTimer: ReturnType<typeof setTimeout> | undefined
     let disposed = false
     let attempts = 0
 
@@ -72,7 +73,12 @@ export function useMarket(symbol: string = SYMBOL) {
           .sort((a, b) => a.epoch - b.epoch)
         if (series.length) {
           setTicks(series)
-          try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
+          if (!cacheTimer) {
+            cacheTimer = setTimeout(() => {
+              cacheTimer = undefined
+              try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
+            }, 5000)
+          }
         }
       }
 
@@ -117,6 +123,9 @@ export function useMarket(symbol: string = SYMBOL) {
             })
           } else {
             setHistoryReady(true)
+            clearTimeout(cacheTimer)
+            cacheTimer = undefined
+            try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
           }
         }
         const sample = message?.tick
@@ -153,6 +162,7 @@ export function useMarket(symbol: string = SYMBOL) {
       disposed = true
       clearTimeout(retry)
       clearTimeout(watchdog)
+      clearTimeout(cacheTimer)
       socket?.close()
     }
   }, [symbol])
