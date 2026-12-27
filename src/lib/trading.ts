@@ -175,12 +175,12 @@ export class TradingSession {
     )
       return
     this.aiMode = false
-    this.settings = settings
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     if (selectedStrategies.some((strategy) => strategy.kind === 'confluence') && this.account.account_type !== 'demo') {
       this.set({ error: 'A estratégia Confluência 2h-8h só pode ser executada numa conta DEMO.', notice: '' })
       return
     }
+    this.settings = settings
     this.activeStrategies = selectedStrategies
     this.resetParitySequence()
     this.manualSessionActive = false
