@@ -707,9 +707,6 @@ function BotPanel({
   const [initial, setInitial] = useState(savedRisk.initial)
   // Fixed three-level progression; the operator chooses the initial stake.
   const multiplier = '2,2'
-  const maxSteps = '3'
-  const maxStake = '999999999'
-  const maxLosses = '999999999'
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
