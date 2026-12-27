@@ -28,6 +28,7 @@ export function useMarket(symbol: string = SYMBOL) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
     let cacheTimer: ReturnType<typeof setTimeout> | undefined
+    let currentSeries: Tick[] = [...cached]
     let disposed = false
     let attempts = 0
 
@@ -37,7 +38,7 @@ export function useMarket(symbol: string = SYMBOL) {
       let history:
         { prices: number[]; times: number[]; precision?: number } | undefined
       let precision: number | undefined
-      let series: Tick[] = [...cached]
+      let series: Tick[] = [...currentSeries]
       const historyStart = cached.length && cached[0].epoch <= Math.floor(Date.now() / 1000) - EIGHT_HOURS
         ? Math.max(Math.floor(Date.now() / 1000) - EIGHT_HOURS, (cached.at(-1)?.epoch ?? 0) + 1)
         : Math.floor(Date.now() / 1000) - EIGHT_HOURS
@@ -71,12 +72,13 @@ export function useMarket(symbol: string = SYMBOL) {
         series = [...window.values()]
           .filter((sample) => sample.epoch >= Math.floor(Date.now() / 1000) - EIGHT_HOURS)
           .sort((a, b) => a.epoch - b.epoch)
+        currentSeries = series
         if (series.length) {
           setTicks(series)
           if (!cacheTimer) {
             cacheTimer = setTimeout(() => {
               cacheTimer = undefined
-              try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
+              try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(currentSeries)) } catch { /* Cache is optional when storage is full. */ }
             }, 5000)
           }
         }
@@ -151,6 +153,9 @@ export function useMarket(symbol: string = SYMBOL) {
       connection.onerror = () => connection.close()
       connection.onclose = () => {
         clearTimeout(watchdog)
+        clearTimeout(cacheTimer)
+        cacheTimer = undefined
+        try { if (currentSeries.length) localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(currentSeries)) } catch { /* Cache is optional when storage is full. */ }
         if (disposed) return
         setStatus('retrying')
         retry = setTimeout(connect, Math.min(20_000, 1000 * 2 ** attempts++))
@@ -163,6 +168,7 @@ export function useMarket(symbol: string = SYMBOL) {
       clearTimeout(retry)
       clearTimeout(watchdog)
       clearTimeout(cacheTimer)
+      try { if (currentSeries.length) localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(currentSeries)) } catch { /* Cache is optional when storage is full. */ }
       socket?.close()
     }
   }, [symbol])
