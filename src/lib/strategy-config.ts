@@ -116,3 +116,19 @@ export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId
     return calculatePerformance(0, 0)
   }
 }
+
+
+export type RecoveryMode = 'confirmed' | 'automatic'
+const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
+
+export function readRecoveryMode(): RecoveryMode {
+  if (typeof localStorage === 'undefined') return 'automatic'
+  try {
+    return localStorage.getItem(RECOVERY_MODE_KEY) === 'confirmed' ? 'confirmed' : 'automatic'
+  } catch { return 'automatic' }
+}
+
+export function saveRecoveryMode(mode: RecoveryMode) {
+  if (typeof localStorage === 'undefined') return
+  try { localStorage.setItem(RECOVERY_MODE_KEY, mode) } catch { /* Keep the current session usable if storage is unavailable. */ }
+}
