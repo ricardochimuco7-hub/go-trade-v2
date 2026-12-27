@@ -118,13 +118,17 @@ async function createHarness() {
     return watch
   }
 
+  function confirmConfluence(parity = 'odd', epoch = 1) {
+    session.updateConfluenceSignal({ latestEpoch: epoch, dominantParity: parity }, 'parity')
+  }
+
   function cleanup() {
     session.dispose()
     globalThis.fetch = originalFetch
     globalThis.WebSocket = originalWebSocket
   }
 
-  return { session, socket, states, confirmProposal, confirmBuy, cleanup }
+  return { session, socket, states, confirmProposal, confirmBuy, confirmConfluence, cleanup }
 }
 
 test('simulated demo: confirmed buy is tracked to settlement after operator stops', async () => {
@@ -250,6 +254,8 @@ test('robot: three consecutive even last digits trigger an odd contract', async 
       pip_size: 2,
       history: { times: [1, 2], prices: [10.02, 10.02] },
     })
+    h.confirmConfluence('odd', 1)
+    h.confirmConfluence('even', 1)
     h.session.start({ ...settings, type: 'AUTO' })
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
@@ -288,6 +294,7 @@ test('robot: automatic recovery repeats the same parity signal for three total e
       sequenceLength: 2, contract: 'DIGITODD', enabled: true,
     }
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.confirmConfluence('odd', 1)
     h.session.start({
       ...settings, maxSteps: 3, maxStake: 10, maxLosses: 5, recoveryMode: 'automatic',
       strategies: [parityStrategy],
@@ -333,6 +340,7 @@ test('robot: confirmed recovery waits for a fresh parity signal after each loss'
       sequenceLength: 2, contract: 'DIGITODD', enabled: true,
     }
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.confirmConfluence('odd', 1)
     h.session.start({
       ...settings, maxSteps: 3, maxStake: 10, maxLosses: 5, recoveryMode: 'confirmed',
       strategies: [parityStrategy],
@@ -352,7 +360,9 @@ test('robot: confirmed recovery waits for a fresh parity signal after each loss'
       })
     }
     const proposalCount = () => h.socket.sent.filter((message) => 'proposal' in message).length
+    let confluenceEpoch = 1
     const confirmFreshRun = async (expectedCount) => {
+      h.confirmConfluence('odd', ++confluenceEpoch)
       h.socket.emit({ tick: { quote: 10.01, pip_size: 2 } })
       h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
       h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
@@ -385,6 +395,7 @@ test('robot: one uninterrupted parity run can trigger only one strategy cycle, e
       { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true },
     ]
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.confirmConfluence('odd', 1)
     h.session.start({
       ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic', strategies,
     })
@@ -414,6 +425,7 @@ test('robot: one uninterrupted parity run can trigger only one strategy cycle, e
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
 
     // A parity change starts a genuinely new run; three new even digits can signal again.
+    h.confirmConfluence('odd', 2)
     h.socket.emit({ tick: { quote: 10.15, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.16, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.18, pip_size: 2 } })
@@ -433,6 +445,7 @@ test('robot: automatic Martingale recovery keeps one confirmation through the ga
       sequenceLength: 3, contract: 'DIGITODD', enabled: true,
     }
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.confirmConfluence('odd', 1)
     h.session.start({
       ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic',
       strategies: [parityStrategy],
