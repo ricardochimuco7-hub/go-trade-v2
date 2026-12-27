@@ -100,7 +100,7 @@ export function Dashboard() {
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
 
   useEffect(() => {
-    if (market.historyReady) session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
+    if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
   }, [confluenceAnalysis, market.historyReady])
 
   useEffect(() => {
@@ -495,8 +495,8 @@ export function Dashboard() {
               accountType={account?.account_type ?? 'demo'}
               trade={trade}
               busy={busy}
-              confluenceReady={market.historyReady}
-              onStart={(settings) => { session.current?.start(settings); if (market.historyReady) session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode()) }}
+              confluenceReady={market.historyReady && market.status === 'live'}
+              onStart={(settings) => { session.current?.start(settings); if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode()) }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
