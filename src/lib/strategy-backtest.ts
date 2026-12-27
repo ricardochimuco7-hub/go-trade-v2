@@ -24,9 +24,9 @@ export function backtestStrategies(ticks: Tick[], strategies: ParityStrategy[]):
       const current = parityOf(ticks[index])
       streak = current === previous ? streak + 1 : 1
       previous = current
-      if (current !== strategy.triggerParity || streak !== strategy.sequenceLength) continue
+      if ((current !== strategy.triggerParity && strategy.triggerParity !== 'both') || streak !== strategy.sequenceLength) continue
       const next = parityOf(ticks[index + 1])
-      const expected = strategy.contract === 'DIGITEVEN' ? 'even' : 'odd'
+      const expected = strategy.contract === 'OPPOSITE' ? (current === 'even' ? 'odd' : 'even') : strategy.contract === 'DIGITEVEN' ? 'even' : 'odd'
       outcomes.push(next === expected)
     }
     const recent = outcomes.slice(-100)
