@@ -18,7 +18,7 @@ export function BrandMark(props: SVGProps<SVGSVGElement>) {
       />
       <path
         d="M22 15.5H39.5M30.75 15.5V37"
-        stroke="#D3F77A"
+        stroke="#B8CAD6"
         strokeWidth="5"
         strokeLinecap="round"
         strokeLinejoin="round"
