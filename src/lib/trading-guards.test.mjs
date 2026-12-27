@@ -20,3 +20,23 @@ test('blocks proposals without settings, stake, or running mode', () => {
   assert.equal(canProposeNextTrade({ mode: 'stopping', stake: 1 }, false, false, true), false)
   assert.equal(canProposeNextTrade({ mode: 'idle', stake: 1 }, false, false, true), false)
 })
+
+
+test('Martingale advances only after a loss and resets after the final loss', async () => {
+  const { nextMartingaleStep } = await import('./trading-guards.ts')
+  assert.equal(nextMartingaleStep(1, 3, -1), 2)
+  assert.equal(nextMartingaleStep(2, 3, -1), 3)
+  assert.equal(nextMartingaleStep(3, 3, -1), 1)
+})
+
+test('Martingale win or break-even resets to the initial level', async () => {
+  const { nextMartingaleStep } = await import('./trading-guards.ts')
+  assert.equal(nextMartingaleStep(2, 3, 0.5), 1)
+  assert.equal(nextMartingaleStep(3, 3, 0), 1)
+})
+
+test('Martingale respects the operator-selected number of levels', async () => {
+  const { nextMartingaleStep } = await import('./trading-guards.ts')
+  assert.equal(nextMartingaleStep(1, 1, -1), 1)
+  assert.equal(nextMartingaleStep(2, 4, -1), 3)
+})
