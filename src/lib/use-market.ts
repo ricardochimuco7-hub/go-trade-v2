@@ -39,9 +39,10 @@ export function useMarket(symbol: string = SYMBOL) {
         { prices: number[]; times: number[]; precision?: number } | undefined
       let precision: number | undefined
       let series: Tick[] = [...currentSeries]
-      const historyStart = cached.length && cached[0].epoch <= Math.floor(Date.now() / 1000) - EIGHT_HOURS
-        ? Math.max(Math.floor(Date.now() / 1000) - EIGHT_HOURS, (cached.at(-1)?.epoch ?? 0) + 1)
-        : Math.floor(Date.now() / 1000) - EIGHT_HOURS
+      const nowEpoch = Math.floor(Date.now() / 1000)
+      const historyStart = currentSeries.length && currentSeries[0].epoch <= nowEpoch - EIGHT_HOURS + 60
+        ? Math.max(nowEpoch - EIGHT_HOURS, (currentSeries.at(-1)?.epoch ?? 0) + 1)
+        : nowEpoch - EIGHT_HOURS
       let historyEnd = 'latest'
       let historyReq = 2
       let previousEarliest = Number.POSITIVE_INFINITY
