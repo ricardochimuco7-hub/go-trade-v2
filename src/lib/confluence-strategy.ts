@@ -1,7 +1,7 @@
 import type { Tick } from './deriv'
 
 export const CONFLUENCE_WINDOWS = [2, 3, 4, 5, 6, 8] as const
-export type ConfluenceMode = 'matches' | 'differs' | 'parity'
+export type ConfluenceMode = 'parity'
 export type ConfluenceParity = 'even' | 'odd'
 
 export type ConfluenceWindow = {
@@ -102,27 +102,23 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
 
 export function getConfluenceTradeSignal(
   analysis: ConfluenceAnalysis,
-  mode: ConfluenceMode,
-): { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; barrier?: number; epoch: number } | null {
-  if (!analysis.latestEpoch) return null
-  if (mode === 'matches' && analysis.dominantDigit !== null) {
-    return { type: 'DIGITMATCH', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
+  _mode: ConfluenceMode = 'parity',
+): { type: 'DIGITEVEN' | 'DIGITODD'; epoch: number } | null {
+  if (!analysis.latestEpoch || !analysis.dominantParity) return null
+  return {
+    type: analysis.dominantParity === 'even' ? 'DIGITEVEN' : 'DIGITODD',
+    epoch: analysis.latestEpoch,
   }
-  if (mode === 'differs' && analysis.dominantDigit !== null) {
-    return { type: 'DIGITDIFF', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
-  }
-  if (mode === 'parity' && analysis.dominantParity) {
-    return { type: analysis.dominantParity === 'even' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
-  }
-  return null
 }
 
 const MODE_KEY = 'go-trade-v2.confluence-mode.v1'
 export function readConfluenceMode(): ConfluenceMode {
-  if (typeof localStorage === 'undefined') return 'matches'
-  const value = localStorage.getItem(MODE_KEY)
-  return value === 'differs' || value === 'parity' ? value : 'matches'
+  if (typeof localStorage !== 'undefined') {
+    // Migrate older devices away from Matches/Differs to the approved parity-only mode.
+    localStorage.setItem(MODE_KEY, 'parity')
+  }
+  return 'parity'
 }
-export function saveConfluenceMode(mode: ConfluenceMode) {
-  if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_KEY, mode)
+export function saveConfluenceMode(_mode: ConfluenceMode = 'parity') {
+  if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_KEY, 'parity')
 }
