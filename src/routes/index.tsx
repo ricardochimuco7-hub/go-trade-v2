@@ -742,26 +742,6 @@ function BotPanel({
     initial: !allowedMoney(settings.initial)
       ? 'Informe uma stake positiva com precisão válida para a moeda.'
       : '',
-    multiplier:
-      !Number.isFinite(settings.multiplier) || settings.multiplier < 1
-        ? 'Informe um multiplicador maior ou igual a 1.'
-        : '',
-    steps:
-      !Number.isInteger(settings.maxSteps) ||
-      settings.maxSteps < 1 ||
-      settings.maxSteps > 7
-        ? 'Informe de 1 a 7 passos.'
-        : '',
-    maxStake:
-      !allowedMoney(settings.maxStake) || settings.maxStake < settings.initial
-        ? 'O limite de stake deve ser válido e igual ou superior à stake inicial.'
-        : '',
-    maxLosses:
-      !Number.isInteger(settings.maxLosses) ||
-      settings.maxLosses < 1 ||
-      settings.maxLosses > 10
-        ? 'Informe de 1 a 10 perdas consecutivas.'
-        : '',
     target:
       target !== '' && !allowedMoney(settings.target)
         ? 'Informe uma meta positiva com precisão válida para a moeda.'
@@ -854,45 +834,6 @@ function BotPanel({
             set={setInitial}
             suffix={account?.currency}
             error={activeField === 'initial' ? '' : errors.initial}
-            onFocus={setActiveField}
-          />
-          <Field
-            id="multiplier"
-            label="Multiplicador"
-            value={multiplier}
-            set={setMultiplier}
-            suffix="×"
-            error={activeField === 'multiplier' ? '' : errors.multiplier}
-            onFocus={setActiveField}
-          />
-          <Field
-            id="steps"
-            label="Máximo de passos"
-            value={maxSteps}
-            set={setMaxSteps}
-            suffix="máx. 7"
-            integer
-            wide
-            error={activeField === 'steps' ? '' : errors.steps}
-            onFocus={setActiveField}
-          />
-          <Field
-            id="maxStake"
-            label="Stake máxima"
-            value={maxStake}
-            set={setMaxStake}
-            suffix={account?.currency}
-            error={activeField === 'maxStake' ? '' : errors.maxStake}
-            onFocus={setActiveField}
-          />
-          <Field
-            id="maxLosses"
-            label="Máx. perdas seguidas"
-            value={maxLosses}
-            set={setMaxLosses}
-            suffix="máx. 10"
-            integer
-            error={activeField === 'maxLosses' ? '' : errors.maxLosses}
             onFocus={setActiveField}
           />
           <Field
