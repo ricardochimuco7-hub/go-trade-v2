@@ -179,6 +179,10 @@ export class TradingSession {
       return
     this.aiMode = false
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
+    if (this.account.account_type !== 'demo') {
+      this.set({ error: 'A estratégia automática com confluência obrigatória deve ser testada numa conta DEMO.', notice: '' })
+      return
+    }
     this.settings = settings
     this.activeStrategies = selectedStrategies
     this.resetParitySequence()
