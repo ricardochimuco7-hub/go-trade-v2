@@ -161,9 +161,10 @@ body {
   .dashboard > .workspace { order: 5; }
   .dashboard > .history-panel { order: 6; }
   .dashboard > .footer { order: 7; }
-  .workspace { display: flex; flex-direction: column; }
-  .market-panel { order: 0; }
-  .bot-panel, .ai-analysis-panel { order: 1; }
+  .workspace { display: contents; }
+  .market-panel { order: 2; }
+  .bot-panel { order: 5; }
+  .ai-analysis-panel { order: 5; }
   .dashboard-heading { align-items: flex-start; }
   .mode-option { min-height: 94px; padding: .7rem .55rem; }
   .mode-option strong { font-size: .82rem; }
