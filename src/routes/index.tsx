@@ -474,7 +474,7 @@ export function Dashboard() {
             icon={Activity}
             label="Passo atual"
             value={String(trade?.step ?? 0)}
-            description="Progressão Martingale"
+            description={activeMode === 'robot' ? 'Stake fixa, sem recuperação' : 'Estado da execução'}
           />
         </section>
 
@@ -892,7 +892,7 @@ function BotPanel({
           />
         </fieldset>}
         {!aiMode && <div className="settings-fields strategy-fixed-risk"><div><strong>Stake fixa</strong><span>0,5% da banca</span></div><div><strong>Take Profit</strong><span>+1%</span></div><div><strong>Stop Loss</strong><span>−1,5%</span></div><div><strong>Recuperação</strong><span>Desativada</span></div></div>}
-        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Zap} label="Equilíbrio de referência" value="51,3%" description="Referência solicitada; o ponto real varia com o payout" /></div>}
+        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Zap} label="Equilíbrio de referência" value="51,3%" description={trade?.payout != null && trade?.stake ? `Referência 51,3% · equilíbrio pelo payout atual: ${(trade.stake / trade.payout * 100).toFixed(1)}%` : 'Referência solicitada; o ponto real varia com o payout'} /></div>}
         <p className="bot-note">
           Proteções ativas: stake fixa 0,5% · meta +1% · limite −1,5% · perdas seguidas {trade?.lossStreak ?? 0}/3 · DEMO obrigatória
         </p>
