@@ -119,9 +119,13 @@ export function getConfluenceTradeSignal(
 
 const MODE_KEY = 'go-trade-v2.confluence-mode.v1'
 export function readConfluenceMode(): ConfluenceMode {
-  if (typeof localStorage === 'undefined') return 'matches'
-  const value = localStorage.getItem(MODE_KEY)
-  return value === 'differs' || value === 'parity' ? value : 'matches'
+  // The Go Trade robot only opens PAR/ÍMPAR contracts, so the confluence
+  // filter must also produce a parity signal. Ignore legacy Matches/Differs
+  // preferences that could never be executed by this robot.
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem(MODE_KEY, 'parity') } catch { /* Preference migration is best-effort. */ }
+  }
+  return 'parity'
 }
 export function saveConfluenceMode(mode: ConfluenceMode) {
   if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_KEY, mode)
