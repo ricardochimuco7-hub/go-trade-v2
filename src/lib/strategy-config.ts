@@ -1,5 +1,5 @@
-export type StrategyParity = 'even' | 'odd'
-export type StrategyContract = 'DIGITEVEN' | 'DIGITODD'
+export type StrategyParity = 'even' | 'odd' | 'both'
+export type StrategyContract = 'DIGITEVEN' | 'DIGITODD' | 'OPPOSITE'
 
 export type ParityStrategy = {
   id: string
@@ -20,6 +20,7 @@ export type StrategyPerformance = {
 }
 
 export const DEFAULT_STRATEGIES: ParityStrategy[] = [
+  { id: 'evenodd-4', name: 'Par/Ímpar — 4 consecutivos', triggerParity: 'both', sequenceLength: 4, contract: 'OPPOSITE', enabled: true, builtIn: true },
   { id: 'even-3', name: '3 pares → Ímpar', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITODD', enabled: true, builtIn: true },
   { id: 'odd-3', name: '3 ímpares → Par', triggerParity: 'odd', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, builtIn: true },
   { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true, builtIn: true },
@@ -40,7 +41,7 @@ export function validateStrategy(strategy: ParityStrategy, existing: ParityStrat
     return 'Já existe uma estratégia com esse nome.'
   if (existing.some((item) => item.id !== strategy.id && item.triggerParity === strategy.triggerParity && item.sequenceLength === strategy.sequenceLength))
     return 'Já existe uma regra para essa sequência.'
-  const expected = strategy.triggerParity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
+  const expected = strategy.triggerParity === 'both' ? 'OPPOSITE' : strategy.triggerParity === 'even' ? 'DIGITODD' : 'DIGITEVEN'
   if (strategy.contract !== expected) return 'A entrada deve ser na paridade oposta à sequência.'
   return ''
 }
@@ -51,8 +52,8 @@ export function getStrategySignals(
   strategies: ParityStrategy[],
 ) {
   return strategies
-    .filter((strategy) => strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
-    .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract }))
+    .filter((strategy) => strategy.enabled && (strategy.triggerParity === parity || strategy.triggerParity === 'both') && strategy.sequenceLength === streak)
+    .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract === 'OPPOSITE' ? (parity === 'even' ? 'DIGITODD' : 'DIGITEVEN') : strategy.contract }))
 }
 
 export function calculatePerformance(wins: number, losses: number, neutral = 0): StrategyPerformance {
@@ -69,12 +70,16 @@ export function readStrategies(): ParityStrategy[] {
     if (!Array.isArray(parsed)) return DEFAULT_STRATEGIES
     const valid = parsed.filter((item): item is ParityStrategy =>
       item && typeof item.id === 'string' && typeof item.name === 'string' &&
-      (item.triggerParity === 'even' || item.triggerParity === 'odd') &&
+      (item.triggerParity === 'even' || item.triggerParity === 'odd' || item.triggerParity === 'both') &&
       Number.isInteger(item.sequenceLength) && item.sequenceLength >= 2 && item.sequenceLength <= 10 &&
-      (item.contract === 'DIGITEVEN' || item.contract === 'DIGITODD') &&
+      (item.contract === 'DIGITEVEN' || item.contract === 'DIGITODD' || item.contract === 'OPPOSITE') &&
       typeof item.enabled === 'boolean',
     )
-    return valid.length ? valid : DEFAULT_STRATEGIES
+    const merged = [...valid]
+    for (const builtIn of DEFAULT_STRATEGIES) {
+      if (!merged.some((item) => item.id === builtIn.id)) merged.unshift(builtIn)
+    }
+    return merged.length ? merged : DEFAULT_STRATEGIES
   } catch {
     return DEFAULT_STRATEGIES
   }
