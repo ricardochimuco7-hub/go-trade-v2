@@ -90,7 +90,7 @@ function StrategiesPage() {
           </div>
           <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
           <div className="field-hint" style={{ marginBottom: '0.8rem' }}>
-            **Modo de entrada fixo: PAR / ÍMPAR.** Matches e Differs estão desativados nesta estratégia para impedir contratos fora da estratégia aprovada.
+            <strong>Modo de entrada fixo: PAR / ÍMPAR.</strong> Matches e Differs estão desativados nesta estratégia para impedir contratos fora da estratégia aprovada.
           </div>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluenceMode === 'parity' ? (confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.') : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
