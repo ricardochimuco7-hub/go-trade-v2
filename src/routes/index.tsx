@@ -725,11 +725,12 @@ function BotPanel({
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
+    strategies: readStrategies(),
     tickWindow: parseNumber(tickWindow),
-    stakePercent: parseNumber(stakePercent),
-    takeProfitPercent: parseNumber(takeProfitPercent),
-    stopLossPercent: parseNumber(stopLossPercent),
-    recoveryEnabled,
+    stakePercent: 0.5,
+    takeProfitPercent: 1,
+    stopLossPercent: 1.5,
+    recoveryEnabled: false,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -780,7 +781,7 @@ function BotPanel({
   const canStart =
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
-    (aiMode ? aiAuthorized : true) &&
+    (aiMode ? aiAuthorized : account?.account_type === 'demo') &&
     (aiMode ? target.trim() !== '' && limit.trim() !== '' && Object.values(errors).some(Boolean) === false : [errors.tickWindow, errors.stakePercent, errors.takeProfitPercent, errors.stopLossPercent].every((error) => !error))
   const stateLabel =
     trade?.mode === 'running'
@@ -818,7 +819,7 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        {!aiMode && <div className="strategy strategy-selector"><strong>Gatilho Even / Odd</strong><p className="field-hint">6 dígitos ímpares consecutivos → DIGITEVEN (Par). 6 dígitos pares consecutivos → DIGITODD (Ímpar). Sem sequência completa, o robô aguarda.</p></div>}
+        {!aiMode && <div className="strategy strategy-selector"><strong>Estratégias ativas</strong><p className="field-hint">O robô executa as estratégias ativadas na página Estratégias. A nova regra Par/Ímpar dispara após 4 dígitos consecutivos da mesma paridade.</p></div>}
         {aiMode && <fieldset
           className="settings-fields"
           disabled={locked}
@@ -893,16 +894,10 @@ function BotPanel({
             onFocus={setActiveField}
           />
         </fieldset>}
-        {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Regras de execução Even Odd">
-          <Field id="tickWindow" label="Janela de ticks" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} />
-          <Field id="stakePercent" label="Stake da banca" value={stakePercent} set={setStakePercent} suffix="%" error={errors.stakePercent} onFocus={setActiveField} />
-          <Field id="takeProfitPercent" label="Meta de lucro" value={takeProfitPercent} set={setTakeProfitPercent} suffix="%" error={errors.takeProfitPercent} onFocus={setActiveField} />
-          <Field id="stopLossPercent" label="Limite de perda" value={stopLossPercent} set={setStopLossPercent} suffix="%" error={errors.stopLossPercent} onFocus={setActiveField} />
-          <label className="field"><span>Recuperação única (2x)</span><input type="checkbox" checked={recoveryEnabled} onChange={(event) => setRecoveryEnabled(event.target.checked)} /><small className="field-hint">Desativada por padrão. No máximo uma operação de recuperação.</small></label>
-        </fieldset>}
-        {!aiMode && <p className="bot-note">O robô calcula automaticamente a stake e as metas sobre o saldo da conta no início da sessão: {stakePercent}% de stake, +{takeProfitPercent}% de meta e −{stopLossPercent}% de limite. Gatilho fixo: 6 dígitos iguais em paridade.</p>}
+        {!aiMode && <div className="settings-fields strategy-fixed-risk"><div><strong>Stake fixa</strong><span>0,5% da banca</span></div><div><strong>Take Profit</strong><span>+1%</span></div><div><strong>Stop Loss</strong><span>−1,5%</span></div><div><strong>Recuperação</strong><span>Desativada</span></div></div>}
+        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Target} label="Equilíbrio de referência" value="51,3%" description="Referência solicitada; o ponto real varia com o payout" /></div>}
         <p className="bot-note">
-          Proteções ativas: stake {stakePercent}% da banca · meta +{takeProfitPercent}% · limite −{stopLossPercent}% · perdas seguidas {trade?.lossStreak ?? 0}/3
+          Proteções ativas: stake fixa 0,5% · meta +1% · limite −1,5% · perdas seguidas {trade?.lossStreak ?? 0}/3 · DEMO obrigatória
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
@@ -941,7 +936,9 @@ function BotPanel({
           <p className="start-help">
             {!account
               ? 'Conecte sua conta Deriv para iniciar.'
-              : aiMode && (!target || !limit)
+              : !aiMode && account?.account_type !== 'demo'
+                ? 'Esta estratégia só está disponível em DEMO.'
+                : aiMode && (!target || !limit)
                 ? 'Preencha o take profit e o stop loss para iniciar.'
                 : aiMode && !aiAuthorized
                   ? 'Ative a autorização explícita da IA antes de iniciar.'
