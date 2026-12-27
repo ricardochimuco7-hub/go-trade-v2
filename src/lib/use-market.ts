@@ -31,7 +31,13 @@ export function useMarket(symbol: string = SYMBOL) {
       let history:
         { prices: number[]; times: number[]; precision?: number } | undefined
       let precision: number | undefined
-      let series: Tick[] = []
+      let series: Tick[] = [...cached]
+      const historyStart = cached.length && cached[0].epoch <= Math.floor(Date.now() / 1000) - EIGHT_HOURS
+        ? Math.max(Math.floor(Date.now() / 1000) - EIGHT_HOURS, (cached.at(-1)?.epoch ?? 0) + 1)
+        : Math.floor(Date.now() / 1000) - EIGHT_HOURS
+      let historyEnd = 'latest'
+      let historyReq = 2
+      let previousEarliest = Number.POSITIVE_INFINITY
       function armWatchdog() {
         clearTimeout(watchdog)
         watchdog = setTimeout(() => connection.close(), 16_000)
@@ -67,13 +73,16 @@ export function useMarket(symbol: string = SYMBOL) {
       armWatchdog()
       connection.onopen = () => {
         send(connection, { ticks: symbol, subscribe: 1, req_id: 1 })
-        send(connection, {
-          ticks_history: symbol,
-          start: Math.floor(Date.now() / 1000) - EIGHT_HOURS,
-          end: 'latest',
-          style: 'ticks',
-          req_id: 2,
-        })
+        if (historyStart <= Math.floor(Date.now() / 1000)) {
+          send(connection, {
+            ticks_history: symbol,
+            start: historyStart,
+            end: historyEnd,
+            count: 5000,
+            style: 'ticks',
+            req_id: historyReq,
+          })
+        }
       }
       connection.onmessage = ({ data }) => {
         if (disposed) return
@@ -86,6 +95,21 @@ export function useMarket(symbol: string = SYMBOL) {
         ) {
           history = { ...message.history, precision: message.pip_size }
           update()
+          const times = message.history.times.filter(Number.isFinite)
+          const earliest = times.length ? Math.min(...times) : 0
+          if (earliest > historyStart && earliest < previousEarliest) {
+            previousEarliest = earliest
+            historyEnd = String(earliest - 1)
+            historyReq += 1
+            send(connection, {
+              ticks_history: symbol,
+              start: historyStart,
+              end: historyEnd,
+              count: 5000,
+              style: 'ticks',
+              req_id: historyReq,
+            })
+          }
         }
         const sample = message?.tick
         if (
