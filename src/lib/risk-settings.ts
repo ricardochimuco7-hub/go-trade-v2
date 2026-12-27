@@ -11,11 +11,11 @@ export type RiskSettings = {
 export const DEFAULT_RISK_SETTINGS: RiskSettings = {
   initial: '0,35',
   multiplier: '2,2',
-  maxSteps: '5',
+  maxSteps: '7',
   maxStake: '5,00',
   maxLosses: '3',
-  target: '',
-  limit: '',
+  target: '2,00',
+  limit: '4,00',
 }
 
 const STORAGE_KEY = 'go-trade-v2.risk-settings.v1'
