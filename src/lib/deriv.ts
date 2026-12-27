@@ -1,6 +1,10 @@
-// The OAuth client ID identifies the public application. PKCE requires no client secret.
-export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
-export const REDIRECT_URI = 'https://go-trade-v2.netlify.app'
+// OAuth client ID is public configuration; PKCE does not use a client secret.
+export const CLIENT_ID =
+  import.meta.env.VITE_DERIV_CLIENT_ID || '35jYO9I2Yt0kuimOAGbC8'
+export function getRedirectUri(origin?: string) {
+  if (origin) return origin
+  return typeof window !== 'undefined' ? window.location.origin : ''
+}
 export const SYMBOL = 'R_100'
 export const VOLATILITY_MARKETS = [
   { symbol: 'R_10', label: 'Volatility 10 Index' },
@@ -72,11 +76,8 @@ function randomString(bytes: Uint8Array) {
 }
 
 export async function signIn() {
-  if (window.location.origin !== REDIRECT_URI) {
-    throw new Error(
-      'Entre com a Deriv pelo endereço oficial go-trade-v2.netlify.app.',
-    )
-  }
+  const redirectUri = getRedirectUri()
+  if (!redirectUri) throw new Error('Não foi possível determinar o endereço de acesso.')
 
   const verifier = randomString(crypto.getRandomValues(new Uint8Array(32)))
   const state = randomString(crypto.getRandomValues(new Uint8Array(32)))
@@ -90,7 +91,7 @@ export async function signIn() {
   url.search = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope: 'trade account_manage',
     state,
     code_challenge: randomString(new Uint8Array(digest)),
