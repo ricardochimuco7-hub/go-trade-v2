@@ -19,13 +19,10 @@ test('same most-frequent digit across six windows creates a 6/6 confluence', () 
   assert.equal(result.windows[0].digitPercentages[7], 100)
 })
 
-test('matches and differs signals use the confirmed dominant digit as barrier', () => {
+test('confluence emits only PAR/ÍMPAR contracts', () => {
   const result = analyzeConfluence(ticks, now)
-  assert.deepEqual(getConfluenceTradeSignal(result, 'matches'), {
-    type: 'DIGITMATCH', barrier: 7, epoch: now - 1,
-  })
-  assert.deepEqual(getConfluenceTradeSignal(result, 'differs'), {
-    type: 'DIGITDIFF', barrier: 7, epoch: now - 1,
+  assert.deepEqual(getConfluenceTradeSignal(result, 'parity'), {
+    type: 'DIGITODD', epoch: now - 1,
   })
 })
 
@@ -39,13 +36,13 @@ test('parity mode only signals when one parity dominates in at least four window
 test('empty or tied data never creates a confluence signal', () => {
   const empty = analyzeConfluence([], now)
   assert.equal(empty.dominantDigit, null)
-  assert.equal(getConfluenceTradeSignal(empty, 'matches'), null)
+  assert.equal(getConfluenceTradeSignal(empty, 'parity'), null)
   const tied = analyzeConfluence([
     { epoch: now - 2, quote: 10.01, pip_size: 2 },
     { epoch: now - 1, quote: 10.02, pip_size: 2 },
   ], now)
   assert.equal(tied.dominantDigit, null)
-  assert.equal(getConfluenceTradeSignal(tied, 'differs'), null)
+  assert.equal(getConfluenceTradeSignal(tied, 'parity'), null)
 })
 
 test('a digit repeated as the window leader in exactly four of six windows is a valid signal', () => {
@@ -65,5 +62,5 @@ test('a digit repeated as the window leader in exactly four of six windows is a 
   const result = analyzeConfluence(sample, now)
   assert.equal(result.dominantDigit, 7)
   assert.equal(result.digitAgreement, 4)
-  assert.equal(getConfluenceTradeSignal(result, 'matches')?.barrier, 7)
+  assert.equal(getConfluenceTradeSignal(result, 'parity')?.type, 'DIGITODD')
 })
