@@ -123,6 +123,8 @@ export class TradingSession {
   private pipSize: number | null = null
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
+  // One strategy confirmation may start only one recovery cycle per uninterrupted parity run.
+  private parityRunConsumed = false
   private pendingParitySignals: { strategyId: string; type: ContractType }[] = []
   private confluenceSignal: { type: ContractType; barrier?: number; epoch: number } | null = null
   private lastConfluenceEpoch = 0
@@ -491,18 +493,29 @@ export class TradingSession {
     else {
       // Signals belong to the parity run that produced them. Discard any
       // unconsumed signal when that run ends so stale entries are never traded.
-      if (isParityRunChange(this.lastParity, parity)) this.pendingParitySignals = []
+      if (isParityRunChange(this.lastParity, parity)) {
+        this.pendingParitySignals = []
+        this.parityRunConsumed = false
+      }
       this.lastParity = parity
       this.parityStreak = 1
     }
 
-    const signals = getStrategySignals(parity, this.parityStreak, this.activeStrategies)
-    this.pendingParitySignals.push(...signals)
+    // 3-tick and 4-tick rules can both match the same uninterrupted run.
+    // Treat that run as one confirmation: the first matching rule consumes it.
+    if (!this.parityRunConsumed) {
+      const signal = getStrategySignals(parity, this.parityStreak, this.activeStrategies)[0]
+      if (signal) {
+        this.pendingParitySignals.push(signal)
+        this.parityRunConsumed = true
+      }
+    }
   }
 
   private resetParitySequence() {
     this.lastParity = null
     this.parityStreak = 0
+    this.parityRunConsumed = false
     this.pendingParitySignals = []
     this.sequenceInitialized = this.pipSize !== null
     if (!this.sequenceInitialized) return
