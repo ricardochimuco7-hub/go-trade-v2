@@ -523,12 +523,17 @@ export class TradingSession {
     for (const quote of this.prices.slice(-maxSequence + 1)) this.observeParity(quote)
   }
 
-  private selectSignal(): { strategyId: string; type: ContractType; barrier?: number } | null {
-    const confluence = this.activeStrategies.find((strategy) => strategy.enabled && strategy.kind === 'confluence')
-    if (confluence && this.confluenceSignal && this.confluenceSignal.epoch > this.lastConfluenceEpoch) {
-      this.lastConfluenceEpoch = this.confluenceSignal.epoch
-      return { strategyId: confluence.id, type: this.confluenceSignal.type, barrier: this.confluenceSignal.barrier }
-    }
+  private selectSignal(): { strategyId: string; type: ContractType } | null {
+    // A parity sequence is only a candidate. It must be confirmed by the
+    // 2h/3h/4h/5h/6h/8h parity confluence before any proposal is sent.
+    const candidate = this.pendingParitySignals[0]
+    if (!candidate || !this.confluenceSignal) return null
+    if (
+      this.confluenceSignal.type !== candidate.type ||
+      this.confluenceSignal.epoch <= this.lastConfluenceEpoch
+    ) return null
+
+    this.lastConfluenceEpoch = this.confluenceSignal.epoch
     return this.pendingParitySignals.shift() ?? null
   }
 
