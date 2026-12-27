@@ -41,7 +41,7 @@ export function useMarket(symbol: string = SYMBOL) {
       let series: Tick[] = [...currentSeries]
       const nowEpoch = Math.floor(Date.now() / 1000)
       const historyStart = currentSeries.length && currentSeries[0].epoch <= nowEpoch - EIGHT_HOURS + 60
-        ? Math.max(nowEpoch - EIGHT_HOURS, (currentSeries.at(-1)?.epoch ?? 0) + 1)
+        ? Math.max(nowEpoch - EIGHT_HOURS, (currentSeries.at(-1)?.epoch ?? 0))
         : nowEpoch - EIGHT_HOURS
       let historyEnd = 'latest'
       let historyReq = 2
