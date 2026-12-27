@@ -645,7 +645,8 @@ export class TradingSession {
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
     // Three-level cycle: advance after every settled contract, regardless of
     // win or loss, then return to the operator's initial stake.
-    const step = this.state.step >= 3 ? 1 : this.state.step + 1
+    const levels = Math.max(1, Math.floor(settings.maxSteps))
+    const step = this.state.step >= levels ? 1 : this.state.step + 1
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     this.set({ profit, trades, stake, step, lossStreak })
 
