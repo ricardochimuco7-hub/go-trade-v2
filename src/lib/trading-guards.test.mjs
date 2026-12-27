@@ -40,3 +40,12 @@ test('Martingale respects the operator-selected number of levels', async () => {
   assert.equal(nextMartingaleStep(1, 1, -1), 1)
   assert.equal(nextMartingaleStep(2, 4, -1), 3)
 })
+
+test('Martingale win resets the next entry before a later loss', async () => {
+  const { nextMartingaleStep } = await import('./trading-guards.ts')
+  let step = 1
+  step = nextMartingaleStep(step, 3, 0.30)
+  assert.equal(step, 1)
+  step = nextMartingaleStep(step, 3, -0.77)
+  assert.equal(step, 2)
+})
