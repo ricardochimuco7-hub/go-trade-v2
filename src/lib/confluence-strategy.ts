@@ -1,0 +1,126 @@
+import type { Tick } from './deriv'
+
+export const CONFLUENCE_WINDOWS = [2, 3, 4, 5, 6, 8] as const
+export type ConfluenceMode = 'matches' | 'differs' | 'parity'
+export type ConfluenceParity = 'even' | 'odd'
+
+export type ConfluenceWindow = {
+  hours: number
+  ticks: number
+  mostFrequent: string
+  mostPercent: number
+  leastFrequent: string
+  leastPercent: number
+  evenPercent: number
+  oddPercent: number
+  digitPercentages: number[]
+  dominantDigit: number | null
+  dominantParity: ConfluenceParity | null
+}
+
+export type ConfluenceAnalysis = {
+  windows: ConfluenceWindow[]
+  dominantDigit: number | null
+  digitAgreement: number
+  dominantParity: ConfluenceParity | null
+  parityAgreement: number
+  latestEpoch: number
+}
+
+function lastDigit(tick: Tick) {
+  const fixed = Math.abs(tick.quote).toFixed(tick.pip_size)
+  return Number(fixed.slice(-1))
+}
+
+function percent(count: number, total: number) {
+  return total ? Math.round((count / total) * 1000) / 10 : 0
+}
+
+export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now() / 1000)): ConfluenceAnalysis {
+  const unique = new Map<number, Tick>()
+  for (const tick of ticks) {
+    if (Number.isFinite(tick.epoch) && Number.isFinite(tick.quote) && tick.epoch <= nowEpoch && tick.epoch >= nowEpoch - 8 * 3600) {
+      unique.set(tick.epoch, tick)
+    }
+  }
+  const ordered = [...unique.values()].sort((a, b) => a.epoch - b.epoch)
+  const windows = CONFLUENCE_WINDOWS.map((hours): ConfluenceWindow => {
+    const start = nowEpoch - hours * 3600
+    const samples = ordered.filter((tick) => tick.epoch >= start)
+    const counts = Array.from({ length: 10 }, () => 0)
+    let even = 0
+    let odd = 0
+    for (const tick of samples) {
+      const digit = lastDigit(tick)
+      counts[digit] += 1
+      if (digit % 2 === 0) even += 1
+      else odd += 1
+    }
+    const total = samples.length
+    const max = Math.max(0, ...counts)
+    const min = total ? Math.min(...counts) : 0
+    const most = total ? counts.map((count, digit) => count === max ? digit : -1).filter((digit) => digit >= 0) : []
+    const least = total ? counts.map((count, digit) => count === min ? digit : -1).filter((digit) => digit >= 0) : []
+    return {
+      hours, ticks: total,
+      mostFrequent: most.length ? most.join('/') : '—',
+      mostPercent: percent(max, total),
+      leastFrequent: least.length ? least.join('/') : '—',
+      leastPercent: percent(min, total),
+      evenPercent: percent(even, total),
+      oddPercent: percent(odd, total),
+      digitPercentages: counts.map((count) => percent(count, total)),
+      dominantDigit: most.length === 1 ? most[0] : null,
+      dominantParity: even === odd || !total ? null : even > odd ? 'even' : 'odd',
+    }
+  })
+  const digitVotes = Array.from({ length: 10 }, (_, digit) => ({
+    digit,
+    votes: windows.filter((window) => window.dominantDigit === digit).length,
+  }))
+  const maxDigitVotes = Math.max(0, ...digitVotes.map((item) => item.votes))
+  const digitWinners = digitVotes.filter((item) => item.votes === maxDigitVotes && item.votes > 0)
+  const parityVotes = (['even', 'odd'] as const).map((parity) => ({
+    parity,
+    votes: windows.filter((window) => window.dominantParity === parity).length,
+  }))
+  const maxParityVotes = Math.max(0, ...parityVotes.map((item) => item.votes))
+  const parityWinners = parityVotes.filter((item) => item.votes === maxParityVotes && item.votes > 0)
+  const digitAgreement = digitWinners.length === 1 ? maxDigitVotes : 0
+  const parityAgreement = parityWinners.length === 1 ? maxParityVotes : 0
+  return {
+    windows,
+    dominantDigit: digitAgreement >= 4 ? digitWinners[0].digit : null,
+    digitAgreement,
+    dominantParity: parityAgreement >= 4 ? parityWinners[0].parity : null,
+    parityAgreement,
+    latestEpoch: ordered.at(-1)?.epoch ?? 0,
+  }
+}
+
+export function getConfluenceTradeSignal(
+  analysis: ConfluenceAnalysis,
+  mode: ConfluenceMode,
+): { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; barrier?: number; epoch: number } | null {
+  if (!analysis.latestEpoch) return null
+  if (mode === 'matches' && analysis.dominantDigit !== null) {
+    return { type: 'DIGITMATCH', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
+  }
+  if (mode === 'differs' && analysis.dominantDigit !== null) {
+    return { type: 'DIGITDIFF', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
+  }
+  if (mode === 'parity' && analysis.dominantParity) {
+    return { type: analysis.dominantParity === 'even' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
+  }
+  return null
+}
+
+const MODE_KEY = 'go-trade-v2.confluence-mode.v1'
+export function readConfluenceMode(): ConfluenceMode {
+  if (typeof localStorage === 'undefined') return 'matches'
+  const value = localStorage.getItem(MODE_KEY)
+  return value === 'differs' || value === 'parity' ? value : 'matches'
+}
+export function saveConfluenceMode(mode: ConfluenceMode) {
+  if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_KEY, mode)
+}
