@@ -376,6 +376,106 @@ test('robot: confirmed recovery waits for a fresh parity signal after each loss'
   }
 })
 
+
+test('robot: one uninterrupted parity run can trigger only one strategy cycle, even with 3- and 4-tick rules enabled', async () => {
+  const h = await createHarness()
+  try {
+    const strategies = [
+      { id: 'even-3', name: '3 pares → Ímpar', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITODD', enabled: true },
+      { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true },
+    ]
+    h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.session.start({
+      ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic', strategies,
+    })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+
+    // The same even run reaches four and five ticks while the first contract is open.
+    h.socket.emit({ tick: { quote: 10.08, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.10, pip_size: 2 } })
+    const buy = h.confirmProposal()
+    const watch = h.confirmBuy(buy, 7654950)
+    h.socket.emit({
+      req_id: watch.req_id,
+      subscription: { id: 'single-run-cycle' },
+      proposal_open_contract: {
+        contract_id: 7654950, is_sold: 1, profit: 0.5, sell_time: 1_700_700_000,
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1,
+      'the 4-tick strategy must not reuse the same uninterrupted run after the 3-tick strategy wins')
+
+    // More ticks of the same parity still belong to the consumed run.
+    h.socket.emit({ tick: { quote: 10.12, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.14, pip_size: 2 } })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+
+    // A parity change starts a genuinely new run; three new even digits can signal again.
+    h.socket.emit({ tick: { quote: 10.15, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.16, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.18, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.20, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: automatic Martingale recovery keeps one confirmation through the gale and waits after a win', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-3', name: '3 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 3, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.session.start({
+      ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic',
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+
+    // Continue the same run while the first entry is pending.
+    h.socket.emit({ tick: { quote: 10.08, pip_size: 2 } })
+    const firstBuy = h.confirmProposal()
+    const firstWatch = h.confirmBuy(firstBuy, 7654960)
+    h.socket.emit({
+      req_id: firstWatch.req_id,
+      subscription: { id: 'gale-first-loss' },
+      proposal_open_contract: {
+        contract_id: 7654960, is_sold: 1, profit: -1, sell_time: 1_700_710_000,
+      },
+    })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    const gale = [...h.socket.sent].reverse().find((message) => 'proposal' in message)
+    assert.equal(gale.contract_type, 'DIGITODD')
+    assert.equal(gale.amount, 2)
+
+    // The gale is still the same signal. A win closes the cycle; the same run cannot restart.
+    h.socket.emit({ tick: { quote: 10.10, pip_size: 2 } })
+    const secondBuy = h.confirmProposal()
+    const secondWatch = h.confirmBuy(secondBuy, 7654961)
+    h.socket.emit({
+      req_id: secondWatch.req_id,
+      subscription: { id: 'gale-recovery-win' },
+      proposal_open_contract: {
+        contract_id: 7654961, is_sold: 1, profit: 0.5, sell_time: 1_700_710_001,
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.states.at(-1).step, 1)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 2,
+      'after the recovery win, the bot must wait for a new parity run')
+  } finally {
+    h.cleanup()
+  }
+})
+
 function lastRequestType(socket, key) {
   return [...socket.sent].reverse().find((message) => key in message)?.contract_type
 }
