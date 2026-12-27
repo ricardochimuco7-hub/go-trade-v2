@@ -459,7 +459,7 @@ export class TradingSession {
       duration: 1,
       duration_unit: 't',
       underlying_symbol: this.symbol,
-      ...(selected.barrier !== undefined ? { barrier: selected.barrier } : {}),
+      ...(selected.barrier !== undefined ? { barrier: String(selected.barrier) } : {}),
     })
   }
 
