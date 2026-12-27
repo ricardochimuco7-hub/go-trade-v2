@@ -1,5 +1,5 @@
 import { getEvenOddSignal } from './parity-strategy.ts'
-import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
+import { recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
@@ -126,7 +126,6 @@ export class TradingSession {
   private tickWindow = 8
   private pipSize: number | null = null
   private pendingParitySignal: ContractType | null = null
-  private activeStrategies: ParityStrategy[] = []
   private activeStrategyId?: string
   private offeredPayout: number | null = null
   private activeType?: ContractType
@@ -196,7 +195,6 @@ export class TradingSession {
       target: this.round(this.account.balance * takeProfitPercent / 100),
       limit: this.round(this.account.balance * stopLossPercent / 100),
     }
-    this.activeStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     this.manualSessionActive = false
     this.stopRequested = false
     this.set({
@@ -221,7 +219,6 @@ export class TradingSession {
       return
     this.aiMode = false
     this.settings = settings
-    this.activeStrategies = []
     this.activeStrategyId = undefined
     this.manualType = type
     this.stopRequested = false
@@ -245,7 +242,6 @@ export class TradingSession {
       this.socket?.readyState !== WebSocket.OPEN
     ) return
     this.settings = settings
-    this.activeStrategies = []
     this.activeStrategyId = undefined
     this.manualType = undefined
     this.manualSessionActive = false
@@ -312,7 +308,6 @@ export class TradingSession {
     this.stopRequested = false
     this.activeType = undefined
     this.activeStrategyId = undefined
-    this.activeStrategies = []
     this.manualType = undefined
     this.aiMode = false
     this.set({ mode: 'idle', ...next })
@@ -615,20 +610,24 @@ export class TradingSession {
     recordTradeHistory({
       id,
       time: sellTime ? sellTime * 1000 : Date.now(),
+      timestamp: sellTime ? sellTime * 1000 : Date.now(),
       type,
+      contract: type,
       stake: price,
       profit: result,
       accountType: this.account.account_type,
       currency: this.account.currency,
       symbol: this.symbol,
+      index: this.symbol,
       payoutOffered: this.offeredPayout,
       result: result > 0 ? 'WIN' : result < 0 ? 'LOSS' : 'BREAKEVEN',
       lossStreak,
+      lossesConsecutive: lossStreak,
       sessionProfit: profit,
       ...(strategyId ? { strategyId } : {}),
     })
     this.offeredPayout = null
-    const step = result < 0 && this.state.step < 2 ? 2 : 1
+    const step = result < 0 && this.state.step < settings.maxSteps ? this.state.step + 1 : 1
     const stake =
       step > 1
         ? this.round(this.state.stake * settings.multiplier)
