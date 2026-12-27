@@ -590,6 +590,48 @@ export function Dashboard() {
   )
 }
 
+function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtestStrategies>[0] }) {
+  const strategies = readStrategies()
+  const results = backtestStrategies(ticks, strategies)
+  return (
+    <section className="panel dashboard-strategy-performance" aria-labelledby="dashboard-strategy-heading">
+      <header className="panel-heading">
+        <div className="panel-title">
+          <span className="icon-box"><ChartNoAxesColumnIncreasing size={18} aria-hidden="true" /></span>
+          <div>
+            <h2 id="dashboard-strategy-heading">Desempenho das estratégias</h2>
+            <p>Simulação histórica sobre os últimos {Math.min(ticks.length, 100)} ticks deste mercado</p>
+          </div>
+        </div>
+        <span className="instrument">BACKTEST · 100 TICKS</span>
+      </header>
+      <div className="dashboard-strategy-grid">
+        {strategies.map((strategy) => {
+          const result = results.find((item) => item.strategyId === strategy.id)
+          return (
+            <article className="dashboard-strategy-card" key={strategy.id}>
+              <div className="dashboard-strategy-title">
+                <strong>{strategy.name}</strong>
+                <span className={strategy.enabled ? 'strategy-active-label' : 'strategy-inactive-label'}>{strategy.enabled ? 'Ativa' : 'Pausada'}</span>
+              </div>
+              <p className="dashboard-strategy-accuracy">{result?.accuracy === null || result?.accuracy === undefined ? '—' : result.accuracy.toFixed(1) + '%'}</p>
+              <div className="dashboard-strategy-stats">
+                <span><strong>{result?.operations ?? 0}</strong> sinais</span>
+                <span><strong>{result?.wins ?? 0}</strong> acertos</span>
+                <span><strong>{result?.losses ?? 0}</strong> falhas</span>
+              </div>
+              <div className="dashboard-strategy-track" aria-label={result?.operations ? result.accuracy!.toFixed(1) + '% de acerto' : 'Sem sinais avaliados'}>
+                <span style={{ width: (result?.accuracy ?? 0) + '%' }} />
+              </div>
+            </article>
+          )
+        })}
+      </div>
+      <p className="dashboard-strategy-disclaimer">Assertividade = sinais simulados que acertaram a paridade do tick seguinte ÷ sinais avaliados. Não são operações reais, lucro, nem garantia de resultados. Com poucos ticks ou sem sinais, o painel mostra “—” em vez de inventar uma percentagem.</p>
+    </section>
+  )
+}
+
 function Metric({
   icon: Icon,
   label,
