@@ -124,6 +124,8 @@ export class TradingSession {
   private settings?: Settings
   private tickDigits: number[] = []
   private tickWindow = 8
+  private lastParity: 'even' | 'odd' | null = null
+  private parityStreak = 0
   private pipSize: number | null = null
   private pendingParitySignal: ContractType | null = null
   private activeStrategyId?: string
@@ -183,6 +185,8 @@ export class TradingSession {
     if (!(initial > 0)) return
     this.tickWindow = Math.max(5, Math.min(15, Math.trunc(settings.tickWindow ?? 8)))
     this.tickDigits = []
+    this.lastParity = null
+    this.parityStreak = 0
     this.pendingParitySignal = null
     this.offeredPayout = null
     this.settings = {
@@ -191,7 +195,7 @@ export class TradingSession {
       multiplier: recoveryEnabled ? 2 : 1,
       maxSteps: recoveryEnabled ? 2 : 1,
       maxStake: recoveryEnabled ? initial * 2 : initial,
-      maxLosses: Math.min(3, settings.maxLosses || 3),
+      maxLosses: 3,
       target: this.round(this.account.balance * takeProfitPercent / 100),
       limit: this.round(this.account.balance * stopLossPercent / 100),
     }
@@ -496,8 +500,14 @@ export class TradingSession {
       if (this.pipSize !== null && this.pipSize >= 0 && this.pipSize <= 8) {
         const digit = Math.round(Math.abs(quote) * 10 ** this.pipSize) % 10
         if (Number.isInteger(digit) && digit >= 0 && digit <= 9) {
+          const parity = digit % 2 === 0 ? 'even' : 'odd'
+          this.parityStreak = parity === this.lastParity ? this.parityStreak + 1 : 1
+          this.lastParity = parity
           this.tickDigits = [...this.tickDigits, digit].slice(-this.tickWindow)
-          this.pendingParitySignal = getEvenOddSignal(this.tickDigits, 6)
+          const requiredWindow = Math.min(6, this.tickWindow)
+          this.pendingParitySignal = this.parityStreak >= 6
+            ? getEvenOddSignal(this.tickDigits, requiredWindow)
+            : null
         }
       }
       if (this.state.mode === 'running' && !this.order) this.propose()
@@ -607,10 +617,11 @@ export class TradingSession {
     ]
     if (strategyId) recordStrategyResult(this.account.account_type, strategyId, result)
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
+    const timestamp = sellTime ? sellTime * 1000 : Date.now()
     recordTradeHistory({
       id,
-      time: sellTime ? sellTime * 1000 : Date.now(),
-      timestamp: sellTime ? sellTime * 1000 : Date.now(),
+      time: timestamp,
+      timestamp,
       type,
       contract: type,
       stake: price,
