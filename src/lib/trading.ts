@@ -1,4 +1,5 @@
 import { isParityRunChange } from './parity-strategy.ts'
+import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
 import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
@@ -122,6 +123,8 @@ export class TradingSession {
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
   private pendingParitySignals: { strategyId: string; type: ContractType }[] = []
+  private confluenceSignal: { type: ContractType; barrier?: number; epoch: number } | null = null
+  private lastConfluenceEpoch = 0
   private activeStrategies: ParityStrategy[] = []
   private activeStrategyId?: string
   private sequenceInitialized = false
@@ -173,7 +176,12 @@ export class TradingSession {
       return
     this.aiMode = false
     this.settings = settings
-    this.activeStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
+    const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
+    if (selectedStrategies.some((strategy) => strategy.kind === 'confluence') && this.account.account_type !== 'demo') {
+      this.set({ error: 'A estratégia Confluência 2h-8h só pode ser executada numa conta DEMO.', notice: '' })
+      return
+    }
+    this.activeStrategies = selectedStrategies
     this.resetParitySequence()
     this.manualSessionActive = false
     this.stopRequested = false
@@ -241,6 +249,12 @@ export class TradingSession {
       notice: 'Execução IA autorizada. A aguardar uma nova cotação e um sinal confirmado.',
     })
     this.propose()
+  }
+
+  updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode) {
+    if (!this.activeStrategies.some((strategy) => strategy.kind === 'confluence' && strategy.enabled)) return
+    this.confluenceSignal = getConfluenceTradeSignal(analysis, mode)
+    if (this.state.mode === 'running' && !this.order) this.propose()
   }
 
   updateAiSignal(bias: AiBias, epoch: number) {
@@ -415,7 +429,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
-    const selected: { type: ContractType; strategyId?: string } | null = this.manualType
+    const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
         ? aiSelection
@@ -424,7 +438,9 @@ export class TradingSession {
       this.set({
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
-          : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
+          : this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
+            ? 'Sem confluência 4/6. Aguardar confirmação nas seis janelas.'
+            : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
       return
     }
@@ -443,11 +459,12 @@ export class TradingSession {
       duration: 1,
       duration_unit: 't',
       underlying_symbol: this.symbol,
+      ...(selected.barrier !== undefined ? { barrier: selected.barrier } : {}),
     })
   }
 
   private contractLabel(type: ContractType) {
-    return ({ CALL: 'CALL', PUT: 'PUT', DIGITEVEN: 'PAR', DIGITODD: 'ÍMPAR' })[type]
+    return ({ CALL: 'CALL', PUT: 'PUT', DIGITEVEN: 'PAR', DIGITODD: 'ÍMPAR', DIGITMATCH: 'MATCHES', DIGITDIFF: 'DIFFERS' })[type]
   }
 
   private digitParity(quote: number): 'even' | 'odd' | null {
@@ -484,7 +501,12 @@ export class TradingSession {
     for (const quote of this.prices.slice(-maxSequence + 1)) this.observeParity(quote)
   }
 
-  private selectSignal(): { strategyId: string; type: ContractType } | null {
+  private selectSignal(): { strategyId: string; type: ContractType; barrier?: number } | null {
+    const confluence = this.activeStrategies.find((strategy) => strategy.enabled && strategy.kind === 'confluence')
+    if (confluence && this.confluenceSignal && this.confluenceSignal.epoch > this.lastConfluenceEpoch) {
+      this.lastConfluenceEpoch = this.confluenceSignal.epoch
+      return { strategyId: confluence.id, type: this.confluenceSignal.type, barrier: this.confluenceSignal.barrier }
+    }
     return this.pendingParitySignals.shift() ?? null
   }
 
