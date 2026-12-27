@@ -106,14 +106,16 @@ export function getConfluenceTradeSignal(
   minimumStrength: 4 | 5 | 6 = 4,
 ): { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; barrier?: number; epoch: number } | null {
   if (!analysis.latestEpoch) return null
-  if (mode === 'matches' && analysis.dominantDigit !== null) {
+  if (mode === 'matches' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
     return { type: 'DIGITMATCH', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
   }
-  if (mode === 'differs' && analysis.dominantDigit !== null) {
+  if (mode === 'differs' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
     return { type: 'DIGITDIFF', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
   }
-  if (mode === 'parity' && analysis.dominantParity && analysis.parityAgreement >= minimumStrength) {
-    return { type: analysis.dominantParity === 'even' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
+  // The parity robot follows the parity of the same digit that dominates
+  // the selected number of 2h–8h windows (4/6, 5/6 or 6/6).
+  if (mode === 'parity' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
+    return { type: analysis.dominantDigit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
   }
   return null
 }
