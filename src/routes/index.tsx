@@ -564,7 +564,7 @@ export function Dashboard() {
                 onStart={(settings) => {
                   if (!aiExecutionAuthorized || !account) return
                   const accountLabel = account.account_type === 'real' ? 'CONTA REAL — dinheiro real em risco' : 'conta DEMO'
-                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
+                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; níveis do Martingale: ${settings.maxSteps}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
                   if (approved) session.current?.startAI(settings)
                 }}
                 onStop={() => session.current?.stop()}
@@ -740,7 +740,7 @@ function BotPanel({
       ? 'Informe uma stake positiva com precisão válida para a moeda.'
       : '',
     maxSteps:
-      !/^\\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 100
+      !/^\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 100
         ? 'Escolha um número inteiro de níveis entre 1 e 100.'
         : '',
     target:
