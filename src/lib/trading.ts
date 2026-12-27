@@ -181,9 +181,11 @@ export class TradingSession {
     const stakePercent = settings.stakePercent ?? 0.5
     const takeProfitPercent = settings.takeProfitPercent ?? 3
     const stopLossPercent = settings.stopLossPercent ?? 3
+    if (![stakePercent, takeProfitPercent, stopLossPercent].every((value) => Number.isFinite(value) && value > 0 && value <= 100)) return
     const initial = this.round(this.account.balance * stakePercent / 100)
     if (!(initial > 0)) return
-    this.tickWindow = Math.max(5, Math.min(15, Math.trunc(settings.tickWindow ?? 8)))
+    const configuredWindow = Number.isInteger(settings.tickWindow) ? settings.tickWindow! : 8
+    this.tickWindow = Math.max(5, Math.min(15, configuredWindow))
     this.tickDigits = []
     this.lastParity = null
     this.parityStreak = 0
