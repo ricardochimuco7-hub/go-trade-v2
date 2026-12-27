@@ -179,10 +179,6 @@ export class TradingSession {
       return
     this.aiMode = false
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
-    if (selectedStrategies.some((strategy) => strategy.kind === 'confluence') && this.account.account_type !== 'demo') {
-      this.set({ error: 'A estratégia Confluência 2h-8h só pode ser executada numa conta DEMO.', notice: '' })
-      return
-    }
     this.settings = settings
     this.activeStrategies = selectedStrategies
     this.resetParitySequence()
@@ -255,7 +251,7 @@ export class TradingSession {
   }
 
   updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode) {
-    if (!this.activeStrategies.some((strategy) => strategy.kind === 'confluence' && strategy.enabled)) return
+    // Confluence is a mandatory confirmation filter for every automated parity entry.
     this.confluenceSignal = getConfluenceTradeSignal(analysis, mode)
     if (this.state.mode === 'running' && !this.order) this.propose()
   }
