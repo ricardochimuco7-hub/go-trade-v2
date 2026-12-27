@@ -86,7 +86,7 @@ function StrategiesPage() {
         <section className="panel confluence-panel" aria-labelledby="confluence-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
             <div className="panel-title"><span className="icon-box"><Target size={18} /></span><div><h2 id="confluence-heading">Confluência 2h-8h</h2><p>Leitura de ticks da Deriv · {readDefaultMarket()} · atualização incremental</p></div></div>
-            <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
+            <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{!market.historyReady ? 'A carregar 8h de histórico' : market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
           </div>
           <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
           <fieldset className="strategy" style={{ border: 0, padding: 0, margin: '0 0 1rem' }}>
@@ -105,8 +105,8 @@ function StrategiesPage() {
             </div>
           </fieldset>
           <div className="panel-heading">
-            <div><h3>Confluência atual</h3><p className="field-hint">{confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
-            <strong style={{ color: (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'var(--accent)' : 'var(--muted)' }}>{(confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
+            <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
+            <strong style={{ color: (market.historyReady && (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null)) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
           </div>
           <div className="trade-table">
             <table>
