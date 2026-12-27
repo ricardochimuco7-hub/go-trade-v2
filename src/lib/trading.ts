@@ -26,6 +26,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
+  recoveryMode?: 'confirmed' | 'automatic'
 }
 
 type Trade = {
@@ -415,17 +416,25 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
+      (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
         ? aiSelection
-        : this.selectSignal()
+        : recovering
+          ? { type: this.activeType!, strategyId: this.activeStrategyId }
+          : this.selectSignal()
     if (!selected) {
       this.set({
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
           : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
+      return
+    }
+    if (!this.manualType && !this.aiMode && selected.type !== 'DIGITEVEN' && selected.type !== 'DIGITODD') {
+      this.finish({ error: 'O robô Par/Ímpar bloqueou um contrato incompatível. Nenhuma ordem foi enviada.', notice: '' })
       return
     }
     if (this.aiMode && aiSelection) this.lastAiEpoch = aiSelection.epoch
@@ -643,14 +652,14 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
-    const step =
-      result < 0 && this.state.step < settings.maxSteps
-        ? this.state.step + 1
-        : 1
-    const stake =
-      step > 1
-        ? this.round(this.state.stake * settings.multiplier)
-        : settings.initial
+    const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
+    const sequenceFinished = result >= 0 || step === 1
+    if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
+      this.pendingParitySignals = []
+      this.activeType = undefined
+      this.activeStrategyId = undefined
+    }
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
