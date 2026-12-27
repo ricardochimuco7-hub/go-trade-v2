@@ -101,7 +101,7 @@ export function Dashboard() {
 
   useEffect(() => {
     if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
-  }, [confluenceAnalysis, market.historyReady])
+  }, [confluenceAnalysis, market.historyReady, market.status])
 
   useEffect(() => {
     let current = true
