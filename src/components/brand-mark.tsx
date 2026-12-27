@@ -2,12 +2,34 @@ import type { SVGProps } from 'react'
 
 export function BrandMark(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 48 48" width="24" height="24" fill="none" aria-hidden="true" {...props}>
-      <path d="M16 15C11.5 8.8 7.4 7 4.5 8.5C4.8 14.3 8.1 18.1 14.5 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M32 15C36.5 8.8 40.6 7 43.5 8.5C43.2 14.3 39.9 18.1 33.5 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M14 17L19 13.5L24 15.5L29 13.5L34 17L33 29L24 38L15 29L14 17Z" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M18.5 23.5H20M28 23.5H29.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M19.5 29C21.8 31 26.2 31 28.5 29M24 26V28" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 48 48"
+      width="24"
+      height="24"
+      fill="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M29.5 8.5H21.5C13.8 8.5 7.5 14.8 7.5 22.5S13.8 36.5 21.5 36.5H29.5"
+        stroke="#C5CDD2"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M22 15.5H39.5M30.75 15.5V37"
+        stroke="#D3F77A"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M34 8.5L40.5 15.5L34 22.5"
+        stroke="#6D91A8"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
