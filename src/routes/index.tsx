@@ -785,9 +785,7 @@ function BotPanel({
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
     (aiMode ? aiAuthorized : true) &&
-    target.trim() !== '' &&
-    limit.trim() !== '' &&
-    !Object.values(errors).some(Boolean)
+    (aiMode ? target.trim() !== '' && limit.trim() !== '' && Object.values(errors).some(Boolean) === false : [errors.tickWindow, errors.stakePercent, errors.takeProfitPercent, errors.stopLossPercent].every((error) => !error))
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -825,10 +823,10 @@ function BotPanel({
 
       <form onSubmit={submit} noValidate>
         {!aiMode && <div className="strategy strategy-selector"><strong>Gatilho Even / Odd</strong><p className="field-hint">6 dígitos ímpares consecutivos → DIGITEVEN (Par). 6 dígitos pares consecutivos → DIGITODD (Ímpar). Sem sequência completa, o robô aguarda.</p></div>}
-        <fieldset
+        {aiMode && <fieldset
           className="settings-fields"
           disabled={locked}
-          aria-label="Valores e limites"
+          aria-label="Valores e limites da execução IA"
         >
           <Field
             id="initial"
@@ -899,6 +897,7 @@ function BotPanel({
             onFocus={setActiveField}
           />
         </fieldset>
+        </fieldset>}
         {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Regras de execução Even Odd">
           <Field id="tickWindow" label="Janela de ticks" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} />
           <Field id="stakePercent" label="Stake da banca" value={stakePercent} set={setStakePercent} suffix="%" error={errors.stakePercent} onFocus={setActiveField} />
@@ -908,9 +907,7 @@ function BotPanel({
         </fieldset>}
         {!aiMode && <p className="bot-note">O robô calcula automaticamente a stake e as metas sobre o saldo da conta no início da sessão: {stakePercent}% de stake, +{takeProfitPercent}% de meta e −{stopLossPercent}% de limite. Gatilho fixo: 6 dígitos iguais em paridade.</p>}
         <p className="bot-note">
-          Proteções ativas: stake máxima {money(settings.maxStake, account?.currency)}{' '}
-          {account?.currency ?? 'USD'} · perdas consecutivas{' '}
-          {trade?.lossStreak ?? 0}/{settings.maxLosses}
+          Proteções ativas: stake {stakePercent}% da banca · meta +{takeProfitPercent}% · limite −{stopLossPercent}% · perdas seguidas {trade?.lossStreak ?? 0}/3
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
@@ -949,7 +946,7 @@ function BotPanel({
           <p className="start-help">
             {!account
               ? 'Conecte sua conta Deriv para iniciar.'
-              : !target || !limit
+              : aiMode && (!target || !limit)
                 ? 'Preencha o take profit e o stop loss para iniciar.'
                 : aiMode && !aiAuthorized
                   ? 'Ative a autorização explícita da IA antes de iniciar.'
