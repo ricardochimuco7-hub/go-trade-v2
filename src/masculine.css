@@ -1,0 +1,61 @@
+/* Go Trade V2 — identidade sóbria: grafite, verde e azul aço */
+:root {
+  --odd: #7fa6c8;
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgb(42 75 98 / 13%), transparent 38rem),
+    linear-gradient(180deg, #080d13 0%, #05080c 55rem);
+}
+.site-header { background: rgb(5 8 12 / 96%); border-bottom-color: #263442; }
+.brand-icon {
+  background: linear-gradient(145deg, #dce8e8, #20c65a 70%);
+  box-shadow: 0 0 0 5px rgb(32 198 90 / 8%), 0 8px 28px rgb(32 198 90 / 16%);
+}
+.brand-accent { color: #28d463; }
+.header-row nav a:hover, .header-row nav .nav-current {
+  color: #eaf3f7; background: #1b2a35;
+}
+.panel {
+  border-color: #263441;
+  background: linear-gradient(145deg, rgb(13 20 28 / 99%), rgb(8 13 19 / 99%));
+}
+.market-status { background: #0b1c13; border-color: #205a37; color: #8ce9a8; }
+.mode-switcher { border-color: #2a3946; background: linear-gradient(110deg, #111b25, #0a1119); }
+.mode-option { border-color: #2a3946; background: #0b131c; }
+.mode-option:nth-child(1) .mode-kicker { color: #8eb6d2; }
+.mode-option:nth-child(2) .mode-kicker { color: #49df79; }
+.mode-option:nth-child(3) .mode-kicker { color: #a9c0d0; }
+.mode-option.is-selected {
+  border-color: #28bd60; color: #fff;
+  background: linear-gradient(145deg, #123322, #101a20);
+  box-shadow: inset 0 0 0 1px rgb(55 211 111 / 14%), 0 8px 24px rgb(12 120 61 / 13%);
+}
+.mode-option.is-selected .mode-kicker { color: #65e991; }
+.metric:nth-child(2) .metric-icon { color: #8eb6d2; border-color: #344d60; background: #172936; }
+.last-tick .digit-type.odd, .odd-bar { color: #9bbbd2; }
+.strategy-selector { border-color: #304252 !important; background: linear-gradient(140deg, #111b25, #0b121a); }
+.strategy-select-item { border-color: #2b3b49; background: #0b141d; }
+.strategy-select-item:has(input:checked) {
+  border-color: #278e52; background: #10271c;
+}
+.strategy-select-item input { accent-color: #27c965; }
+.strategy-builder-link { color: #72d99a; }
+.button-primary {
+  color: #041109; background: linear-gradient(135deg, #43e879, #18b951);
+  border-color: #2bd267; box-shadow: 0 7px 20px rgb(35 205 81 / 15%);
+}
+.button-primary:disabled { color: #91aa99; background: #1b3526; border-color: #2b4a37; }
+.button-stop { color: #fff; background: linear-gradient(135deg, #4a2024, #241316); border-color: #c84b55; }
+.trade-table thead { background: #14212c; }
+.trade-table tbody tr:hover { background: rgb(108 151 180 / 6%); }
+.dashboard-strategy-card { border-color: #2b3c4b; background: #09131c; }
+.dashboard-strategy-track { background: #263442; }
+.dashboard-strategy-track span { background: linear-gradient(90deg, #19b653, #5be58b); }
+.account-row { background: linear-gradient(110deg, #101b25, #0a121a); }
+.chart-plot {
+  background-color: #08121a;
+  background-image: linear-gradient(to right, #1c2b38 1px, transparent 1px), linear-gradient(to bottom, #1c2b38 1px, transparent 1px);
+}
+.market-summary { border-top-color: #293a47; }
+.history-panel { border-color: #2b3b49; }
