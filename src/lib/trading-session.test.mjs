@@ -279,6 +279,101 @@ test('robot: three consecutive odd last digits trigger an even contract', async 
   }
 })
 
+
+test('robot: a loss immediately repeats the confirmed parity signal through three automatic gales', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1], prices: [10.02] },
+    })
+    h.session.start({
+      ...settings, maxSteps: 4, maxStake: 10,
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+
+    const expectedStakes = [1, 2, 4, 8]
+    for (let index = 0; index < expectedStakes.length; index += 1) {
+      const proposal = [...h.socket.sent].reverse().find((message) => 'proposal' in message)
+      assert.equal(proposal.contract_type, 'DIGITODD')
+      assert.equal(proposal.amount, expectedStakes[index])
+      const buy = h.confirmProposal()
+      const contractId = 7654400 + index
+      const watch = h.confirmBuy(buy, contractId)
+      h.socket.emit({
+        req_id: watch.req_id,
+        subscription: { id: 'recovery-' + index },
+        proposal_open_contract: {
+          contract_id: contractId, is_sold: 1, profit: -1,
+          sell_time: 1_700_100_000 + index,
+        },
+      })
+
+      if (index < 3) {
+        await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === index + 2)
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 40))
+        assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 4,
+          'after the third gale loss, wait for a fresh confirmation')
+        assert.equal(h.states.at(-1).step, 1)
+      }
+    }
+
+    // The completed recovery must not reuse the old signal or queued ticks.
+    h.socket.emit({ tick: { quote: 10.01, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 5)
+    const next = [...h.socket.sent].reverse().find((message) => 'proposal' in message)
+    assert.equal(next.contract_type, 'DIGITODD')
+    assert.equal(next.amount, 1)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: a winning initial confirmation does not start a gale', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1], prices: [10.02] },
+    })
+    h.session.start({
+      ...settings, maxSteps: 4, maxStake: 10,
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    const buy = h.confirmProposal()
+    const watch = h.confirmBuy(buy, 7654500)
+    h.socket.emit({
+      req_id: watch.req_id,
+      subscription: { id: 'winning-contract' },
+      proposal_open_contract: {
+        contract_id: 7654500, is_sold: 1, profit: 0.5,
+        sell_time: 1_700_200_000,
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+    assert.equal(h.states.at(-1).step, 1)
+    assert.equal(h.states.at(-1).trades[0].profit, 0.5)
+  } finally {
+    h.cleanup()
+  }
+})
+
 function lastRequestType(socket, key) {
   return [...socket.sent].reverse().find((message) => key in message)?.contract_type
 }
