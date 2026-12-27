@@ -22,3 +22,14 @@ export function canProposeNextTrade(
     !hasOrder
   )
 }
+
+
+/**
+ * Select the next Martingale level after a settled trade.
+ * Wins (and break-even results) reset immediately; losses advance one level,
+ * and a loss at the final configured level starts a new cycle at level one.
+ */
+export function nextMartingaleStep(currentStep: number, maxSteps: number, result: number) {
+  const levels = Math.max(1, Math.floor(maxSteps))
+  return result >= 0 || currentStep >= levels ? 1 : Math.max(1, currentStep) + 1
+}
