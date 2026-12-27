@@ -10,6 +10,7 @@ export function useMarket(symbol: string = SYMBOL) {
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>(
     'connecting',
   )
+  const [historyReady, setHistoryReady] = useState(false)
 
   useEffect(() => {
     let cached: Tick[] = []
@@ -18,6 +19,10 @@ export function useMarket(symbol: string = SYMBOL) {
       if (stored) cached = (JSON.parse(stored) as Tick[]).filter((tick) => Number.isFinite(tick.epoch) && tick.epoch >= Math.floor(Date.now() / 1000) - EIGHT_HOURS)
     } catch { cached = [] }
     setTicks(cached)
+    const now = Math.floor(Date.now() / 1000)
+    const cachedCoversWindow = cached.length > 0 && cached[0].epoch <= now - EIGHT_HOURS
+    const cachedIsCurrent = cached.length > 0 && cached.at(-1)!.epoch >= now - 2
+    setHistoryReady(cachedCoversWindow && cachedIsCurrent)
     setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -38,6 +43,7 @@ export function useMarket(symbol: string = SYMBOL) {
       let historyEnd = 'latest'
       let historyReq = 2
       let previousEarliest = Number.POSITIVE_INFINITY
+      if (historyStart > Math.floor(Date.now() / 1000)) setHistoryReady(true)
       function armWatchdog() {
         clearTimeout(watchdog)
         watchdog = setTimeout(() => connection.close(), 16_000)
@@ -109,6 +115,8 @@ export function useMarket(symbol: string = SYMBOL) {
               style: 'ticks',
               req_id: historyReq,
             })
+          } else {
+            setHistoryReady(true)
           }
         }
         const sample = message?.tick
@@ -149,7 +157,7 @@ export function useMarket(symbol: string = SYMBOL) {
     }
   }, [symbol])
 
-  return { ticks, status }
+  return { ticks, status, historyReady }
 }
 
 export function lastDigit(tick: Tick) {
