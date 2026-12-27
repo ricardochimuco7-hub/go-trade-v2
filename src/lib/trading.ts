@@ -27,6 +27,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
+  recoveryMode?: 'confirmed' | 'automatic'
 }
 
 type Trade = {
@@ -429,7 +430,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && !this.aiMode && this.state.step > 1 &&
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
@@ -682,7 +683,7 @@ export class TradingSession {
     const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const sequenceFinished = result >= 0 || step === 1
-    if (sequenceFinished) {
+    if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
       // Ignore signals accumulated while a contract or recovery sequence was active.
       // The next cycle must begin with a fresh market confirmation.
       this.pendingParitySignals = []
