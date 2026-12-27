@@ -92,9 +92,9 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
   const parityAgreement = parityWinners.length === 1 ? maxParityVotes : 0
   return {
     windows,
-    dominantDigit: digitAgreement >= 4 ? digitWinners[0].digit : null,
+    dominantDigit: digitAgreement > 0 ? digitWinners[0].digit : null,
     digitAgreement,
-    dominantParity: parityAgreement >= 4 ? parityWinners[0].parity : null,
+    dominantParity: parityAgreement > 0 ? parityWinners[0].parity : null,
     parityAgreement,
     latestEpoch: referenceEpoch,
   }
@@ -103,6 +103,7 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
 export function getConfluenceTradeSignal(
   analysis: ConfluenceAnalysis,
   mode: ConfluenceMode,
+  minimumStrength: 4 | 5 | 6 = 4,
 ): { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; barrier?: number; epoch: number } | null {
   if (!analysis.latestEpoch) return null
   if (mode === 'matches' && analysis.dominantDigit !== null) {
@@ -111,7 +112,7 @@ export function getConfluenceTradeSignal(
   if (mode === 'differs' && analysis.dominantDigit !== null) {
     return { type: 'DIGITDIFF', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
   }
-  if (mode === 'parity' && analysis.dominantParity) {
+  if (mode === 'parity' && analysis.dominantParity && analysis.parityAgreement >= minimumStrength) {
     return { type: analysis.dominantParity === 'even' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
   }
   return null
