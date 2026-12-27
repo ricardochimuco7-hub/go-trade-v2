@@ -23,7 +23,7 @@ export function readTradeHistory(): StoredTrade[] {
     return parsed.filter((item): item is StoredTrade =>
       item && typeof item === 'object' &&
       Number.isFinite(item.id) && Number.isFinite(item.time) &&
-      ['CALL', 'PUT', 'DIGITEVEN', 'DIGITODD'].includes(item.type) &&
+      ['CALL', 'PUT', 'DIGITEVEN', 'DIGITODD', 'DIGITMATCH', 'DIGITDIFF'].includes(item.type) &&
       Number.isFinite(item.stake) && Number.isFinite(item.profit) &&
       (item.accountType === 'demo' || item.accountType === 'real') &&
       typeof item.currency === 'string' && typeof item.symbol === 'string',
