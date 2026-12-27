@@ -46,7 +46,7 @@ import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance } from '../lib/strategy-config'
+import { readStrategies } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -486,7 +486,6 @@ export function Dashboard() {
             <BotPanel
               symbol={selectedSymbol}
               account={account}
-              accountType={account?.account_type ?? 'demo'}
               trade={trade}
               busy={busy}
               onStart={(settings) => session.current?.start(settings)}
@@ -682,7 +681,6 @@ function Alert({
 function BotPanel({
   symbol,
   account,
-  accountType,
   trade,
   busy,
   onStart,
@@ -693,7 +691,6 @@ function BotPanel({
 }: {
   symbol: VolatilitySymbol
   account: Account | null
-  accountType: 'demo' | 'real'
   trade: TradingState | null
   busy: boolean
   onStart: (settings: Settings) => void
