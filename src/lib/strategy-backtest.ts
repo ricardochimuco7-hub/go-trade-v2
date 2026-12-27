@@ -31,6 +31,9 @@ export function backtestStrategies(
     : 3
 
   return strategies.map((strategy) => {
+    if (strategy.kind === 'confluence') {
+      return { strategyId: strategy.id, wins: 0, losses: 0, operations: 0, cycles: 0, accuracy: null }
+    }
     let streak = 0
     let previous: 'even' | 'odd' | null = null
     const outcomes: boolean[] = []
