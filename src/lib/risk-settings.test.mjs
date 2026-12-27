@@ -7,7 +7,7 @@ test('risk defaults match the agreed Go Trade session limits', () => {
   assert.deepEqual(DEFAULT_RISK_SETTINGS, {
     initial: '0,35',
     multiplier: '2,2',
-    maxSteps: '4',
+    maxSteps: '3',
     maxStake: '5,00',
     maxLosses: '3',
     target: '2,00',
