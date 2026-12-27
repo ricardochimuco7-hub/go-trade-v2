@@ -243,16 +243,17 @@ test('simulated demo: reconnect resumes contract tracking without placing anothe
 })
 
 
-test('robot: three consecutive even last digits trigger an odd contract', async () => {
+test('robot: six consecutive even digits trigger DIGITODD without requesting tick history', async () => {
   const h = await createHarness()
   try {
-    h.socket.emit({
-      pip_size: 2,
-      history: { times: [1, 2], prices: [10.02, 10.02] },
-    })
-    h.session.start({ ...settings, type: 'AUTO' })
+    h.session.start({ ...settings, type: 'AUTO', tickWindow: 8 })
+    assert.equal(h.socket.sent.some((message) => 'ticks_history' in message), false)
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
+    for (const quote of [10.02, 10.04, 10.06, 10.08, 10.00]) {
+      h.socket.emit({ tick: { quote, pip_size: 2 } })
+    }
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
     h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
     await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
@@ -261,17 +262,31 @@ test('robot: three consecutive even last digits trigger an odd contract', async 
   }
 })
 
-test('robot: three consecutive odd last digits trigger an even contract', async () => {
+test('robot: six consecutive odd digits trigger DIGITEVEN', async () => {
   const h = await createHarness()
   try {
-    h.socket.emit({
-      pip_size: 2,
-      history: { times: [1, 2], prices: [10.01, 10.03] },
-    })
     h.session.start({ ...settings, type: 'AUTO' })
+    for (const quote of [10.01, 10.03, 10.05, 10.07, 10.09]) {
+      h.socket.emit({ tick: { quote, pip_size: 2 } })
+    }
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+    h.socket.emit({ tick: { quote: 10.01, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITEVEN')
+  } finally {
+    h.cleanup()
+  }
+})
 
-    h.socket.emit({ tick: { quote: 10.05, pip_size: 2 } })
+test('robot: configured five-tick window still validates the six-tick streak', async () => {
+  const h = await createHarness()
+  try {
+    h.session.start({ ...settings, type: 'AUTO', tickWindow: 5 })
+    for (const quote of [10.01, 10.03, 10.05, 10.07, 10.09]) {
+      h.socket.emit({ tick: { quote, pip_size: 2 } })
+    }
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+    h.socket.emit({ tick: { quote: 10.03, pip_size: 2 } })
     await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITEVEN')
   } finally {
