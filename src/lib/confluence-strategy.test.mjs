@@ -47,3 +47,22 @@ test('empty or tied data never creates a confluence signal', () => {
   assert.equal(tied.dominantDigit, null)
   assert.equal(getConfluenceTradeSignal(tied, 'differs'), null)
 })
+
+test('a digit repeated as the window leader in exactly four of six windows is a valid signal', () => {
+  const sample = []
+  const add = (count, digit, start) => {
+    for (let index = 0; index < count; index += 1) {
+      sample.push({ epoch: start - index, quote: 100 + digit / 100, pip_size: 2 })
+    }
+  }
+  add(100, 7, now - 1000)
+  add(200, 8, now - 2 * 3600 - 10)
+  add(300, 7, now - 3 * 3600 - 10)
+  add(400, 8, now - 4 * 3600 - 10)
+  add(500, 7, now - 5 * 3600 - 10)
+  add(600, 7, now - 6 * 3600 - 10)
+  const result = analyzeConfluence(sample, now)
+  assert.equal(result.dominantDigit, 7)
+  assert.equal(result.digitAgreement, 4)
+  assert.equal(getConfluenceTradeSignal(result, 'matches')?.barrier, 7)
+})
