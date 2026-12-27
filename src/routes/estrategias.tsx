@@ -171,7 +171,7 @@ function StrategiesPage() {
               )
             })}
           </div>
-          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa o mesmo ciclo de até 3 entradas e multiplicador configurado no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
+          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa os mesmos níveis e multiplicador configurados no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
         </section>
 
         <section className="strategy-flow panel">
