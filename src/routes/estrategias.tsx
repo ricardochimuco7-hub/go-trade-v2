@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
-import { analyzeConfluence, readConfluenceMode, saveConfluenceMode, type ConfluenceMode } from '../lib/confluence-strategy'
+import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
@@ -20,7 +20,7 @@ function StrategiesPage() {
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
-  const [confluenceMode, setConfluenceMode] = useState<ConfluenceMode>(() => readConfluenceMode())
+  const confluenceMode = readConfluenceMode()
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -89,21 +89,9 @@ function StrategiesPage() {
             <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{!market.historyReady ? 'A carregar 8h de histórico' : market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
           </div>
           <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
-          <fieldset className="strategy" style={{ border: 0, padding: 0, margin: '0 0 1rem' }}>
-            <legend>Modo de entrada — escolhe apenas um</legend>
-            <div className="strategy-select-list">
-              {([
-                ['matches', 'Matches', 'Acertar exatamente o dígito dominante.'],
-                ['differs', 'Differs', 'Diferente do dígito dominante.'],
-                ['parity', 'Par / Ímpar', 'Executar quando a mesma paridade dominar em 4/6 janelas.'],
-              ] as [ConfluenceMode, string, string][]).map(([value, label, detail]) => (
-                <label className="strategy-select-item" key={value}>
-                  <input type="radio" name="confluence-mode" checked={confluenceMode === value} onChange={() => { setConfluenceMode(value); saveConfluenceMode(value) }} />
-                  <span className="strategy-select-copy"><strong>{label}</strong><small>{detail}</small></span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <div className="field-hint" style={{ marginBottom: '0.8rem' }}>
+            **Modo de entrada fixo: PAR / ÍMPAR.** Matches e Differs estão desativados nesta estratégia para impedir contratos fora da estratégia aprovada.
+          </div>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluenceMode === 'parity' ? (confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.') : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
             <strong style={{ color: (market.historyReady && (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null)) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
