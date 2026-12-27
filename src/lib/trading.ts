@@ -304,6 +304,7 @@ export class TradingSession {
   }
 
   private finish(next: Partial<TradingState>) {
+    const resetStake = this.settings?.initial ?? this.state.stake
     clearTimeout(this.timeout)
     clearTimeout(this.recovery)
     this.recovery = undefined
@@ -314,7 +315,7 @@ export class TradingSession {
     this.activeStrategyId = undefined
     this.manualType = undefined
     this.aiMode = false
-    this.set({ mode: 'idle', ...next })
+    this.set({ mode: 'idle', stake: resetStake, step: 1, ...next })
   }
 
   private review(error: string) {
@@ -638,11 +639,10 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     this.offeredPayout = null
-    const step = result < 0 && this.state.step < settings.maxSteps ? this.state.step + 1 : 1
-    const stake =
-      step > 1
-        ? this.round(this.state.stake * settings.multiplier)
-        : settings.initial
+    const step = result < 0 ? Math.min(settings.maxSteps, this.state.step + 1) : 1
+    const stake = step > 1
+      ? this.round(settings.initial * settings.multiplier)
+      : settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
