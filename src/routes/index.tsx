@@ -592,7 +592,8 @@ export function Dashboard() {
 
 function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtestStrategies>[0] }) {
   const strategies = readStrategies()
-  const results = backtestStrategies(ticks, strategies)
+  const martingaleLevels = Number.parseInt(readRiskSettings().maxSteps, 10) || 3
+  const results = backtestStrategies(ticks, strategies, martingaleLevels)
   return (
     <section className="panel dashboard-strategy-performance" aria-labelledby="dashboard-strategy-heading">
       <header className="panel-heading">
@@ -600,10 +601,10 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
           <span className="icon-box"><ChartNoAxesColumnIncreasing size={18} aria-hidden="true" /></span>
           <div>
             <h2 id="dashboard-strategy-heading">Desempenho das estratégias</h2>
-            <p>Simulação das últimas 100 oportunidades históricas disponíveis</p>
+            <p>Simulação histórica com ciclo Martingale de {martingaleLevels} nível(is)</p>
           </div>
         </div>
-        <span className="instrument">BACKTEST · ATÉ 100 SINAIS</span>
+        <span className="instrument">BACKTEST · CICLOS MARTINGALE</span>
       </header>
       <div className="dashboard-strategy-grid">
         {strategies.map((strategy) => {
@@ -616,9 +617,9 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
               </div>
               <p className="dashboard-strategy-accuracy">{result?.accuracy === null || result?.accuracy === undefined ? '—' : result.accuracy.toFixed(1) + '%'}</p>
               <div className="dashboard-strategy-stats">
-                <span><strong>{result?.operations ?? 0}/100</strong> sinais</span>
-                <span><strong>{result?.wins ?? 0}</strong> acertos</span>
-                <span><strong>{result?.losses ?? 0}</strong> falhas</span>
+                <span><strong>{result?.cycles ?? 0}</strong> ciclos avaliados</span>
+                <span><strong>{result?.wins ?? 0}</strong> ciclos com acerto</span>
+                <span><strong>{result?.losses ?? 0}</strong> ciclos perdidos</span>
               </div>
               <div className="dashboard-strategy-track" aria-label={result?.operations ? result.accuracy!.toFixed(1) + '% de acerto' : 'Sem sinais avaliados'}>
                 <span style={{ width: (result?.accuracy ?? 0) + '%' }} />
@@ -627,7 +628,7 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
           )
         })}
       </div>
-      <p className="dashboard-strategy-disclaimer">Assertividade = sinais simulados que acertaram a paridade do tick seguinte ÷ sinais avaliados. Não são operações reais, lucro, nem garantia de resultados. Com poucos ticks ou sem sinais, o painel mostra “—” em vez de inventar uma percentagem.</p>
+      <p className="dashboard-strategy-disclaimer">Assertividade = ciclos em que pelo menos uma entrada acertou ÷ ciclos completos avaliados. Um ciclo só conta como perda quando todas as entradas dos níveis escolhidos falham. A análise usa até 100 sinais históricos; ciclos incompletos são excluídos. É uma simulação, não lucro real nem garantia de resultados.</p>
     </section>
   )
 }
