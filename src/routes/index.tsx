@@ -47,6 +47,7 @@ import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -476,6 +477,8 @@ export function Dashboard() {
             description="Progressão Martingale"
           />
         </section>
+
+        <StrategyPerformancePanel ticks={market.ticks} />
 
         <div id="negociar" className="workspace">
           <MarketPanel ticks={market.ticks} symbol={selectedSymbol} />
