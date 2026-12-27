@@ -896,7 +896,6 @@ function BotPanel({
             error={activeField === 'limit' ? '' : errors.limit}
             onFocus={setActiveField}
           />
-        </fieldset>
         </fieldset>}
         {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Regras de execução Even Odd">
           <Field id="tickWindow" label="Janela de ticks" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} />
