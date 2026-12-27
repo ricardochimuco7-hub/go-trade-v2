@@ -868,7 +868,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo contínuo de {settings.maxSteps} nível(is): avança após cada operação, ganhe ou perca, com fator 2,2 entre níveis. Ao concluir a sequência, regressa à stake inicial. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
+          Ciclo de {settings.maxSteps} nível(is): só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é 2,2. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
