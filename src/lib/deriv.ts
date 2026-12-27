@@ -40,7 +40,7 @@ export type DerivMessage = {
   tick?: Tick
   history?: { times: number[]; prices: number[] }
   balance?: { balance: number | string }
-  proposal?: { id: string }
+  proposal?: { id: string; payout?: number | string }
   buy?: {
     contract_id: number
     buy_price?: number | string
