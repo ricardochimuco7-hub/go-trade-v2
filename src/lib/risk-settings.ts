@@ -11,7 +11,7 @@ export type RiskSettings = {
 export const DEFAULT_RISK_SETTINGS: RiskSettings = {
   initial: '0,35',
   multiplier: '2,2',
-  maxSteps: '4',
+  maxSteps: '3',
   maxStake: '5,00',
   maxLosses: '3',
   target: '2,00',
@@ -25,6 +25,16 @@ function isPreviousBuiltInDefault(values: Record<string, unknown>) {
   return values.initial === '0,35' &&
     values.multiplier === '2,2' &&
     values.maxSteps === '7' &&
+    values.maxStake === '5,00' &&
+    values.maxLosses === '3' &&
+    values.target === '2,00' &&
+    values.limit === '4,00'
+}
+
+function isPreviousThreeGaleDefault(values: Record<string, unknown>) {
+  return values.initial === '0,35' &&
+    values.multiplier === '2,2' &&
+    values.maxSteps === '4' &&
     values.maxStake === '5,00' &&
     values.maxLosses === '3' &&
     values.target === '2,00' &&
@@ -48,7 +58,7 @@ export function readRiskSettings(): RiskSettings {
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_RISK_SETTINGS }
     const values = parsed as Record<string, unknown>
     // Upgrade only the exact previous built-in defaults; preserve any user customization.
-    if (isPreviousBuiltInDefault(values) || isPreviousIncompleteDefault(values)) {
+    if (isPreviousBuiltInDefault(values) || isPreviousThreeGaleDefault(values) || isPreviousIncompleteDefault(values)) {
       saveRiskSettings(DEFAULT_RISK_SETTINGS)
       return { ...DEFAULT_RISK_SETTINGS }
     }
