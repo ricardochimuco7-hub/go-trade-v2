@@ -1,6 +1,6 @@
 // OAuth client ID is public configuration; PKCE does not use a client secret.
 export const CLIENT_ID =
-  import.meta.env.VITE_DERIV_CLIENT_ID || '35jYO9I2Yt0kuimOAGbC8'
+  import.meta.env?.VITE_DERIV_CLIENT_ID || '35jYO9I2Yt0kuimOAGbC8'
 export function getRedirectUri(origin?: string) {
   if (origin) return origin
   return typeof window !== 'undefined' ? window.location.origin : ''
