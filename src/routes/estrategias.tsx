@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
-import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
@@ -18,6 +18,7 @@ const rules = [
 
 function StrategiesPage() {
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
   const confluenceMode = readConfluenceMode()
@@ -80,6 +81,18 @@ function StrategiesPage() {
             <h2>Estratégia de sequência</h2>
             <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras iniciais podem ser combinadas com novas sequências personalizadas, sem perder o controlo individual de cada uma.</p>
           </div>
+        </section>
+
+        <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
+          <div className="panel-heading">
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelo de recuperação da Camila</h2><p>Escolhe como a Camila deve agir depois de uma perda.</p></div></div>
+          </div>
+          <label className="field-label" htmlFor="recovery-mode-select">Modelo para testar</label>
+          <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
+            <option value="confirmed">Modelo 1 — Gale por nova confirmação</option>
+            <option value="automatic">Modelo 2 — Gale automático</option>
+          </select>
+          <p className="field-hint" style={{ marginTop: '0.75rem' }}>{recoveryMode === 'confirmed' ? 'Após uma perda, aguarda um novo sinal de PAR/ÍMPAR antes da entrada seguinte. Máximo de 3 entradas no ciclo.' : 'Após uma perda, repete automaticamente o mesmo sinal, sem esperar nova confirmação. Máximo de 3 entradas no ciclo.'} A vitória reinicia na stake inicial. A escolha fica guardada neste dispositivo.</p>
         </section>
 
 
