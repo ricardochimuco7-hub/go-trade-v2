@@ -46,7 +46,7 @@ import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
@@ -474,7 +474,7 @@ export function Dashboard() {
             icon={Activity}
             label="Passo atual"
             value={String(trade?.step ?? 0)}
-            description="Progressão Martingale"
+            description={activeMode === 'robot' ? 'Stake fixa, sem recuperação' : 'Estado da execução'}
           />
         </section>
 
@@ -486,7 +486,6 @@ export function Dashboard() {
             <BotPanel
               symbol={selectedSymbol}
               account={account}
-              accountType={account?.account_type ?? 'demo'}
               trade={trade}
               busy={busy}
               onStart={(settings) => session.current?.start(settings)}
@@ -556,7 +555,6 @@ export function Dashboard() {
               <BotPanel
                 symbol={selectedSymbol}
                 account={account}
-                accountType={account?.account_type ?? 'demo'}
                 trade={trade}
                 busy={busy}
                 aiMode
@@ -682,7 +680,6 @@ function Alert({
 function BotPanel({
   symbol,
   account,
-  accountType,
   trade,
   busy,
   onStart,
@@ -693,7 +690,6 @@ function BotPanel({
 }: {
   symbol: VolatilitySymbol
   account: Account | null
-  accountType: 'demo' | 'real'
   trade: TradingState | null
   busy: boolean
   onStart: (settings: Settings) => void
@@ -711,12 +707,11 @@ function BotPanel({
   const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
+  const [tickWindow, setTickWindow] = useState(savedRisk.tickWindow)
   const [activeField, setActiveField] = useState<string | null>(null)
-  const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
-  const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
-    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
-  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
+    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent: '0,5', takeProfitPercent: '1', stopLossPercent: '1,5', recoveryEnabled: 'false' })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
@@ -726,7 +721,12 @@ function BotPanel({
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
-    strategies: enabledStrategies,
+    strategies: readStrategies(),
+    tickWindow: parseNumber(tickWindow),
+    stakePercent: 0.5,
+    takeProfitPercent: 1,
+    stopLossPercent: 1.5,
+    recoveryEnabled: false,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -769,14 +769,16 @@ function BotPanel({
       limit !== '' && !allowedMoney(settings.limit)
         ? 'Informe um limite positivo com precisão válida para a moeda.'
         : '',
+    tickWindow: !Number.isInteger(settings.tickWindow) || settings.tickWindow < 5 || settings.tickWindow > 15 ? 'A janela deve ter entre 5 e 15 ticks.' : '',
+    stakePercent: !Number.isFinite(settings.stakePercent) || settings.stakePercent <= 0 || settings.stakePercent > 100 ? 'Use uma percentagem entre 0 e 100.' : '',
+    takeProfitPercent: !Number.isFinite(settings.takeProfitPercent) || settings.takeProfitPercent <= 0 || settings.takeProfitPercent > 100 ? 'Use uma meta entre 0 e 100%.' : '',
+    stopLossPercent: !Number.isFinite(settings.stopLossPercent) || settings.stopLossPercent <= 0 || settings.stopLossPercent > 100 ? 'Use um limite entre 0 e 100%.' : '',
   }
   const canStart =
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
-    (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
-    target.trim() !== '' &&
-    limit.trim() !== '' &&
-    !Object.values(errors).some(Boolean)
+    (aiMode ? aiAuthorized : account?.account_type === 'demo') &&
+    (aiMode ? target.trim() !== '' && limit.trim() !== '' && Object.values(errors).some(Boolean) === false : [errors.tickWindow, errors.stakePercent, errors.takeProfitPercent, errors.stopLossPercent].every((error) => !error))
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -813,38 +815,12 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
-          <legend>Estratégias ativas no robô</legend>
-          <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
-          <div className="strategy-select-list">
-            {strategies.map((strategy) => {
-              const performance = readStrategyPerformance(accountType, strategy.id)
-              return (
-                <label className="strategy-select-item" key={strategy.id}>
-                  <input
-                    type="checkbox"
-                    checked={strategy.enabled}
-                    onChange={(event) => {
-                      const next = strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item)
-                      setStrategies(next)
-                      saveStrategies(next)
-                    }}
-                  />
-                  <span className="strategy-select-copy">
-                    <strong>{strategy.name}</strong>
-                    <small>{performance.accuracy === null ? 'Sem dados' : `${performance.accuracy.toFixed(1)}% de assertividade`} · {performance.completed} operações · {accountType === 'demo' ? 'DEMO' : 'REAL'}</small>
-                  </span>
-                </label>
-              )
-            })}
-          </div>
-          <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
-          <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
-        </fieldset>}
-        <fieldset
+        {!aiMode && <div className="strategy strategy-selector"><strong>Estratégias ativas</strong><p className="field-hint">O robô executa as estratégias ativadas na página Estratégias. A nova regra Par/Ímpar dispara após 4 dígitos consecutivos da mesma paridade.</p></div>}
+        {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Janela de observação"><Field id="tickWindow" label="Janela de ticks em memória" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} /></fieldset>}
+        {aiMode && <fieldset
           className="settings-fields"
           disabled={locked}
-          aria-label="Valores e limites"
+          aria-label="Valores e limites da execução IA"
         >
           <Field
             id="initial"
@@ -914,11 +890,11 @@ function BotPanel({
             error={activeField === 'limit' ? '' : errors.limit}
             onFocus={setActiveField}
           />
-        </fieldset>
+        </fieldset>}
+        {!aiMode && <div className="settings-fields strategy-fixed-risk"><div><strong>Stake fixa</strong><span>0,5% da banca</span></div><div><strong>Take Profit</strong><span>+1%</span></div><div><strong>Stop Loss</strong><span>−1,5%</span></div><div><strong>Recuperação</strong><span>Desativada</span></div></div>}
+        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Zap} label="Equilíbrio de referência" value="51,3%" description={trade?.payout != null && trade?.stake ? `Referência 51,3% · equilíbrio pelo payout atual: ${(trade.stake / trade.payout * 100).toFixed(1)}%` : 'Referência solicitada; o ponto real varia com o payout'} /></div>}
         <p className="bot-note">
-          Proteções ativas: stake máxima {money(settings.maxStake, account?.currency)}{' '}
-          {account?.currency ?? 'USD'} · perdas consecutivas{' '}
-          {trade?.lossStreak ?? 0}/{settings.maxLosses}
+          Proteções ativas: stake fixa 0,5% · meta +1% · limite −1,5% · perdas seguidas {trade?.lossStreak ?? 0}/3 · DEMO obrigatória
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
@@ -957,13 +933,13 @@ function BotPanel({
           <p className="start-help">
             {!account
               ? 'Conecte sua conta Deriv para iniciar.'
-              : !target || !limit
+              : !aiMode && account?.account_type !== 'demo'
+                ? 'Esta estratégia só está disponível em DEMO.'
+                : aiMode && (!target || !limit)
                 ? 'Preencha o take profit e o stop loss para iniciar.'
                 : aiMode && !aiAuthorized
                   ? 'Ative a autorização explícita da IA antes de iniciar.'
-                  : !aiMode && enabledStrategies.length === 0
-                    ? 'Ative pelo menos uma estratégia para iniciar.'
-                    : ' '}
+                  : ' '}
           </p>
         )}
       </form>

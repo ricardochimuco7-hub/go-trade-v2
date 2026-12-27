@@ -10,6 +10,14 @@ export type StoredTrade = {
   currency: string
   symbol: string
   strategyId?: string
+  timestamp?: number
+  index?: string
+  contract?: ContractType
+  payoutOffered?: number | null
+  result?: 'WIN' | 'LOSS' | 'BREAKEVEN'
+  lossStreak?: number
+  lossesConsecutive?: number
+  sessionProfit?: number
 }
 
 const STORAGE_KEY = 'go-trade-v2.trade-history.v1'

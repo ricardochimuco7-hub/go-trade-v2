@@ -6,6 +6,11 @@ export type RiskSettings = {
   maxLosses: string
   target: string
   limit: string
+  tickWindow: string
+  stakePercent: string
+  takeProfitPercent: string
+  stopLossPercent: string
+  recoveryEnabled: string
 }
 
 export const DEFAULT_RISK_SETTINGS: RiskSettings = {
@@ -16,6 +21,11 @@ export const DEFAULT_RISK_SETTINGS: RiskSettings = {
   maxLosses: '3',
   target: '2,00',
   limit: '4,00',
+  tickWindow: '8',
+  stakePercent: '0,5',
+  takeProfitPercent: '3',
+  stopLossPercent: '3',
+  recoveryEnabled: 'false',
 }
 
 const STORAGE_KEY = 'go-trade-v2.risk-settings.v1'

@@ -7,6 +7,7 @@ import { readStrategies, saveStrategies, validateStrategy, readStrategyPerforman
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
 const rules = [
+  { id: '05', title: 'Par/Ímpar — 4 consecutivos', sequence: ['PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR', 'PAR/ÍMPAR'], entry: 'OPOSTO', detail: 'Uma única estratégia combinada: quatro dígitos pares seguidos geram ÍMPAR; quatro dígitos ímpares seguidos geram PAR.', tone: 'even' },
   { id: '01', title: '3 pares consecutivos', sequence: ['PAR', 'PAR', 'PAR'], entry: 'ÍMPAR', detail: 'Após três últimos dígitos pares seguidos, o motor identifica uma entrada ÍMPAR.', tone: 'even' },
   { id: '02', title: '3 ímpares consecutivos', sequence: ['ÍMPAR', 'ÍMPAR', 'ÍMPAR'], entry: 'PAR', detail: 'Após três últimos dígitos ímpares seguidos, o motor identifica uma entrada PAR.', tone: 'odd' },
   { id: '03', title: '4 pares consecutivos', sequence: ['PAR', 'PAR', 'PAR', 'PAR'], entry: 'ÍMPAR', detail: 'A quarta ocorrência par corresponde ao gatilho de sequência longa para ÍMPAR.', tone: 'even' },
@@ -16,7 +17,7 @@ const rules = [
 function StrategiesPage() {
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const [name, setName] = useState('')
-  const [parity, setParity] = useState<'even' | 'odd'>('even')
+  const [parity, setParity] = useState<'even' | 'odd' | 'both'>('even')
   const [length, setLength] = useState('5')
   const [error, setError] = useState('')
   function persist(next: ParityStrategy[]) {
@@ -31,7 +32,7 @@ function StrategiesPage() {
       name: name.trim(),
       triggerParity: parity,
       sequenceLength,
-      contract: parity === 'even' ? 'DIGITODD' : 'DIGITEVEN',
+      contract: parity === 'both' ? 'OPPOSITE' : parity === 'even' ? 'DIGITODD' : 'DIGITEVEN',
       enabled: true,
     }
     const validation = validateStrategy(strategy, strategies)
@@ -104,8 +105,8 @@ function StrategiesPage() {
           <form className="strategy-builder-form" onSubmit={createStrategy}>
             <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: 5 pares → Ímpar" maxLength={48} required /></label>
             <label>Quantidade consecutiva<input type="number" min="2" max="10" value={length} onChange={(event) => setLength(event.target.value)} required /></label>
-            <label>Observar<select value={parity} onChange={(event) => setParity(event.target.value as 'even' | 'odd')}><option value="even">Pares</option><option value="odd">Ímpares</option></select></label>
-            <p className="strategy-builder-result">Entrada gerada: <strong>{parity === 'even' ? 'ÍMPAR' : 'PAR'}</strong></p>
+            <label>Observar<select value={parity} onChange={(event) => setParity(event.target.value as 'even' | 'odd')}><option value="even">Pares</option><option value="odd">Ímpares</option><option value="both">Pares e ímpares</option></select></label>
+            <p className="strategy-builder-result">Entrada gerada: <strong>{parity === 'both' ? 'PAR ou ÍMPAR (oposto)' : parity === 'even' ? 'ÍMPAR' : 'PAR'}</strong></p>
             {error && <p className="strategy-builder-error" role="alert">{error}</p>}
             <button className="button button-primary" type="submit"><Plus size={15} /> Adicionar estratégia</button>
           </form>
@@ -123,7 +124,7 @@ function StrategiesPage() {
               )
             })}
           </div>
-          <p className="field-hint">As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
+          <p className="field-hint">As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks, incluindo regras combinadas para pares e ímpares. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
         </section>
 
         <section className="strategy-flow panel">

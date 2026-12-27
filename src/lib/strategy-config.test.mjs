@@ -35,3 +35,13 @@ test('accuracy uses completed wins and losses only and has no invented zero-trad
   assert.deepEqual(calculatePerformance(3, 1), { wins: 3, losses: 1, neutral: 0, completed: 4, accuracy: 75 })
   assert.equal(calculatePerformance(3, 1, 1).accuracy, 60)
 })
+
+
+test('combined Even/Odd strategy is an additional built-in and maps both parities', () => {
+  const strategy = DEFAULT_STRATEGIES.find((item) => item.id === 'evenodd-4')
+  assert.ok(strategy)
+  assert.equal(strategy.sequenceLength, 4)
+  assert.equal(strategy.enabled, true)
+  assert.deepEqual(getStrategySignals('even', 4, [strategy]), [{ strategyId: 'evenodd-4', type: 'DIGITODD' }])
+  assert.deepEqual(getStrategySignals('odd', 4, [strategy]), [{ strategyId: 'evenodd-4', type: 'DIGITEVEN' }])
+})

@@ -1,5 +1,5 @@
-import { isParityRunChange } from './parity-strategy.ts'
-import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
+import { getStrategySignals, type ParityStrategy } from './strategy-config.ts'
+import { recordStrategyResult } from './strategy-config.ts'
 import { canProposeNextTrade } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
@@ -26,6 +26,11 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
+  tickWindow?: number
+  stakePercent?: number
+  takeProfitPercent?: number
+  stopLossPercent?: number
+  recoveryEnabled?: boolean
 }
 
 type Trade = {
@@ -43,6 +48,7 @@ export type TradingState = {
   balance: number
   stake: number | null
   step: number
+  payout: number | null
   lossStreak: number
   profit: number
   trades: Trade[]
@@ -117,14 +123,15 @@ export class TradingSession {
   private balanceRequest = 0
   private order?: Order
   private settings?: Settings
-  private prices: number[] = []
-  private pipSize: number | null = null
+  private tickDigits: number[] = []
+  private tickWindow = 8
+  private activeStrategies: ParityStrategy[] = []
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
-  private pendingParitySignals: { strategyId: string; type: ContractType }[] = []
-  private activeStrategies: ParityStrategy[] = []
+  private pipSize: number | null = null
+  private pendingParitySignal: ContractType | null = null
   private activeStrategyId?: string
-  private sequenceInitialized = false
+  private offeredPayout: number | null = null
   private activeType?: ContractType
   private manualType?: ContractType
   private manualSessionActive = false
@@ -154,6 +161,7 @@ export class TradingSession {
       balance: account.balance,
       stake: null,
       step: 1,
+      payout: null,
       lossStreak: 0,
       profit: 0,
       trades: [],
@@ -172,20 +180,45 @@ export class TradingSession {
     )
       return
     this.aiMode = false
-    this.settings = settings
-    this.activeStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
-    this.resetParitySequence()
+    if (this.account.account_type !== 'demo') {
+      this.set({ error: 'Esta estratégia só pode executar numa conta DEMO. Selecione a conta de demonstração para continuar.' })
+      return
+    }
+    const stakePercent = 0.5
+    const takeProfitPercent = 1
+    const stopLossPercent = 1.5
+    const initial = this.round(this.account.balance * stakePercent / 100)
+    if (!(initial > 0)) return
+    const configuredWindow = Number.isInteger(settings.tickWindow) ? settings.tickWindow! : 8
+    this.tickWindow = Math.max(5, Math.min(15, configuredWindow))
+    this.activeStrategies = (settings.strategies ?? []).filter((strategy) => strategy.enabled)
+    this.tickDigits = []
+    this.lastParity = null
+    this.parityStreak = 0
+    this.pendingParitySignal = null
+    this.offeredPayout = null
+    this.settings = {
+      ...settings,
+      initial,
+      multiplier: 1,
+      maxSteps: 1,
+      maxStake: initial,
+      maxLosses: 3,
+      target: this.round(this.account.balance * takeProfitPercent / 100),
+      limit: this.round(this.account.balance * stopLossPercent / 100),
+    }
     this.manualSessionActive = false
     this.stopRequested = false
     this.set({
       mode: 'running',
-      stake: settings.initial,
+      stake: this.settings.initial,
       step: 1,
       lossStreak: 0,
       profit: 0,
       trades: [],
       error: '',
       notice: '',
+      payout: null,
     })
     this.propose()
   }
@@ -199,7 +232,6 @@ export class TradingSession {
       return
     this.aiMode = false
     this.settings = settings
-    this.activeStrategies = []
     this.activeStrategyId = undefined
     this.manualType = type
     this.stopRequested = false
@@ -223,7 +255,6 @@ export class TradingSession {
       this.socket?.readyState !== WebSocket.OPEN
     ) return
     this.settings = settings
-    this.activeStrategies = []
     this.activeStrategyId = undefined
     this.manualType = undefined
     this.manualSessionActive = false
@@ -282,6 +313,7 @@ export class TradingSession {
   }
 
   private finish(next: Partial<TradingState>) {
+    const resetStake = this.settings?.initial ?? this.state.stake
     clearTimeout(this.timeout)
     clearTimeout(this.recovery)
     this.recovery = undefined
@@ -290,10 +322,10 @@ export class TradingSession {
     this.stopRequested = false
     this.activeType = undefined
     this.activeStrategyId = undefined
-    this.activeStrategies = []
     this.manualType = undefined
     this.aiMode = false
-    this.set({ mode: 'idle', ...next })
+    this.activeStrategies = []
+    this.set({ mode: 'idle', stake: resetStake, step: 1, ...next })
   }
 
   private review(error: string) {
@@ -326,13 +358,7 @@ export class TradingSession {
         this.set({ connection: 'ready' })
         this.balanceRequest = ++this.sequence
         send(socket, { balance: 1, subscribe: 1, req_id: this.balanceRequest })
-        send(socket, {
-          ticks_history: this.symbol,
-          count: 100,
-          end: 'latest',
-          style: 'ticks',
-          subscribe: 1,
-        })
+        send(socket, { ticks: this.symbol, subscribe: 1 })
         if (this.order?.kind === 'contract') {
           clearTimeout(this.recovery)
           this.recovery = undefined
@@ -419,12 +445,13 @@ export class TradingSession {
       ? { type: this.manualType }
       : this.aiMode
         ? aiSelection
-        : this.selectSignal()
+        : this.pendingParitySignal ? { type: this.pendingParitySignal, strategyId: this.activeStrategyId } : null
+    if (!this.manualType && !this.aiMode && selected) this.pendingParitySignal = null
     if (!selected) {
       this.set({
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
-          : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
+          : `A aguardar uma sequência ativa de paridade (janela de ${this.tickWindow} ticks).`,
       })
       return
     }
@@ -450,43 +477,6 @@ export class TradingSession {
     return ({ CALL: 'CALL', PUT: 'PUT', DIGITEVEN: 'PAR', DIGITODD: 'ÍMPAR' })[type]
   }
 
-  private digitParity(quote: number): 'even' | 'odd' | null {
-    if (this.pipSize === null || this.pipSize < 0 || this.pipSize > 8) return null
-    const scaled = Math.round(Math.abs(quote) * 10 ** this.pipSize)
-    if (!Number.isSafeInteger(scaled)) return null
-    return scaled % 10 % 2 === 0 ? 'even' : 'odd'
-  }
-
-  private observeParity(quote: number) {
-    const parity = this.digitParity(quote)
-    if (!parity) return
-
-    if (parity === this.lastParity) this.parityStreak += 1
-    else {
-      // Signals belong to the parity run that produced them. Discard any
-      // unconsumed signal when that run ends so stale entries are never traded.
-      if (isParityRunChange(this.lastParity, parity)) this.pendingParitySignals = []
-      this.lastParity = parity
-      this.parityStreak = 1
-    }
-
-    const signals = getStrategySignals(parity, this.parityStreak, this.activeStrategies)
-    this.pendingParitySignals.push(...signals)
-  }
-
-  private resetParitySequence() {
-    this.lastParity = null
-    this.parityStreak = 0
-    this.pendingParitySignals = []
-    this.sequenceInitialized = this.pipSize !== null
-    if (!this.sequenceInitialized) return
-    const maxSequence = Math.max(2, ...this.activeStrategies.map((strategy) => strategy.sequenceLength))
-    for (const quote of this.prices.slice(-maxSequence + 1)) this.observeParity(quote)
-  }
-
-  private selectSignal(): { strategyId: string; type: ContractType } | null {
-    return this.pendingParitySignals.shift() ?? null
-  }
 
   private watch(id: number, price: number, type: ContractType = this.activeType ?? 'CALL', strategyId = this.activeStrategyId) {
     const req = ++this.sequence
@@ -513,19 +503,23 @@ export class TradingSession {
     if (Number.isInteger(message.pip_size) && message.pip_size! >= 0 && message.pip_size! <= 8) {
       this.pipSize = message.pip_size!
     }
-    if (message.history?.prices?.length) {
-      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
-      if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
-      if (this.state.mode === 'running' && !this.order) this.propose()
-    }
     if (message.tick && Number.isFinite(message.tick.quote)) {
       const quote = Number(message.tick.quote)
       if (Number.isInteger(message.tick.pip_size) && message.tick.pip_size >= 0 && message.tick.pip_size <= 8) {
         this.pipSize = message.tick.pip_size
       }
-      if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
-      this.prices = [...this.prices, quote].slice(-100)
-      this.observeParity(quote)
+      if (this.pipSize !== null && this.pipSize >= 0 && this.pipSize <= 8) {
+        const digit = Math.round(Math.abs(quote) * 10 ** this.pipSize) % 10
+        if (Number.isInteger(digit) && digit >= 0 && digit <= 9) {
+          const parity = digit % 2 === 0 ? 'even' : 'odd'
+          this.parityStreak = parity === this.lastParity ? this.parityStreak + 1 : 1
+          this.lastParity = parity
+          this.tickDigits = [...this.tickDigits, digit].slice(-this.tickWindow)
+          const signal = getStrategySignals(parity, this.parityStreak, this.activeStrategies)[0]
+          this.pendingParitySignal = signal?.type ?? null
+          this.activeStrategyId = signal?.strategyId
+        }
+      }
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
     const balance = amount(
@@ -568,6 +562,8 @@ export class TradingSession {
       message.proposal?.id &&
       this.state.mode === 'running'
     ) {
+      this.offeredPayout = amount(message.proposal.payout)
+      this.set({ payout: this.offeredPayout })
       const req = ++this.sequence
       this.order = { kind: 'buy', req, type: order.type, strategyId: order.strategyId }
       this.request(req, { buy: message.proposal.id, price: this.state.stake })
@@ -631,26 +627,30 @@ export class TradingSession {
       ...this.state.trades,
     ]
     if (strategyId) recordStrategyResult(this.account.account_type, strategyId, result)
+    const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
+    const timestamp = sellTime ? sellTime * 1000 : Date.now()
     recordTradeHistory({
       id,
-      time: sellTime ? sellTime * 1000 : Date.now(),
+      time: timestamp,
+      timestamp,
       type,
+      contract: type,
       stake: price,
       profit: result,
       accountType: this.account.account_type,
       currency: this.account.currency,
       symbol: this.symbol,
+      index: this.symbol,
+      payoutOffered: this.offeredPayout,
+      result: result > 0 ? 'WIN' : result < 0 ? 'LOSS' : 'BREAKEVEN',
+      lossStreak,
+      lossesConsecutive: lossStreak,
+      sessionProfit: profit,
       ...(strategyId ? { strategyId } : {}),
     })
-    const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
-    const step =
-      result < 0 && this.state.step < settings.maxSteps
-        ? this.state.step + 1
-        : 1
-    const stake =
-      step > 1
-        ? this.round(this.state.stake * settings.multiplier)
-        : settings.initial
+    this.offeredPayout = null
+    const step = 1
+    const stake = settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
