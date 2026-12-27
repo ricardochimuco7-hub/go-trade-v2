@@ -474,7 +474,7 @@ export function Dashboard() {
             icon={Activity}
             label="Passo atual"
             value={String(trade?.step ?? 0)}
-            description="Progressão Martingale"
+            description="Ciclo contínuo de 3 entradas"
           />
         </section>
 
@@ -858,9 +858,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Proteções ativas: stake máxima {money(settings.maxStake, account?.currency)}{' '}
-          {account?.currency ?? 'USD'} · perdas consecutivas{' '}
-          {trade?.lossStreak ?? 0}/{settings.maxLosses}
+          Ciclo contínuo: stake inicial → 2,2× → 4,84× → reinicia na stake inicial. Avança após cada operação, ganhe ou perca. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
