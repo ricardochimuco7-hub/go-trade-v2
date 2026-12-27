@@ -555,7 +555,6 @@ export function Dashboard() {
               <BotPanel
                 symbol={selectedSymbol}
                 account={account}
-                accountType={account?.account_type ?? 'demo'}
                 trade={trade}
                 busy={busy}
                 aiMode
