@@ -729,7 +729,7 @@ function BotPanel({
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
     maxSteps: Number.parseInt(maxSteps, 10),
-    maxStake: parseNumber(savedRisk.maxStake),
+    maxStake: parseNumber(savedRisk.maxStake) || 5,
     maxLosses: Number.MAX_SAFE_INTEGER,
     target: parseNumber(target),
     limit: parseNumber(limit),
