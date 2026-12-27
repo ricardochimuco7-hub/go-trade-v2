@@ -56,6 +56,7 @@ test('a digit repeated as the window leader in exactly four of six windows is a 
     }
   }
   add(100, 7, now - 1000)
+  sample.push({ epoch: now - 1, quote: 100.07, pip_size: 2 })
   add(200, 8, now - 2 * 3600 - 10)
   add(300, 7, now - 3 * 3600 - 10)
   add(400, 8, now - 4 * 3600 - 10)
