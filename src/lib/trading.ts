@@ -429,11 +429,15 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
+    const recovering = !this.manualType && !this.aiMode && this.state.step > 1 &&
+      (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
         ? aiSelection
-        : this.selectSignal()
+        : recovering
+          ? { type: this.activeType!, strategyId: this.activeStrategyId }
+          : this.selectSignal()
     if (!selected) {
       this.set({
         notice: this.aiMode
@@ -441,6 +445,14 @@ export class TradingSession {
           : this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
             ? 'Sem confluência 4/6. Aguardar confirmação nas seis janelas.'
             : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
+      })
+      return
+    }
+    if (!this.manualType && !this.aiMode &&
+      selected.type !== 'DIGITEVEN' && selected.type !== 'DIGITODD') {
+      this.finish({
+        error: 'O robô Par/Ímpar bloqueou um contrato incompatível. Nenhuma ordem foi enviada.',
+        notice: '',
       })
       return
     }
@@ -669,6 +681,14 @@ export class TradingSession {
     // loss resets the next entry to the operator's initial stake.
     const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
+    const sequenceFinished = result >= 0 || step === 1
+    if (sequenceFinished) {
+      // Ignore signals accumulated while a contract or recovery sequence was active.
+      // The next cycle must begin with a fresh market confirmation.
+      this.pendingParitySignals = []
+      this.activeType = undefined
+      this.activeStrategyId = undefined
+    }
     this.set({ profit, trades, stake, step, lossStreak })
 
     if (this.stopRequested) {
@@ -692,6 +712,10 @@ export class TradingSession {
     else if (!Number.isSafeInteger(Math.round(stake * this.scale)))
       this.finish({
         error: 'A stake calculada excede o valor aceito pelo painel.',
+      })
+    else if (Number.isFinite(settings.maxStake) && settings.maxStake > 0 && stake > settings.maxStake)
+      this.finish({
+        notice: 'A próxima stake ultrapassa o máximo definido na gestão de risco. A sequência foi encerrada para proteger a conta.',
       })
     else if (stake > this.state.balance)
       this.finish({
