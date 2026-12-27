@@ -711,12 +711,17 @@ function BotPanel({
   const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
+  const [tickWindow, setTickWindow] = useState(savedRisk.tickWindow)
+  const [stakePercent, setStakePercent] = useState(savedRisk.stakePercent)
+  const [takeProfitPercent, setTakeProfitPercent] = useState(savedRisk.takeProfitPercent)
+  const [stopLossPercent, setStopLossPercent] = useState(savedRisk.stopLossPercent)
+  const [recoveryEnabled, setRecoveryEnabled] = useState(savedRisk.recoveryEnabled === 'true')
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
-    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
-  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
+    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled: String(recoveryEnabled) })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
@@ -727,6 +732,11 @@ function BotPanel({
     limit: parseNumber(limit),
     type: 'AUTO' as const,
     strategies: enabledStrategies,
+    tickWindow: parseNumber(tickWindow),
+    stakePercent: parseNumber(stakePercent),
+    takeProfitPercent: parseNumber(takeProfitPercent),
+    stopLossPercent: parseNumber(stopLossPercent),
+    recoveryEnabled,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -769,6 +779,10 @@ function BotPanel({
       limit !== '' && !allowedMoney(settings.limit)
         ? 'Informe um limite positivo com precisão válida para a moeda.'
         : '',
+    tickWindow: !Number.isInteger(settings.tickWindow) || settings.tickWindow < 5 || settings.tickWindow > 15 ? 'A janela deve ter entre 5 e 15 ticks.' : '',
+    stakePercent: !Number.isFinite(settings.stakePercent) || settings.stakePercent <= 0 || settings.stakePercent > 100 ? 'Use uma percentagem entre 0 e 100.' : '',
+    takeProfitPercent: !Number.isFinite(settings.takeProfitPercent) || settings.takeProfitPercent <= 0 || settings.takeProfitPercent > 100 ? 'Use uma meta entre 0 e 100%.' : '',
+    stopLossPercent: !Number.isFinite(settings.stopLossPercent) || settings.stopLossPercent <= 0 || settings.stopLossPercent > 100 ? 'Use um limite entre 0 e 100%.' : '',
   }
   const canStart =
     trade?.connection === 'ready' &&
@@ -915,6 +929,14 @@ function BotPanel({
             onFocus={setActiveField}
           />
         </fieldset>
+        {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Regras de execução Even Odd">
+          <Field id="tickWindow" label="Janela de ticks" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} />
+          <Field id="stakePercent" label="Stake da banca" value={stakePercent} set={setStakePercent} suffix="%" error={errors.stakePercent} onFocus={setActiveField} />
+          <Field id="takeProfitPercent" label="Meta de lucro" value={takeProfitPercent} set={setTakeProfitPercent} suffix="%" error={errors.takeProfitPercent} onFocus={setActiveField} />
+          <Field id="stopLossPercent" label="Limite de perda" value={stopLossPercent} set={setStopLossPercent} suffix="%" error={errors.stopLossPercent} onFocus={setActiveField} />
+          <label className="field"><span>Recuperação única (2x)</span><input type="checkbox" checked={recoveryEnabled} onChange={(event) => setRecoveryEnabled(event.target.checked)} /><small className="field-hint">Desativada por padrão. No máximo uma operação de recuperação.</small></label>
+        </fieldset>}
+        {!aiMode && <p className="bot-note">O robô calcula automaticamente a stake e as metas sobre o saldo da conta no início da sessão: {stakePercent}% de stake, +{takeProfitPercent}% de meta e −{stopLossPercent}% de limite. Gatilho fixo: 6 dígitos iguais em paridade.</p>}
         <p className="bot-note">
           Proteções ativas: stake máxima {money(settings.maxStake, account?.currency)}{' '}
           {account?.currency ?? 'USD'} · perdas consecutivas{' '}
