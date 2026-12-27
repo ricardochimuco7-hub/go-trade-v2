@@ -9,6 +9,7 @@ export type ParityStrategy = {
   contract: StrategyContract
   enabled: boolean
   builtIn?: boolean
+  kind?: 'parity' | 'confluence'
 }
 
 export type StrategyPerformance = {
@@ -24,6 +25,7 @@ export const DEFAULT_STRATEGIES: ParityStrategy[] = [
   { id: 'odd-3', name: '3 ímpares → Par', triggerParity: 'odd', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, builtIn: true },
   { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true, builtIn: true },
   { id: 'odd-4', name: '4 ímpares → Par', triggerParity: 'odd', sequenceLength: 4, contract: 'DIGITEVEN', enabled: true, builtIn: true },
+  { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: false, builtIn: true, kind: 'confluence' },
 ]
 
 const CONFIG_KEY = 'go-trade-v2.strategies.v1'
@@ -51,7 +53,7 @@ export function getStrategySignals(
   strategies: ParityStrategy[],
 ) {
   return strategies
-    .filter((strategy) => strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
+    .filter((strategy) => strategy.kind !== 'confluence' && strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
     .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract }))
 }
 
@@ -72,9 +74,14 @@ export function readStrategies(): ParityStrategy[] {
       (item.triggerParity === 'even' || item.triggerParity === 'odd') &&
       Number.isInteger(item.sequenceLength) && item.sequenceLength >= 2 && item.sequenceLength <= 10 &&
       (item.contract === 'DIGITEVEN' || item.contract === 'DIGITODD') &&
-      typeof item.enabled === 'boolean',
+      typeof item.enabled === 'boolean' &&
+      (item.kind === undefined || item.kind === 'parity' || item.kind === 'confluence'),
     )
-    return valid.length ? valid : DEFAULT_STRATEGIES
+    if (!valid.length) return DEFAULT_STRATEGIES
+    if (!valid.some((item) => item.id === 'confluence-2h-8h')) {
+      valid.push(DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')!)
+    }
+    return valid
   } catch {
     return DEFAULT_STRATEGIES
   }
