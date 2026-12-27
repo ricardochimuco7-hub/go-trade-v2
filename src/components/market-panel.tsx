@@ -103,17 +103,17 @@ function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: VolatilitySymbol
     fill.lineTo(points[0].x, height)
     fill.closePath()
     const gradient = ctx.createLinearGradient(0, 0, 0, height)
-    gradient.addColorStop(0, 'rgba(143, 181, 204, .24)')
-    gradient.addColorStop(1, 'rgba(143, 181, 204, .012)')
+    gradient.addColorStop(0, 'rgba(203, 246, 105, .25)')
+    gradient.addColorStop(1, 'rgba(203, 246, 105, .015)')
     ctx.fillStyle = gradient
     ctx.fill(fill)
-    ctx.strokeStyle = '#9bbbd0'
+    ctx.strokeStyle = '#c9f368'
     ctx.lineWidth = 2
     ctx.lineJoin = 'round'
     ctx.stroke(path)
     ctx.beginPath()
     ctx.arc(end.x, end.y, 4, 0, Math.PI * 2)
-    ctx.fillStyle = '#d7e7f0'
+    ctx.fillStyle = '#d9fb8a'
     ctx.fill()
   }, [ticks, size, last, top, bottom])
 
