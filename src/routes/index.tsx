@@ -100,8 +100,8 @@ export function Dashboard() {
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
 
   useEffect(() => {
-    session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
-  }, [confluenceAnalysis])
+    if (market.historyReady) session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
+  }, [confluenceAnalysis, market.historyReady])
 
   useEffect(() => {
     let current = true
@@ -495,7 +495,8 @@ export function Dashboard() {
               accountType={account?.account_type ?? 'demo'}
               trade={trade}
               busy={busy}
-              onStart={(settings) => session.current?.start(settings)}
+              confluenceReady={market.historyReady}
+              onStart={(settings) => { session.current?.start(settings); if (market.historyReady) session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode()) }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
@@ -697,6 +698,7 @@ function BotPanel({
   onReview,
   aiMode = false,
   aiAuthorized = false,
+  confluenceReady = false,
 }: {
   symbol: VolatilitySymbol
   account: Account | null
@@ -708,6 +710,7 @@ function BotPanel({
   onReview: () => void
   aiMode?: boolean
   aiAuthorized?: boolean
+  confluenceReady?: boolean
 }) {
   const locked = busy || trade?.mode === 'review'
   const [savedRisk] = useState(() => readRiskSettings())
@@ -761,7 +764,7 @@ function BotPanel({
   }
   const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence')
   const canStart =
-    (!confluenceSelected || accountType === 'demo') &&
+    (!confluenceSelected || (accountType === 'demo' && confluenceReady)) &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
     (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
@@ -832,6 +835,7 @@ function BotPanel({
           <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: execução restrita à conta DEMO. Usa o mesmo ciclo de até {settings.maxSteps} entradas e multiplicador 2,2 das restantes estratégias.</p>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
+          {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">A aguardar o carregamento completo das últimas 8 horas de ticks da Deriv antes de permitir entradas.</p>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
         </fieldset>}
         <fieldset
@@ -1121,6 +1125,8 @@ function TradeHistory({
                     PUT: 'PUT',
                     DIGITEVEN: 'Par',
                     DIGITODD: 'Ímpar',
+                    DIGITMATCH: 'Matches',
+                    DIGITDIFF: 'Differs',
                   }[row.type]}
                 </td>
                 <td>{money(row.stake, currency)}</td>
