@@ -2,6 +2,9 @@ import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { useMarket } from '../lib/use-market'
+import { readDefaultMarket } from '../lib/app-preferences'
+import { analyzeConfluence, readConfluenceMode, saveConfluenceMode, type ConfluenceMode } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
@@ -15,6 +18,9 @@ const rules = [
 
 function StrategiesPage() {
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const market = useMarket(readDefaultMarket())
+  const confluence = analyzeConfluence(market.ticks)
+  const [confluenceMode, setConfluenceMode] = useState<ConfluenceMode>(() => readConfluenceMode())
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -76,6 +82,48 @@ function StrategiesPage() {
           </div>
         </section>
 
+
+        <section className="panel confluence-panel" aria-labelledby="confluence-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
+          <div className="panel-heading">
+            <div className="panel-title"><span className="icon-box"><Target size={18} /></span><div><h2 id="confluence-heading">Confluência 2h-8h</h2><p>Leitura de ticks da Deriv · {readDefaultMarket()} · atualização incremental</p></div></div>
+            <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
+          </div>
+          <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
+          <fieldset className="strategy" style={{ border: 0, padding: 0, margin: '0 0 1rem' }}>
+            <legend>Modo de entrada — escolhe apenas um</legend>
+            <div className="strategy-select-list">
+              {([
+                ['matches', 'Matches', 'Acertar exatamente o dígito dominante.'],
+                ['differs', 'Differs', 'Diferente do dígito dominante.'],
+                ['parity', 'Par / Ímpar', 'Executar quando a mesma paridade dominar em 4/6 janelas.'],
+              ] as [ConfluenceMode, string, string][]).map(([value, label, detail]) => (
+                <label className="strategy-select-item" key={value}>
+                  <input type="radio" name="confluence-mode" checked={confluenceMode === value} onChange={() => { setConfluenceMode(value); saveConfluenceMode(value) }} />
+                  <span className="strategy-select-copy"><strong>{label}</strong><small>{detail}</small></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="panel-heading">
+            <div><h3>Confluência atual</h3><p className="field-hint">{confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
+            <strong style={{ color: (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'var(--accent)' : 'var(--muted)' }}>{(confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
+          </div>
+          <div className="trade-table">
+            <table>
+              <thead><tr><th>Janela</th><th>Ticks</th><th>Mais frequente</th><th>%</th><th>Menos frequente</th><th>%</th><th>PAR %</th><th>ÍMPAR %</th></tr></thead>
+              <tbody>{confluence.windows.map((window) => <tr key={window.hours}><td>{window.hours}h</td><td>{window.ticks.toLocaleString('pt-BR')}</td><td style={{ color: confluence.dominantDigit !== null && window.dominantDigit === confluence.dominantDigit ? 'var(--accent)' : undefined, fontWeight: 750 }}>{window.mostFrequent}</td><td>{window.mostPercent.toFixed(1)}%</td><td>{window.leastFrequent}</td><td>{window.leastPercent.toFixed(1)}%</td><td>{window.evenPercent.toFixed(1)}%</td><td>{window.oddPercent.toFixed(1)}%</td></tr>)}</tbody>
+            </table>
+          </div>
+          <h3 style={{ margin: '1rem 0 0.5rem' }}>% de cada dígito por janela</h3>
+          <div className="trade-table">
+            <table>
+              <thead><tr><th>Janela</th>{Array.from({ length: 10 }, (_, digit) => <th key={digit}>{digit}</th>)}</tr></thead>
+              <tbody>{confluence.windows.map((window) => <tr key={window.hours}><td>{window.hours}h</td>{window.digitPercentages.map((value, digit) => <td key={digit} style={{ color: confluence.dominantDigit === digit && window.dominantDigit === digit ? 'var(--accent)' : undefined, fontWeight: confluence.dominantDigit === digit && window.dominantDigit === digit ? 800 : 400 }}>{value.toFixed(1)}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
+          <p className="field-hint" style={{ marginTop: '0.8rem' }}>Só existe sinal quando o mesmo dígito é o mais frequente em pelo menos 4 das 6 janelas. No modo Par/Ímpar, a mesma paridade precisa dominar em 4/6. Sem isso, o motor aguarda e não envia ordem.</p>
+        </section>
+
         <section className="strategy-rules" aria-label="Quatro regras de paridade">
           {rules.map((rule) => (
             <article className="panel strategy-rule" key={rule.id}>
@@ -123,7 +171,7 @@ function StrategiesPage() {
               )
             })}
           </div>
-          <p className="field-hint">As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
+          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa o mesmo ciclo de até 3 entradas e multiplicador configurado no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
         </section>
 
         <section className="strategy-flow panel">
