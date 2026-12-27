@@ -39,13 +39,15 @@ function percent(count: number, total: number) {
 export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now() / 1000)): ConfluenceAnalysis {
   const unique = new Map<number, Tick>()
   for (const tick of ticks) {
-    if (Number.isFinite(tick.epoch) && Number.isFinite(tick.quote) && tick.epoch <= nowEpoch && tick.epoch >= nowEpoch - 8 * 3600) {
+    if (Number.isFinite(tick.epoch) && Number.isFinite(tick.quote)) {
       unique.set(tick.epoch, tick)
     }
   }
-  const ordered = [...unique.values()].sort((a, b) => a.epoch - b.epoch)
+  const allTicks = [...unique.values()].sort((a, b) => a.epoch - b.epoch)
+  const referenceEpoch = allTicks.at(-1)?.epoch ?? nowEpoch
+  const ordered = allTicks.filter((tick) => tick.epoch >= referenceEpoch - 8 * 3600)
   const windows = CONFLUENCE_WINDOWS.map((hours): ConfluenceWindow => {
-    const start = nowEpoch - hours * 3600
+    const start = referenceEpoch - hours * 3600
     const samples = ordered.filter((tick) => tick.epoch >= start)
     const counts = Array.from({ length: 10 }, () => 0)
     let even = 0
@@ -94,7 +96,7 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
     digitAgreement,
     dominantParity: parityAgreement >= 4 ? parityWinners[0].parity : null,
     parityAgreement,
-    latestEpoch: ordered.at(-1)?.epoch ?? 0,
+    latestEpoch: referenceEpoch,
   }
 }
 
