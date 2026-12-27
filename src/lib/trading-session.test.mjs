@@ -255,7 +255,6 @@ test('robot: three consecutive even last digits trigger an odd contract', async 
       history: { times: [1, 2], prices: [10.02, 10.02] },
     })
     h.confirmConfluence('odd', 1)
-    h.confirmConfluence('even', 1)
     h.session.start({ ...settings, type: 'AUTO' })
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
@@ -274,6 +273,7 @@ test('robot: three consecutive odd last digits trigger an even contract', async 
       pip_size: 2,
       history: { times: [1, 2], prices: [10.01, 10.03] },
     })
+    h.confirmConfluence('even', 1)
     h.session.start({ ...settings, type: 'AUTO' })
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
 
