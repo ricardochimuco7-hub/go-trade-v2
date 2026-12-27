@@ -7,13 +7,9 @@ import { readRiskSettings, saveRiskSettings, resetRiskSettings, type RiskSetting
 export const Route = createFileRoute('/risco')({ component: RiskPage })
 
 const fields: { key: keyof RiskSettings; label: string; hint: string; suffix?: string; integer?: boolean }[] = [
-  { key: 'initial', label: 'Stake inicial', hint: 'Valor da primeira operação.', suffix: 'USD' },
-  { key: 'multiplier', label: 'Multiplicador Martingale', hint: 'Multiplica a stake após uma perda.', suffix: '×' },
-  { key: 'maxSteps', label: 'Máximo de passos', hint: 'Limite de progressões por sequência.', integer: true },
-  { key: 'maxStake', label: 'Stake máxima', hint: 'O robô para antes de ultrapassar este valor.', suffix: 'USD' },
-  { key: 'maxLosses', label: 'Perdas consecutivas máximas', hint: 'Número de perdas seguidas permitido.', integer: true },
-  { key: 'target', label: 'Take profit', hint: 'A sessão pausa ao atingir este lucro.', suffix: 'USD' },
-  { key: 'limit', label: 'Stop loss', hint: 'A sessão pausa ao atingir esta perda.', suffix: 'USD' },
+  { key: 'initial', label: 'Stake inicial', hint: 'Valor escolhido para a primeira entrada. As duas seguintes são calculadas automaticamente no ciclo de três níveis.', suffix: 'USD' },
+  { key: 'target', label: 'Take profit', hint: 'A sessão pausa ao atingir este objetivo de lucro.', suffix: 'USD' },
+  { key: 'limit', label: 'Stop loss', hint: 'A sessão pausa ao atingir este limite de perda.', suffix: 'USD' },
 ]
 
 function RiskPage() {
@@ -40,10 +36,10 @@ function RiskPage() {
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16}/> Painel</Link>
     </div></header>
     <main className="shell dashboard section-page">
-      <header className="dashboard-heading"><div><span className="section-eyebrow">GO TRADE V2 / PROTEÇÃO</span><h1>Gestão de risco</h1><p>Define limites que o robô deve respeitar antes e durante cada sessão.</p></div><span className="market-status is-live"><ShieldCheck size={15}/> Controlos de proteção</span></header>
-      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, take profit e stop loss válidos. A sessão para quando atingir os limites configurados.</p></div></section>
+      <header className="dashboard-heading"><div><span className="section-eyebrow">GO TRADE V2 / PROTEÇÃO</span><h1>Gestão de risco</h1><p>Escolhe a stake inicial e define os limites de Take Profit e Stop Loss.</p></div><span className="market-status is-live"><ShieldCheck size={15}/> Controlos de proteção</span></header>
+      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, take profit e stop loss válidos. O ciclo avança após cada operação, independentemente do resultado, e regressa à stake inicial após a terceira entrada.</p></div></section>
       <section className="panel section-card">
-        <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>Os valores guardados também serão usados no painel de negociação.</p></div></div></div>
+        <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>A progressão de três entradas é automática; só precisas definir a stake inicial e os limites da sessão.</p></div></div></div>
         <div className="risk-fields">
           {fields.map((field) => <label className="field" key={field.key}><span>{field.label}</span><div className="input-wrap"><input inputMode={field.integer ? 'numeric' : 'decimal'} value={settings[field.key]} placeholder={field.key === 'target' || field.key === 'limit' ? 'Obrigatório para iniciar' : '0,00'} onChange={(event) => update(field.key, event.target.value)}/>{field.suffix && <small>{field.suffix}</small>}</div><small className="field-hint">{field.hint}</small></label>)}
         </div>
