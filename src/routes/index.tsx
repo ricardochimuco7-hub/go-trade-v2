@@ -729,7 +729,7 @@ function BotPanel({
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
     maxSteps: Number.parseInt(maxSteps, 10),
-    maxStake: Number.MAX_SAFE_INTEGER,
+    maxStake: parseNumber(savedRisk.maxStake),
     maxLosses: Number.MAX_SAFE_INTEGER,
     target: parseNumber(target),
     limit: parseNumber(limit),
@@ -882,7 +882,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo de {settings.maxSteps} nível(is): só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é 2,2. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
+          Ciclo de {settings.maxSteps} entradas: 1 entrada inicial + até {Math.max(0, settings.maxSteps - 1)} gales automáticos. Após uma perda, a Camila repete imediatamente o mesmo sinal, sem esperar outra confirmação. Uma vitória ou o fim dos níveis reinicia na stake inicial e aguarda uma nova confirmação. O multiplicador é 2,2; a stake máxima, o saldo e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
