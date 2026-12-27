@@ -705,7 +705,7 @@ function BotPanel({
   const locked = busy || trade?.mode === 'review'
   const [savedRisk] = useState(() => readRiskSettings())
   const [initial, setInitial] = useState(savedRisk.initial)
-  // Fixed three-level progression; the operator chooses the initial stake.
+  const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
   const multiplier = '2,2'
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
@@ -713,12 +713,12 @@ function BotPanel({
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
-    saveRiskSettings({ ...savedRisk, initial, target, limit })
-  }, [initial, target, limit])
+    saveRiskSettings({ ...savedRisk, initial, maxSteps, target, limit })
+  }, [initial, maxSteps, target, limit])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
-    maxSteps: 3,
+    maxSteps: Number.parseInt(maxSteps, 10),
     maxStake: Number.MAX_SAFE_INTEGER,
     maxLosses: Number.MAX_SAFE_INTEGER,
     target: parseNumber(target),
@@ -739,6 +739,10 @@ function BotPanel({
     initial: !allowedMoney(settings.initial)
       ? 'Informe uma stake positiva com precisão válida para a moeda.'
       : '',
+    maxSteps:
+      !/^\\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 100
+        ? 'Escolha um número inteiro de níveis entre 1 e 100.'
+        : '',
     target:
       target !== '' && !allowedMoney(settings.target)
         ? 'Informe uma meta positiva com precisão válida para a moeda.'
@@ -834,6 +838,14 @@ function BotPanel({
             onFocus={setActiveField}
           />
           <Field
+            id="max-steps"
+            label="Níveis do Martingale"
+            value={maxSteps}
+            set={setMaxSteps}
+            error={activeField === 'maxSteps' ? '' : errors.maxSteps}
+            onFocus={setActiveField}
+          />
+          <Field
             id="target"
             label="Take profit"
             value={target}
@@ -855,7 +867,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo contínuo: stake inicial → 2,2× → 4,84× → reinicia na stake inicial. Avança após cada operação, ganhe ou perca. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
+          Ciclo contínuo de {settings.maxSteps} nível(is): avança após cada operação, ganhe ou perca, com fator 2,2 entre níveis. Ao concluir a sequência, regressa à stake inicial. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
