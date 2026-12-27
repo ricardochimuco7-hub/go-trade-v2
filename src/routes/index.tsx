@@ -80,6 +80,9 @@ function money(
 
 export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
+  const [minimumConfluence, setMinimumConfluence] = useState<4 | 5 | 6>(() => {
+    try { const value = Number(localStorage.getItem('go-trade-v2.confluence-minimum') || 4); return value === 5 || value === 6 ? value : 4 } catch { return 4 }
+  })
   const market = useMarket(selectedSymbol)
   const confluenceAnalysis = useMemo(() => analyzeConfluence(market.ticks), [market.ticks])
   const aiAnalysis = analyzeMarket(market.ticks)
@@ -100,8 +103,8 @@ export function Dashboard() {
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
 
   useEffect(() => {
-    if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
-  }, [confluenceAnalysis, market.historyReady, market.status])
+    if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+  }, [confluenceAnalysis, market.historyReady, market.status, minimumConfluence])
 
   useEffect(() => {
     let current = true
@@ -496,7 +499,10 @@ export function Dashboard() {
               trade={trade}
               busy={busy}
               confluenceReady={market.historyReady && market.status === 'live'}
-              onStart={(settings) => { session.current?.start(settings); if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode()) }}
+              confluenceAnalysis={confluenceAnalysis}
+              minimumConfluence={minimumConfluence}
+              onMinimumConfluenceChange={(value) => { setMinimumConfluence(value); try { localStorage.setItem('go-trade-v2.confluence-minimum', String(value)) } catch { /* best effort */ } }}
+              onStart={(settings) => { session.current?.start(settings); if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence) }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
@@ -699,6 +705,9 @@ function BotPanel({
   aiMode = false,
   aiAuthorized = false,
   confluenceReady = false,
+  confluenceAnalysis,
+  minimumConfluence = 4,
+  onMinimumConfluenceChange,
 }: {
   symbol: VolatilitySymbol
   account: Account | null
@@ -711,6 +720,9 @@ function BotPanel({
   aiMode?: boolean
   aiAuthorized?: boolean
   confluenceReady?: boolean
+  confluenceAnalysis?: import('../lib/confluence-strategy').ConfluenceAnalysis
+  minimumConfluence?: 4 | 5 | 6
+  onMinimumConfluenceChange?: (value: 4 | 5 | 6) => void
 }) {
   const locked = busy || trade?.mode === 'review'
   const [savedRisk] = useState(() => readRiskSettings())
@@ -834,6 +846,15 @@ function BotPanel({
             })}
           </div>
           <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
+          {confluenceSelected && <div className="field-hint" style={{ display: 'grid', gap: '8px' }}>
+            <label htmlFor="confluence-minimum"><strong>Força mínima da confluência (2h–8h)</strong></label>
+            <select id="confluence-minimum" value={minimumConfluence} disabled={locked} onChange={(event) => onMinimumConfluenceChange?.(Number(event.target.value) as 4 | 5 | 6)}>
+              <option value={4}>4/6 — padrão (mais oportunidades)</option>
+              <option value={5}>5/6 — forte</option>
+              <option value={6}>6/6 — máxima</option>
+            </select>
+            <span>Confluência atual: {confluenceAnalysis?.parityAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.parityAgreement >= minimumConfluence ? 'Força mínima atingida; aguardar também a sequência da estratégia.' : `Aguardar ${minimumConfluence}/6.`}</span>
+          </div>}
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: execução restrita à conta DEMO. Usa o mesmo ciclo de até {settings.maxSteps} entradas e multiplicador 2,2 das restantes estratégias.</p>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
           {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">A aguardar o carregamento completo das últimas 8 horas de ticks da Deriv antes de permitir entradas.</p>}
