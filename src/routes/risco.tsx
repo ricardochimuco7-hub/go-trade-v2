@@ -9,7 +9,7 @@ export const Route = createFileRoute('/risco')({ component: RiskPage })
 const fields: { key: keyof RiskSettings; label: string; hint: string; suffix?: string; integer?: boolean }[] = [
   { key: 'initial', label: 'Stake inicial', hint: 'Valor da primeira operação.', suffix: 'USD' },
   { key: 'multiplier', label: 'Multiplicador Martingale', hint: 'Multiplica a stake após uma perda.', suffix: '×' },
-  { key: 'maxSteps', label: 'Máximo de passos', hint: 'Limite de progressões por sequência.', integer: true },
+  { key: 'maxSteps', label: 'Entradas por sequência', hint: 'Total de entradas por ciclo. O padrão de teste é 3 entradas: 1 inicial + 2 gales.', integer: true },
   { key: 'maxStake', label: 'Stake máxima', hint: 'O robô para antes de ultrapassar este valor.', suffix: 'USD' },
   { key: 'maxLosses', label: 'Perdas consecutivas máximas', hint: 'Número de perdas seguidas permitido.', integer: true },
   { key: 'target', label: 'Take profit', hint: 'A sessão pausa ao atingir este lucro.', suffix: 'USD' },
@@ -41,7 +41,7 @@ function RiskPage() {
     </div></header>
     <main className="shell dashboard section-page">
       <header className="dashboard-heading"><div><span className="section-eyebrow">GO TRADE V2 / PROTEÇÃO</span><h1>Gestão de risco</h1><p>Define limites que o robô deve respeitar antes e durante cada sessão.</p></div><span className="market-status is-live"><ShieldCheck size={15}/> Controlos de proteção</span></header>
-      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, take profit e stop loss válidos. A sessão para quando atingir os limites configurados.</p></div></section>
+      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, stake máxima, take profit e stop loss válidos. Com 3 entradas, o ciclo é 1 entrada inicial + até 2 gales. A sessão para quando atingir os limites configurados.</p></div></section>
       <section className="panel section-card">
         <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>Os valores guardados também serão usados no painel de negociação.</p></div></div></div>
         <div className="risk-fields">
