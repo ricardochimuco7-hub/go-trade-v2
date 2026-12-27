@@ -7,7 +7,8 @@ import { readRiskSettings, saveRiskSettings, resetRiskSettings, type RiskSetting
 export const Route = createFileRoute('/risco')({ component: RiskPage })
 
 const fields: { key: keyof RiskSettings; label: string; hint: string; suffix?: string; integer?: boolean }[] = [
-  { key: 'initial', label: 'Stake inicial', hint: 'Valor escolhido para a primeira entrada. As duas seguintes são calculadas automaticamente no ciclo de três níveis.', suffix: 'USD' },
+  { key: 'initial', label: 'Stake inicial', hint: 'Valor escolhido para a primeira entrada da sequência.', suffix: 'USD' },
+  { key: 'maxSteps', label: 'Níveis do Martingale', hint: 'Número de operações por ciclo. A progressão avança após vitória ou perda e reinicia ao concluir os níveis.', integer: true },
   { key: 'target', label: 'Take profit', hint: 'A sessão pausa ao atingir este objetivo de lucro.', suffix: 'USD' },
   { key: 'limit', label: 'Stop loss', hint: 'A sessão pausa ao atingir este limite de perda.', suffix: 'USD' },
 ]
@@ -37,15 +38,15 @@ function RiskPage() {
     </div></header>
     <main className="shell dashboard section-page">
       <header className="dashboard-heading"><div><span className="section-eyebrow">GO TRADE V2 / PROTEÇÃO</span><h1>Gestão de risco</h1><p>Escolhe a stake inicial e define os limites de Take Profit e Stop Loss.</p></div><span className="market-status is-live"><ShieldCheck size={15}/> Controlos de proteção</span></header>
-      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, take profit e stop loss válidos. O ciclo avança após cada operação, independentemente do resultado, e regressa à stake inicial após a terceira entrada.</p></div></section>
+      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, número de níveis, take profit e stop loss válidos. O ciclo avança após cada operação, independentemente do resultado, e regressa à stake inicial ao concluir os níveis escolhidos.</p></div></section>
       <section className="panel section-card">
-        <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>A progressão de três entradas é automática; só precisas definir a stake inicial e os limites da sessão.</p></div></div></div>
+        <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>Define a stake inicial, quantos níveis terá o ciclo e os limites da sessão. O fator de progressão é 2,2.</p></div></div></div>
         <div className="risk-fields">
           {fields.map((field) => <label className="field" key={field.key}><span>{field.label}</span><div className="input-wrap"><input inputMode={field.integer ? 'numeric' : 'decimal'} value={settings[field.key]} placeholder={field.key === 'target' || field.key === 'limit' ? 'Obrigatório para iniciar' : '0,00'} onChange={(event) => update(field.key, event.target.value)}/>{field.suffix && <small>{field.suffix}</small>}</div><small className="field-hint">{field.hint}</small></label>)}
         </div>
         <div className="risk-actions"><button className="button button-primary" type="button" onClick={save}><Save size={16}/> Guardar limites</button><button className="button button-outline" type="button" onClick={reset}><RotateCcw size={15}/> Restaurar valores padrão</button>{saved && <span className="save-confirmation" role="status">Configurações guardadas neste dispositivo.</span>}</div>
       </section>
-      <section className="risk-explainer"><h2>Como funciona o ciclo</h2><div className="risk-explainer-grid"><article className="panel"><strong>Três níveis</strong><p>A stake inicial é seguida por duas entradas calculadas com fator 2,2.</p></article><article className="panel"><strong>Reinício automático</strong><p>Depois da terceira operação, a Camila regressa à stake inicial e continua o ciclo.</p></article><article className="panel"><strong>Limites da sessão</strong><p>O robô para ao atingir o Take Profit ou o Stop Loss, ou quando o saldo disponível não cobre a próxima entrada.</p></article></div></section>
+      <section className="risk-explainer"><h2>Como funciona o ciclo</h2><div className="risk-explainer-grid"><article className="panel"><strong>Níveis definidos por ti</strong><p>Escolhe quantas operações terá cada ciclo. O fator de progressão é 2,2.</p></article><article className="panel"><strong>Reinício automático</strong><p>Depois do último nível escolhido, a Camila regressa à stake inicial e continua o ciclo.</p></article><article className="panel"><strong>Limites da sessão</strong><p>O robô para ao atingir o Take Profit ou o Stop Loss, ou quando o saldo disponível não cobre a próxima entrada.</p></article></div></section>
       <p className="field-hint">A gestão de risco reduz a exposição, mas não elimina a possibilidade de perdas. Não existe garantia de lucro.</p>
     </main>
   </>
