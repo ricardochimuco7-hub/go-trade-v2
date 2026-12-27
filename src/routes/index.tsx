@@ -707,7 +707,7 @@ function BotPanel({
   const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
-  const [tickWindow] = useState(savedRisk.tickWindow)
+  const [tickWindow, setTickWindow] = useState(savedRisk.tickWindow)
   const [activeField, setActiveField] = useState<string | null>(null)
   useEffect(() => {
     saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent: '0,5', takeProfitPercent: '1', stopLossPercent: '1,5', recoveryEnabled: 'false' })
@@ -816,6 +816,7 @@ function BotPanel({
 
       <form onSubmit={submit} noValidate>
         {!aiMode && <div className="strategy strategy-selector"><strong>Estratégias ativas</strong><p className="field-hint">O robô executa as estratégias ativadas na página Estratégias. A nova regra Par/Ímpar dispara após 4 dígitos consecutivos da mesma paridade.</p></div>}
+        {!aiMode && <fieldset className="settings-fields" disabled={locked} aria-label="Janela de observação"><Field id="tickWindow" label="Janela de ticks em memória" value={tickWindow} set={setTickWindow} suffix="5–15" integer error={errors.tickWindow} onFocus={setActiveField} /></fieldset>}
         {aiMode && <fieldset
           className="settings-fields"
           disabled={locked}
