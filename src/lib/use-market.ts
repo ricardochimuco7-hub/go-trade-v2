@@ -46,7 +46,7 @@ export function useMarket(symbol: string = SYMBOL) {
       let historyEnd = 'latest'
       let historyReq = 2
       let previousEarliest = Number.POSITIVE_INFINITY
-      if (historyStart > Math.floor(Date.now() / 1000)) setHistoryReady(true)
+      if (historyStart > nowEpoch) setHistoryReady(currentSeries.length > 0 && currentSeries[0].epoch <= nowEpoch - EIGHT_HOURS + 60)
       function armWatchdog() {
         clearTimeout(watchdog)
         watchdog = setTimeout(() => connection.close(), 16_000)
@@ -125,7 +125,7 @@ export function useMarket(symbol: string = SYMBOL) {
               req_id: historyReq,
             })
           } else {
-            setHistoryReady(true)
+            setHistoryReady(currentSeries.length > 0 && currentSeries[0].epoch <= Math.floor(Date.now() / 1000) - EIGHT_HOURS + 60)
             clearTimeout(cacheTimer)
             cacheTimer = undefined
             try { localStorage.setItem(CACHE_PREFIX + symbol, JSON.stringify(series)) } catch { /* Cache is optional when storage is full. */ }
