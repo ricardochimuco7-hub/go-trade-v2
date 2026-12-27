@@ -8,7 +8,7 @@ export const Route = createFileRoute('/risco')({ component: RiskPage })
 
 const fields: { key: keyof RiskSettings; label: string; hint: string; suffix?: string; integer?: boolean }[] = [
   { key: 'initial', label: 'Stake inicial', hint: 'Valor escolhido para a primeira entrada da sequência.', suffix: 'USD' },
-  { key: 'maxSteps', label: 'Níveis do Martingale', hint: 'Número de operações por ciclo. A progressão avança após vitória ou perda e reinicia ao concluir os níveis.', integer: true },
+  { key: 'maxSteps', label: 'Entradas por sequência', hint: 'Total de entradas por ciclo. O padrão é 3: 1 inicial + até 2 gales após perdas.', integer: true },
   { key: 'target', label: 'Take profit', hint: 'A sessão pausa ao atingir este objetivo de lucro.', suffix: 'USD' },
   { key: 'limit', label: 'Stop loss', hint: 'A sessão pausa ao atingir este limite de perda.', suffix: 'USD' },
 ]
@@ -38,7 +38,7 @@ function RiskPage() {
     </div></header>
     <main className="shell dashboard section-page">
       <header className="dashboard-heading"><div><span className="section-eyebrow">GO TRADE V2 / PROTEÇÃO</span><h1>Gestão de risco</h1><p>Escolhe a stake inicial e define os limites de Take Profit e Stop Loss.</p></div><span className="market-status is-live"><ShieldCheck size={15}/> Controlos de proteção</span></header>
-      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, número de níveis, take profit e stop loss válidos. O ciclo avança após cada operação, independentemente do resultado, e regressa à stake inicial ao concluir os níveis escolhidos.</p></div></section>
+      <section className="risk-warning panel"><ShieldCheck size={22}/><div><strong>As proteções são obrigatórias.</strong><p>O robô só inicia com stake, stake máxima, take profit e stop loss válidos. Com 3 entradas, o ciclo é 1 entrada inicial + até 2 gales. O gale só avança após uma perda; uma vitória reinicia na stake inicial.</p></div></section>
       <section className="panel section-card">
         <div className="panel-heading"><div className="panel-title"><span className="icon-box"><ShieldCheck size={19}/></span><div><h2>Parâmetros de risco do robô</h2><p>Define a stake inicial, quantos níveis terá o ciclo e os limites da sessão. O fator de progressão é 2,2.</p></div></div></div>
         <div className="risk-fields">
