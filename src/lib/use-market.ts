@@ -20,7 +20,7 @@ export function useMarket(symbol: string = SYMBOL) {
     } catch { cached = [] }
     setTicks(cached)
     const now = Math.floor(Date.now() / 1000)
-    const cachedCoversWindow = cached.length > 0 && cached[0].epoch <= now - EIGHT_HOURS
+    const cachedCoversWindow = cached.length > 0 && cached[0].epoch <= now - EIGHT_HOURS + 60
     const cachedIsCurrent = cached.length > 0 && cached.at(-1)!.epoch >= now - 2
     setHistoryReady(cachedCoversWindow && cachedIsCurrent)
     setStatus('connecting')
