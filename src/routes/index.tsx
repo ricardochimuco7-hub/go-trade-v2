@@ -707,15 +707,11 @@ function BotPanel({
   const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
-  const [tickWindow, setTickWindow] = useState(savedRisk.tickWindow)
-  const [stakePercent, setStakePercent] = useState(savedRisk.stakePercent)
-  const [takeProfitPercent, setTakeProfitPercent] = useState(savedRisk.takeProfitPercent)
-  const [stopLossPercent, setStopLossPercent] = useState(savedRisk.stopLossPercent)
-  const [recoveryEnabled, setRecoveryEnabled] = useState(savedRisk.recoveryEnabled === 'true')
+  const [tickWindow] = useState(savedRisk.tickWindow)
   const [activeField, setActiveField] = useState<string | null>(null)
   useEffect(() => {
-    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled: String(recoveryEnabled) })
-  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent, takeProfitPercent, stopLossPercent, recoveryEnabled])
+    saveRiskSettings({ initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow, stakePercent: '0,5', takeProfitPercent: '1', stopLossPercent: '1,5', recoveryEnabled: 'false' })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit, tickWindow])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
@@ -895,7 +891,7 @@ function BotPanel({
           />
         </fieldset>}
         {!aiMode && <div className="settings-fields strategy-fixed-risk"><div><strong>Stake fixa</strong><span>0,5% da banca</span></div><div><strong>Take Profit</strong><span>+1%</span></div><div><strong>Stop Loss</strong><span>−1,5%</span></div><div><strong>Recuperação</strong><span>Desativada</span></div></div>}
-        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Target} label="Equilíbrio de referência" value="51,3%" description="Referência solicitada; o ponto real varia com o payout" /></div>}
+        {!aiMode && <div className="metrics strategy-live-metrics"><Metric icon={Activity} label="Payout real" value={trade?.payout == null ? '—' : money(trade.payout, account?.currency)} description="Valor oferecido pela Deriv na proposta atual" /><Metric icon={Zap} label="Equilíbrio de referência" value="51,3%" description="Referência solicitada; o ponto real varia com o payout" /></div>}
         <p className="bot-note">
           Proteções ativas: stake fixa 0,5% · meta +1% · limite −1,5% · perdas seguidas {trade?.lossStreak ?? 0}/3 · DEMO obrigatória
         </p>
