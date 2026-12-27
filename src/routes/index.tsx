@@ -21,7 +21,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import {
@@ -48,6 +48,7 @@ import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
+import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -80,6 +81,7 @@ function money(
 export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const market = useMarket(selectedSymbol)
+  const confluenceAnalysis = useMemo(() => analyzeConfluence(market.ticks), [market.ticks])
   const aiAnalysis = analyzeMarket(market.ticks)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [aiExecutionAuthorized, setAiExecutionAuthorized] = useState(false)
@@ -96,6 +98,10 @@ export function Dashboard() {
   const session = useRef<TradingSession | null>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
+
+  useEffect(() => {
+    session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode())
+  }, [confluenceAnalysis])
 
   useEffect(() => {
     let current = true
@@ -753,7 +759,9 @@ function BotPanel({
         ? 'Informe um limite positivo com precisão válida para a moeda.'
         : '',
   }
+  const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence')
   const canStart =
+    (!confluenceSelected || accountType === 'demo') &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
     (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
@@ -822,6 +830,8 @@ function BotPanel({
             })}
           </div>
           <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
+          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: execução restrita à conta DEMO. Usa o mesmo ciclo de até {settings.maxSteps} entradas e multiplicador 2,2 das restantes estratégias.</p>}
+          {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
         </fieldset>}
         <fieldset
