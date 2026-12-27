@@ -12,6 +12,11 @@ test('risk defaults match the agreed Go Trade session limits', () => {
     maxLosses: '3',
     target: '2,00',
     limit: '4,00',
+    tickWindow: '8',
+    stakePercent: '0,5',
+    takeProfitPercent: '3',
+    stopLossPercent: '3',
+    recoveryEnabled: 'false',
   })
 })
 
