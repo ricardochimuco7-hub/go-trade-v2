@@ -374,6 +374,51 @@ test('robot: a winning initial confirmation does not start a gale', async () => 
   }
 })
 
+
+test('robot: the configured maximum stake blocks an oversized next gale', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({
+      pip_size: 2,
+      history: { times: [1], prices: [10.02] },
+    })
+    h.session.start({
+      ...settings, maxSteps: 4, maxStake: 2.5,
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+
+    const firstBuy = h.confirmProposal()
+    const firstWatch = h.confirmBuy(firstBuy, 7654600)
+    h.socket.emit({
+      req_id: firstWatch.req_id,
+      proposal_open_contract: {
+        contract_id: 7654600, is_sold: 1, profit: -1, sell_time: 1_700_300_000,
+      },
+    })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    const galeBuy = h.confirmProposal()
+    const galeWatch = h.confirmBuy(galeBuy, 7654601)
+    h.socket.emit({
+      req_id: galeWatch.req_id,
+      proposal_open_contract: {
+        contract_id: 7654601, is_sold: 1, profit: -1, sell_time: 1_700_300_001,
+      },
+    })
+
+    assert.equal(h.states.at(-1).mode, 'idle')
+    assert.match(h.states.at(-1).notice, /stake ultrapassa o máximo definido/)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 2)
+  } finally {
+    h.cleanup()
+  }
+})
+
 function lastRequestType(socket, key) {
   return [...socket.sent].reverse().find((message) => key in message)?.contract_type
 }
