@@ -46,7 +46,7 @@ import { useMarket } from '../lib/use-market'
 import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readStrategyPerformance, readRecoveryMode, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
 
@@ -729,6 +729,7 @@ function BotPanel({
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
     maxSteps: Number.parseInt(maxSteps, 10),
+    recoveryMode: readRecoveryMode(),
     maxStake: parseNumber(savedRisk.maxStake) > 0 ? parseNumber(savedRisk.maxStake) : 5,
     maxLosses: Number.MAX_SAFE_INTEGER,
     target: parseNumber(target),
@@ -882,7 +883,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo de {settings.maxSteps} entradas: 1 entrada inicial + até {Math.max(0, settings.maxSteps - 1)} gales automáticos. Após uma perda, a Camila repete imediatamente o mesmo sinal, sem esperar outra confirmação. Uma vitória ou o fim dos níveis reinicia na stake inicial e aguarda uma nova confirmação. O multiplicador é 2,2; a stake máxima, o saldo e os limites de Stop Loss e Take Profit continuam ativos.
+          Ciclo de {settings.maxSteps} entradas no total. {readRecoveryMode() === 'automatic' ? 'No modelo automático, após cada perda a Camila repete imediatamente o mesmo sinal até ao limite.' : 'No modelo por confirmação, após cada perda a Camila aguarda um novo sinal antes da entrada seguinte.'} Uma vitória ou o fim dos níveis reinicia na stake inicial. O multiplicador é 2,2; a stake máxima, o saldo e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
