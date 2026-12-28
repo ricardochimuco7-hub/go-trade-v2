@@ -1,4 +1,4 @@
-export type AiSignal = { type: 'DIGITMATCH'; barrier: number; epoch: number } | null
+export type AiSignal = { type: 'DIGITMATCH'; barrier: number; epoch: number; symbol: string } | null
 
 export function selectFreshAiContract(
   signal: AiSignal,
