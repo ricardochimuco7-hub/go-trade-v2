@@ -1,7 +1,6 @@
 import type { Tick } from './deriv'
 
-export const AI_MIN_EXECUTION_SCORE = 65
-export const AI_MIN_PROJECTION_SCORE = 60
+export const AI_MIN_EXECUTION_SCORE = 60
 
 export const AI_SCORE_WINDOWS = [
   { hours: 2, weight: 25 },
