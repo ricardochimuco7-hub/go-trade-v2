@@ -863,6 +863,7 @@ function BotPanel({
           </div>}
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional, disponível em DEMO. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
+          {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
           {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">A aguardar o carregamento completo das últimas 8 horas de ticks da Deriv antes de permitir entradas.</p>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
@@ -911,7 +912,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo de {settings.maxSteps} nível(is): só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é 2,2. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
+          Ciclo de {settings.maxSteps} nível(is): só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é {settings.multiplier}. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
