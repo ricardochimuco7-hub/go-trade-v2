@@ -3,13 +3,11 @@ const USER_PREFIX = 'go-trade-v2.user.'
 const ANONYMOUS_PREFIX = 'go-trade-v2.anonymous.'
 
 /**
- * Move pre-account browser data into the first authenticated account namespace.
- * Legacy keys are removed only after their values have been copied successfully,
- * preventing a later account on the same device from inheriting them.
+ * Keep pre-account browser data anonymous. Never assign legacy data to the
+ * first authenticated user on a shared device.
  */
-function migrateLegacyBrowserData(userId: string) {
+function migrateLegacyBrowserData() {
   if (typeof localStorage === 'undefined') return
-  const targetPrefix = `${USER_PREFIX}${userId}.`
   const legacyKeys: string[] = []
 
   for (let index = 0; index < localStorage.length; index += 1) {
@@ -24,34 +22,33 @@ function migrateLegacyBrowserData(userId: string) {
   }
 
   for (const legacyKey of legacyKeys) {
-    const targetKey = targetPrefix + legacyKey
+    const targetKey = ANONYMOUS_PREFIX + legacyKey
     try {
       const legacyValue = localStorage.getItem(legacyKey)
       if (legacyValue === null) continue
-      // Never overwrite data already created in this user's namespace.
       if (localStorage.getItem(targetKey) === null) {
         localStorage.setItem(targetKey, legacyValue)
       }
-      // The legacy global key must not remain visible to a different account.
       localStorage.removeItem(legacyKey)
     } catch {
-      // Keep the legacy value if migration cannot be completed safely.
+      // Preserve the source value if migration cannot complete.
     }
   }
 }
 
-/** Namespace browser-local preferences by the authenticated Go Trade user. */
+/** Namespace browser-local preferences by authenticated user or anonymous device. */
 export function userStorageKey(key: string): string {
   if (typeof localStorage === 'undefined') return key
   try {
     const raw = localStorage.getItem(SESSION_KEY)
-    if (!raw) return `${ANONYMOUS_PREFIX}${key}`
-    const session = JSON.parse(raw) as { user?: { id?: unknown } }
-    const userId = session?.user?.id
-    if (typeof userId !== 'string' || !userId) return `${ANONYMOUS_PREFIX}${key}`
-    migrateLegacyBrowserData(userId)
-    return `${USER_PREFIX}${userId}.${key}`
+    if (raw) {
+      const session = JSON.parse(raw) as { user?: { id?: unknown } }
+      const userId = session?.user?.id
+      if (typeof userId === 'string' && userId) return USER_PREFIX + userId + '.' + key
+    }
+    migrateLegacyBrowserData()
+    return ANONYMOUS_PREFIX + key
   } catch {
-    return `${ANONYMOUS_PREFIX}${key}`
+    return ANONYMOUS_PREFIX + key
   }
 }

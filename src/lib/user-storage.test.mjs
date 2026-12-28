@@ -33,14 +33,15 @@ test('fails closed to anonymous namespace for malformed session data', () => {
   assert.equal(userStorageKey('strategies'), 'go-trade-v2.anonymous.strategies')
 })
 
-test('moves legacy global app data into the first authenticated user namespace', () => {
+test('keeps legacy browser data anonymous instead of assigning it to first account', () => {
   localStorage.setItem('go-trade-v2.risk-settings.v1', '{"initial":"0,35"}')
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ user: { id: 'first-user' } }))
-  const scopedKey = userStorageKey('go-trade-v2.risk-settings.v1')
-  assert.equal(localStorage.getItem(scopedKey), '{"initial":"0,35"}')
+  localStorage.removeItem(SESSION_KEY)
+  const anonymousKey = userStorageKey('go-trade-v2.risk-settings.v1')
+  assert.equal(localStorage.getItem(anonymousKey), '{"initial":"0,35"}')
   assert.equal(localStorage.getItem('go-trade-v2.risk-settings.v1'), null)
 
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ user: { id: 'second-user' } }))
-  const secondUserKey = userStorageKey('go-trade-v2.risk-settings.v1')
-  assert.equal(localStorage.getItem(secondUserKey), null)
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ user: { id: 'first-user' } }))
+  const scopedKey = userStorageKey('go-trade-v2.risk-settings.v1')
+  assert.equal(localStorage.getItem(scopedKey), null)
+  assert.equal(localStorage.getItem(anonymousKey), '{"initial":"0,35"}')
 })
