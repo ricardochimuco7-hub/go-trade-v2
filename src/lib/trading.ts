@@ -437,12 +437,23 @@ export class TradingSession {
             this.socket?.close()
           }, 60_000)
           this.set({
-            mode: 'stopping',
-            notice:
-              'Conexão interrompida. Aguardando a confirmação do contrato na Deriv.',
+            mode: this.stopRequested ? 'stopping' : this.state.mode,
+            notice: this.stopRequested
+              ? 'Conexão interrompida. A reconectar para concluir o contrato e parar o robô.'
+              : 'Conexão interrompida. A reconectar para acompanhar o contrato; o robô continuará depois da confirmação.',
           })
-        } else if (this.state.mode === 'running')
-          this.finish({ notice: NETWORK_STOP })
+        } else {
+          // A proposal is not a purchased contract and can safely be requested again.
+          // Discard its request and wait for fresh market history after reconnecting.
+          if (this.order?.kind === 'proposal') this.order = undefined
+          if (this.state.mode === 'running') {
+            this.sequenceInitialized = false
+            this.pendingParitySignals = []
+            this.set({
+              notice: 'Conexão interrompida. A reconectar; novas entradas ficam suspensas até recuperar os dados do mercado.',
+            })
+          }
+        }
         this.reconnect()
       }
     } catch (error) {
