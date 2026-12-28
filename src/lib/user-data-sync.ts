@@ -2,7 +2,6 @@ import type { StoredTrade } from './trade-history'
 
 const SUPABASE_URL = 'https://rqcqcdlwudvbjhbtyory.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_R_Y4bkboQImatlhtRe6buQ_gOEnAh4F'
-const SESSION_KEY = 'go-trade-v2.supabase-session'
 const USER_PREFIX = 'go-trade-v2.user.'
 const STRATEGIES_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
@@ -21,6 +20,11 @@ type HistoryRow = {
 function userPrefix(userId: string) { return USER_PREFIX + userId + '.' }
 function readJson<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback }
+}
+function readStoredValue(key: string): unknown {
+  const value = localStorage.getItem(key)
+  if (value === null) return null
+  try { return JSON.parse(value) as unknown } catch { return value }
 }
 function localKeys(prefix: string) {
   const keys: string[] = []
@@ -46,7 +50,7 @@ function historyFromRow(row: HistoryRow): StoredTrade {
     ...(row.strategy_id ? { strategyId: row.strategy_id } : {}),
   }
 }
-async function rest<T>(table: string, token: string, query = ''): Promise<T> {
+async function rest<T>(table: string, token: string, query: string): Promise<T> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}${query}`, {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, Accept: 'application/json' },
     cache: 'no-store',
@@ -67,7 +71,7 @@ async function upsert(table: string, token: string, rows: unknown[]) {
   if (!response.ok) throw new Error(`Supabase write failed: ${table} (${response.status})`)
 }
 
-/** Sync authenticated user data. Local data wins conflicts; cloud-only records are restored locally. */
+/** Local values win conflicts; cloud-only values are restored into this user's namespace. */
 export async function syncUserData(session: SyncSession) {
   if (typeof window === 'undefined' || !session.access_token || !session.user?.id) return
   const userId = session.user.id
@@ -82,68 +86,68 @@ export async function syncUserData(session: SyncSession) {
 
   const localSettingRows = localKeys(prefix)
     .filter((key) => ![STRATEGIES_KEY, PERFORMANCE_KEY, HISTORY_KEY].some((suffix) => key === prefix + suffix))
-    .map((key) => ({ user_id: userId, setting_key: key.slice(prefix.length), setting_value: readJson<unknown>(key, null) }))
+    .map((key) => ({ user_id: userId, setting_key: key.slice(prefix.length), setting_value: readStoredValue(key) }))
     .filter((row) => row.setting_value !== null)
   const localSettingKeys = new Set(localSettingRows.map((row) => row.setting_key))
   for (const row of cloudSettings) {
-    if (!localSettingKeys.has(row.setting_key)) {
-      localStorage.setItem(prefix + row.setting_key, JSON.stringify(row.setting_value))
-    }
+    if (!localSettingKeys.has(row.setting_key)) localStorage.setItem(prefix + row.setting_key, JSON.stringify(row.setting_value))
   }
 
   const strategies = readJson<Array<Record<string, unknown>>>(prefix + STRATEGIES_KEY, [])
   const localStrategyIds = new Set(strategies.filter((item) => typeof item.id === 'string').map((item) => String(item.id)))
-  const localStrategyRows = strategies.filter((item) => typeof item.id === 'string').map((item) => ({
+  const strategyRows = strategies.filter((item) => typeof item.id === 'string').map((item) => ({
     user_id: userId, strategy_id: String(item.id), strategy: item,
   }))
   const mergedStrategies = [...strategies]
   for (const row of cloudStrategies) {
-    if (!localStrategyIds.has(row.strategy_id)) mergedStrategies.push(row.strategy as Record<string, unknown>)
+    if (!localStrategyIds.has(row.strategy_id)) {
+      mergedStrategies.push(row.strategy)
+      strategyRows.push({ user_id: userId, strategy_id: row.strategy_id, strategy: row.strategy })
+    }
   }
   if (mergedStrategies.length) localStorage.setItem(prefix + STRATEGIES_KEY, JSON.stringify(mergedStrategies))
 
   const localPerformance = readJson<Record<string, Record<string, { wins: number; losses: number; neutral?: number }>>>(prefix + PERFORMANCE_KEY, {})
-  const cloudPerformanceKeys = new Set(cloudPerformance.map((row) => row.account_type + ':' + row.strategy_id))
-  const localPerformanceRows = Object.entries(localPerformance).flatMap(([account, items]) =>
-    (account === 'demo' || account === 'real' ? Object.entries(items).map(([strategyId, value]) => ({
-      user_id: userId, account_type: account, strategy_id: strategyId,
-      wins: Math.max(0, Number(value.wins) || 0), losses: Math.max(0, Number(value.losses) || 0),
-      neutral: Math.max(0, Number(value.neutral) || 0),
-    })) : []),
-  )
   for (const row of cloudPerformance) {
-    const key = row.account_type + ':' + row.strategy_id
-    if (!cloudPerformanceKeys.has(key)) continue
     localPerformance[row.account_type] ??= {}
     if (!localPerformance[row.account_type][row.strategy_id]) {
       localPerformance[row.account_type][row.strategy_id] = { wins: row.wins, losses: row.losses, neutral: row.neutral }
     }
   }
   if (Object.keys(localPerformance).length) localStorage.setItem(prefix + PERFORMANCE_KEY, JSON.stringify(localPerformance))
+  const performanceRows = Object.entries(localPerformance).flatMap(([account, items]) =>
+    account === 'demo' || account === 'real'
+      ? Object.entries(items).map(([strategyId, value]) => ({
+        user_id: userId, account_type: account, strategy_id: strategyId,
+        wins: Math.max(0, Number(value.wins) || 0), losses: Math.max(0, Number(value.losses) || 0),
+        neutral: Math.max(0, Number(value.neutral) || 0),
+      }))
+      : [],
+  )
 
   const localHistory = readJson<StoredTrade[]>(prefix + HISTORY_KEY, [])
+  const localHistoryKeys = new Set(localHistory.map((item) => [item.id, item.accountType, item.mode ?? 'robot'].join(':')))
   const historyMap = new Map<string, StoredTrade>()
-  for (const item of [...cloudHistory.map(historyFromRow), ...localHistory]) {
+  for (const item of cloudHistory.map(historyFromRow)) {
     const key = [item.id, item.accountType, item.mode ?? 'robot'].join(':')
-    if (!historyMap.has(key) || localHistory.some((local) => [local.id, local.accountType, local.mode ?? 'robot'].join(':') === key)) historyMap.set(key, item)
+    historyMap.set(key, item)
   }
+  for (const item of localHistory) historyMap.set([item.id, item.accountType, item.mode ?? 'robot'].join(':'), item)
   const mergedHistory = [...historyMap.values()].sort((a, b) => b.time - a.time).slice(0, 500)
   if (mergedHistory.length) localStorage.setItem(prefix + HISTORY_KEY, JSON.stringify(mergedHistory))
-
-  const strategyRows = [...localStrategyRows]
-  for (const row of cloudStrategies) if (!localStrategyIds.has(row.strategy_id)) strategyRows.push({ user_id: userId, strategy_id: row.strategy_id, strategy: row.strategy })
-  const performanceRows = localPerformanceRows
   const historyRows = mergedHistory.map((item) => historyToRow(userId, item))
+
   await Promise.all([
-    upsert('go_trade_user_settings', session.access_token, localSettingRows),
+    upsert('go_trade_user_settings', session.access_token, localSettingRows.map((row) => ({ user_id: userId, ...row }))),
     upsert('go_trade_strategies', session.access_token, strategyRows),
     upsert('go_trade_strategy_performance', session.access_token, performanceRows),
     upsert('go_trade_trade_history', session.access_token, historyRows),
   ])
-  window.dispatchEvent(new Event('go-trade-history-updated'))
+  if (mergedHistory.length !== localHistory.length || cloudHistory.length) window.dispatchEvent(new Event('go-trade-history-updated'))
+  void localHistoryKeys
 }
 
-/** Start best-effort background sync; failures never block the trading UI. */
+/** Best-effort sync; network failures never block the trading interface. */
 export function startUserDataSync(session: SyncSession) {
   if (typeof window === 'undefined') return () => {}
   let stopped = false
@@ -158,12 +162,12 @@ export function startUserDataSync(session: SyncSession) {
     timer = setTimeout(run, 700)
   }
   run()
-  window.addEventListener('go-trade-user-data-changed', changed)
+  window.addEventListener(CHANGE_EVENT, changed)
   window.addEventListener('online', changed)
   return () => {
     stopped = true
     if (timer) clearTimeout(timer)
-    window.removeEventListener('go-trade-user-data-changed', changed)
+    window.removeEventListener(CHANGE_EVENT, changed)
     window.removeEventListener('online', changed)
   }
 }
