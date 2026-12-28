@@ -100,7 +100,7 @@ export function AiHybridScorePanel({
       try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* History remains optional if device storage is full. */ }
       return next
     })
-  }, [analysis, latestTick, status, storageKey, symbol])
+  }, [analysis, latestTick, ticks, status, storageKey, symbol])
 
   const best = analysis.digits[0]
   const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65
