@@ -1,6 +1,7 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
-import { getStrategySignals, readStrategies, recordStrategyResult, type ParityStrategy } from './strategy-config.ts'
+import { getStrategySignals, readStrategies, type ParityStrategy } from './strategy-config.ts'
+import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
@@ -128,6 +129,10 @@ export class TradingSession {
   private lastConfluenceEpoch = 0
   private activeStrategies: ParityStrategy[] = []
   private activeStrategyId?: string
+  private cycleStrategyId?: string
+  private cycleId?: string
+  private cycleNumber = 0
+  private cycleLosses = 0
   private sequenceInitialized = false
   private activeType?: ContractType
   private manualType?: ContractType
@@ -176,6 +181,9 @@ export class TradingSession {
     )
       return
     this.aiMode = false
+    this.cycleStrategyId = undefined
+    this.cycleId = undefined
+    this.cycleLosses = 0
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     if (this.account.account_type !== 'demo') {
       this.set({ error: 'A execução automática está limitada à conta DEMO durante a fase de testes.', notice: '' })
@@ -284,6 +292,7 @@ export class TradingSession {
     if (this.state.mode !== 'running') return
     this.stopRequested = true
     if (stopDisposition(this.order?.kind) === 'stop-now') {
+      if (this.cycleStrategyId && this.cycleLosses > 0) this.completeStrategyCycle(-1)
       this.finish({ notice: 'Bot parado manualmente.' })
       return
     }
@@ -322,9 +331,21 @@ export class TradingSession {
     this.activeType = undefined
     this.activeStrategyId = undefined
     this.activeStrategies = []
+    this.cycleStrategyId = undefined
+    this.cycleId = undefined
+    this.cycleLosses = 0
     this.manualType = undefined
     this.aiMode = false
     this.set({ mode: 'idle', ...next })
+  }
+
+  private completeStrategyCycle(result: number) {
+    if (this.cycleStrategyId && this.cycleId) {
+      recordStrategyCycleResult(this.account.account_type, this.cycleStrategyId, this.cycleId, result)
+    }
+    this.cycleStrategyId = undefined
+    this.cycleId = undefined
+    this.cycleLosses = 0
   }
 
   private review(error: string) {
@@ -497,6 +518,11 @@ export class TradingSession {
     if (this.aiMode && aiSelection) this.lastAiEpoch = aiSelection.epoch
     this.activeType = selected.type
     this.activeStrategyId = selected.strategyId
+    if (!this.manualType && !this.aiMode && selected.strategyId && !this.cycleStrategyId) {
+      this.cycleStrategyId = selected.strategyId
+      this.cycleId = `${this.account.account_type}:${this.symbol}:${Date.now()}:${++this.cycleNumber}`
+      this.cycleLosses = 0
+    }
     const req = ++this.sequence
     this.order = { kind: 'proposal', req, type: selected.type, strategyId: selected.strategyId }
     this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected.type)}. A solicitar proposta.` })
@@ -731,11 +757,16 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
+    if (result < 0 && this.cycleStrategyId) this.cycleLosses += 1
     // Martingale advances only after a loss. A win or the final configured
     // loss resets the next entry to the operator's initial stake.
     const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const sequenceFinished = result >= 0 || step === 1
+    const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
+      (result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
+      !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
+    if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle(result)
     if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
       // Do not discard a later threshold (for example, the 4th tick) that
       // arrived while this contract/recovery cycle was active. A parity-run
