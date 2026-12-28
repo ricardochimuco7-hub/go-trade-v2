@@ -306,7 +306,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'manual'}
             onClick={() => setActiveMode('manual')}
-            disabled={anyBusy}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">01</span>
             <strong>Manual</strong>
@@ -317,7 +317,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'robot'}
             onClick={() => setActiveMode('robot')}
-            disabled={anyBusy}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">02</span>
             <strong>Robô</strong>
@@ -328,7 +328,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'ai'}
             onClick={() => setActiveMode('ai')}
-            disabled={anyBusy}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">03</span>
             <strong>IA Híbrida</strong>
