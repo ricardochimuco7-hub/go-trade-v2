@@ -577,7 +577,7 @@ export function Dashboard() {
                 onStart={(settings) => {
                   if (!aiExecutionAuthorized || !account) return
                   const accountLabel = account.account_type === 'real' ? 'CONTA REAL — dinheiro real em risco' : 'conta DEMO'
-                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; níveis do Martingale: ${settings.maxSteps}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
+                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; stake máxima: ${settings.maxStake} ${account.currency}; multiplicador: ${settings.multiplier}; níveis: ${settings.maxSteps}; máximo de perdas consecutivas: ${settings.maxLosses}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
                   if (approved) session.current?.startAI(settings)
                 }}
                 onStop={() => session.current?.stop()}
