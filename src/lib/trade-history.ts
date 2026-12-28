@@ -14,6 +14,7 @@ export type StoredTrade = {
 
 const STORAGE_KEY = 'go-trade-v2.trade-history.v1'
 const MAX_HISTORY = 500
+export const TRADE_HISTORY_UPDATED_EVENT = 'go-trade-history-updated'
 
 export function readTradeHistory(): StoredTrade[] {
   if (typeof localStorage === 'undefined') return []
@@ -39,6 +40,7 @@ export function recordTradeHistory(trade: StoredTrade) {
     const history = readTradeHistory()
     if (history.some((item) => item.id === trade.id && item.accountType === trade.accountType)) return
     localStorage.setItem(STORAGE_KEY, JSON.stringify([trade, ...history].slice(0, MAX_HISTORY)))
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(TRADE_HISTORY_UPDATED_EVENT))
   } catch { /* Keep the live trading session independent from browser storage. */ }
 }
 
