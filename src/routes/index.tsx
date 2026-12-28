@@ -2,9 +2,7 @@ import { BrandMark } from '../components/brand-mark'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Activity,
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   ChartNoAxesColumnIncreasing,
   ChevronDown,
   CircleAlert,
@@ -551,7 +549,6 @@ export function Dashboard() {
           )}
         </div>
 
-        <TradeHistory trade={trade} currency={currency} />
 
         <footer className="footer">
           <span>
@@ -1064,91 +1061,3 @@ function Field({
   )
 }
 
-function TradeHistory({
-  trade,
-  currency,
-}: {
-  trade: TradingState | null
-  currency?: string
-}) {
-  const rows = trade?.trades ?? []
-  return (
-    <section
-      id="historico"
-      className="panel history-panel"
-      aria-labelledby="history-heading"
-    >
-      <header className="panel-heading">
-        <div className="panel-title">
-          <span className="icon-box">
-            <History size={19} aria-hidden="true" />
-          </span>
-          <div>
-            <h2 id="history-heading">Histórico de operações</h2>
-            <p>Contratos encerrados nesta sessão</p>
-          </div>
-        </div>
-        <span className="instrument">
-          {rows.length} {rows.length === 1 ? 'operação' : 'operações'}
-        </span>
-      </header>
-      <div className="trade-table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Hora</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Stake {currency && `(${currency})`}</th>
-              <th scope="col">Resultado {currency && `(${currency})`}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={4}>
-                  <div className="history-empty">
-                    <History size={22} aria-hidden="true" />
-                    <p>Nenhuma operação nesta sessão</p>
-                  </div>
-                </td>
-              </tr>
-            )}
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{new Date(row.time).toLocaleTimeString('pt-BR')}</td>
-                <td>
-                  {{
-                    CALL: 'CALL',
-                    PUT: 'PUT',
-                    DIGITEVEN: 'Par',
-                    DIGITODD: 'Ímpar',
-                    DIGITMATCH: 'Matches',
-                    DIGITDIFF: 'Differs',
-                  }[row.type]}
-                </td>
-                <td>{money(row.stake, currency)}</td>
-                <td
-                  className={
-                    row.profit > 0
-                      ? 'positive'
-                      : row.profit < 0
-                        ? 'negative'
-                        : undefined
-                  }
-                >
-                  {row.profit > 0 && (
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  )}
-                  {row.profit < 0 && (
-                    <ArrowDownRight size={14} aria-hidden="true" />
-                  )}
-                  {money(row.profit, currency, true)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
-}
