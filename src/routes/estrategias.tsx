@@ -5,7 +5,8 @@ import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
-import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
@@ -158,19 +159,19 @@ function StrategiesPage() {
           </form>
           <div className="strategy-custom-list">
             {strategies.map((strategy) => {
-              const demo = readStrategyPerformance('demo', strategy.id)
-              const real = readStrategyPerformance('real', strategy.id)
+              const demo = readStrategyCyclePerformance('demo', strategy.id)
+              const real = readStrategyCyclePerformance('real', strategy.id)
               return (
                 <article className="strategy-custom-item" key={strategy.id}>
                   <label><input type="checkbox" checked={strategy.enabled} onChange={(event) => persist(strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item))} /><strong>{strategy.name}</strong></label>
-                  <span>DEMO: {demo.accuracy === null ? 'Sem dados' : demo.accuracy.toFixed(1) + '%'} · {demo.completed} operações</span>
-                  <span>REAL: {real.accuracy === null ? 'Sem dados' : real.accuracy.toFixed(1) + '%'} · {real.completed} operações</span>
+                  <span>DEMO: {demo.accuracy === null ? 'Sem dados' : demo.accuracy.toFixed(1) + '%'} · {demo.completed} ciclos</span>
+                  <span>REAL: {real.accuracy === null ? 'Sem dados' : real.accuracy.toFixed(1) + '%'} · {real.completed} ciclos</span>
                   {!strategy.builtIn && <button type="button" className="strategy-delete" onClick={() => persist(strategies.filter((item) => item.id !== strategy.id))}><Trash2 size={14} /> Remover</button>}
                 </article>
               )
             })}
           </div>
-          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa os mesmos níveis e multiplicador configurados no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada a partir dos resultados efetivos, separando DEMO e REAL.</p>
+          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa os mesmos níveis e multiplicador configurados no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada por ciclo completo de Martingale, separando DEMO e REAL. Se uma entrada perder e um gale recuperar, o ciclo conta como uma vitória; só conta como derrota quando o ciclo termina sem recuperação. O Histórico mantém cada contrato individual.</p>
         </section>
 
         <section className="strategy-flow panel">
