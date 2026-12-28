@@ -783,7 +783,7 @@ function BotPanel({
   const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
   const hasSequenceStrategy = enabledStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')
   const canStart =
-    (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo' && confluenceReady)) &&
+    (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo')) &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
     (aiMode || accountType === 'demo') &&
@@ -867,7 +867,7 @@ function BotPanel({
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
-          {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">A aguardar o carregamento completo das últimas 8 horas de ticks da Deriv antes de permitir entradas.</p>}
+          {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">Podes iniciar o robô. A Camila está a carregar as últimas 8 horas e só aceitará entradas da Confluência quando os dados estiverem completos e válidos.</p>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
         </fieldset>}
         <fieldset
