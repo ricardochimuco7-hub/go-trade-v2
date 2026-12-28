@@ -274,6 +274,18 @@ export function AiHybridScorePanel({
         ) : (
           <button className="button button-primary bot-action" type="button" onClick={() => onStart(executionSettings)} disabled={!canStart}>Autorizar e iniciar IA</button>
         )}
+        <div className="ai-score-projections">
+          <article className="ai-score-projection">
+            <span>RESULTADO DA SESSÃO IA</span>
+            <strong>{formatMoney(trade?.profit ?? 0)} {account?.currency ?? ''}</strong>
+            <small>{trade?.mode === 'running' ? 'Execução ativa' : trade?.mode === 'stopping' ? 'A encerrar contrato' : trade?.mode === 'review' ? 'Revisão necessária' : 'Sessão parada'}</small>
+          </article>
+          <article className="ai-score-projection">
+            <span>STAKE ATUAL DA IA</span>
+            <strong>{trade?.stake == null ? '—' : formatMoney(trade.stake) + ' ' + (account?.currency ?? '')}</strong>
+            <small>Valor fixo por entrada · sem Martingale</small>
+          </article>
+        </div>
         <div className="ai-score-history">
           <div className="ai-score-section-heading"><h3>Operações da IA nesta sessão</h3><span>{trade?.trades.length ?? 0}</span></div>
           {(trade?.trades ?? []).slice(0, 5).map(row => (
