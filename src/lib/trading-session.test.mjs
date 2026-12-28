@@ -326,7 +326,7 @@ test('robot: automatic recovery repeats the same parity signal for three total e
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 3)
     assert.equal(h.states.at(-1).step, 1)
     assert.equal(h.states.at(-1).mode, 'running')
-    assert.match(h.states.at(-1).notice, /sequência de 3 ou 4 dígitos/)
+    assert.match(h.states.at(-1).notice, /Sequência atual: PAR/)
   } finally {
     h.cleanup()
   }
