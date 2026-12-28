@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 export type StrategyParity = 'even' | 'odd'
 export type StrategyContract = 'DIGITEVEN' | 'DIGITODD'
 
