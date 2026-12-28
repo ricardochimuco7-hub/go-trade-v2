@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
-import { analyzeConfluence, readConfluenceMode, saveConfluenceMode, type ConfluenceMode } from '../lib/confluence-strategy'
+import { analyzeConfluence, readConfluenceMode } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readStrategyPerformance, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
@@ -21,7 +21,7 @@ function StrategiesPage() {
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
-  const [confluenceMode, setConfluenceMode] = useState<ConfluenceMode>(() => readConfluenceMode())
+  const confluenceMode = readConfluenceMode()
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -90,21 +90,7 @@ function StrategiesPage() {
             <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{!market.historyReady ? 'A carregar 8h de histórico' : market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
           </div>
           <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
-          <fieldset className="strategy" style={{ border: 0, padding: 0, margin: '0 0 1rem' }}>
-            <legend>Modo de entrada — escolhe apenas um</legend>
-            <div className="strategy-select-list">
-              {([
-                ['matches', 'Matches', 'Acertar exatamente o dígito dominante.'],
-                ['differs', 'Differs', 'Diferente do dígito dominante.'],
-                ['parity', 'Par / Ímpar', 'Executar quando a mesma paridade dominar em 4/6 janelas.'],
-              ] as [ConfluenceMode, string, string][]).map(([value, label, detail]) => (
-                <label className="strategy-select-item" key={value}>
-                  <input type="radio" name="confluence-mode" checked={confluenceMode === value} onChange={() => { setConfluenceMode(value); saveConfluenceMode(value) }} />
-                  <span className="strategy-select-copy"><strong>{label}</strong><small>{detail}</small></span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <p className="field-hint" style={{ marginBottom: '1rem' }}>Modo fixo: PAR/ÍMPAR. A confluência confirma a paridade do dígito dominante e funciona como filtro adicional às estratégias de sequência.</p>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluenceMode === 'parity' ? (confluence.dominantParity ? (confluence.dominantParity === 'even' ? 'PAR' : 'ÍMPAR') + ' domina em ' + confluence.parityAgreement + '/6 janelas' : 'Sem confluência. Aguardar.') : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
             <strong style={{ color: (market.historyReady && (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null)) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
@@ -122,7 +108,7 @@ function StrategiesPage() {
               <tbody>{confluence.windows.map((window) => <tr key={window.hours}><td>{window.hours}h</td>{window.digitPercentages.map((value, digit) => <td key={digit} style={{ color: confluence.dominantDigit === digit && window.dominantDigit === digit ? 'var(--accent)' : undefined, fontWeight: confluence.dominantDigit === digit && window.dominantDigit === digit ? 800 : 400 }}>{value.toFixed(1)}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="field-hint" style={{ marginTop: '0.8rem' }}>Só existe sinal quando o mesmo dígito é o mais frequente em pelo menos 4 das 6 janelas. No modo Par/Ímpar, a mesma paridade precisa dominar em 4/6. Sem isso, o motor aguarda e não envia ordem.</p>
+          <p className="field-hint" style={{ marginTop: '0.8rem' }}>Na configuração do robô, escolhe a força mínima: 4/6, 5/6 ou 6/6. O padrão é 4/6. A confluência é um filtro adicional e só autoriza uma entrada quando também existe uma sequência PAR/ÍMPAR ativa na mesma direção.</p>
         </section>
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
