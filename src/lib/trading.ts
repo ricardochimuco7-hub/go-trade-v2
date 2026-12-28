@@ -257,8 +257,8 @@ export class TradingSession {
       this.set({ error: 'A execução da IA Híbrida está limitada à conta DEMO durante a fase de validação.', notice: '' })
       return
     }
-    if (!this.hasValidRiskSettings(settings)) {
-      this.set({ error: 'Confira os parâmetros de risco antes de autorizar a execução da IA.', notice: '' })
+    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 3 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
+      this.set({ error: 'A IA exige PAR/ÍMPAR e um ciclo de recuperação com exatamente três operações.', notice: '' })
       return
     }
     this.settings = settings
@@ -290,7 +290,7 @@ export class TradingSession {
   }
 
   updateAiSignal(signal: AiSignal) {
-    if (signal && (signal.symbol !== this.symbol || !Number.isFinite(signal.epoch) || signal.epoch <= 0 || !Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9)) return
+    if (signal && (signal.symbol !== this.symbol || !Number.isFinite(signal.epoch) || signal.epoch <= 0 || (signal.type !== 'DIGITEVEN' && signal.type !== 'DIGITODD'))) return
     this.aiSignal = signal
     if (this.aiMode && this.state.mode === 'running' && !this.order) this.propose()
   }
@@ -489,12 +489,12 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
+    const recovering = !this.manualType && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
-    const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
+    const selected: { type: ContractType; strategyId?: string } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
-        ? aiSelection
+        ? recovering ? { type: this.activeType! } : aiSelection
         : recovering
           ? { type: this.activeType!, strategyId: this.activeStrategyId }
           : this.selectSignal()
