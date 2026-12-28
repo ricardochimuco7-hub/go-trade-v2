@@ -105,6 +105,7 @@ export function Dashboard() {
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
   const aiBusy = aiTrade?.mode === 'running' || aiTrade?.mode === 'stopping'
   const anyBusy = busy || aiBusy
+  const anyLocked = anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'
 
   useEffect(() => {
     if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
@@ -233,7 +234,7 @@ export function Dashboard() {
   }
 
   function exit() {
-    if (anyBusy || realAccountCreating) return
+    if (anyLocked || realAccountCreating) return
     session.current?.dispose()
     clearSession()
     setToken(null)
@@ -273,7 +274,7 @@ export function Dashboard() {
               className="button button-outline auth-button"
               type="button"
               onClick={exit}
-              disabled={anyBusy || realAccountCreating}
+              disabled={anyLocked || realAccountCreating}
             >
               <LogOut size={16} aria-hidden="true" /> Sair
             </button>
