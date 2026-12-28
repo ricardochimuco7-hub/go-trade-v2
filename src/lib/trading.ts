@@ -55,7 +55,7 @@ export type TradingState = {
 }
 
 type Order =
-  | { kind: 'proposal' | 'buy'; req: number; type: ContractType; strategyId?: string }
+  | { kind: 'proposal' | 'buy'; req: number; type: ContractType; strategyId?: string; aiEpoch?: number }
   | { kind: 'contract'; req: number; id: number; price: number; type: ContractType; strategyId?: string }
 
 const NETWORK_STOP =
@@ -522,10 +522,6 @@ export class TradingSession {
       this.finish({ error: 'O robô Par/Ímpar bloqueou um contrato incompatível. Nenhuma ordem foi enviada.', notice: '' })
       return
     }
-    if (this.aiMode && aiSelection) {
-      this.lastAiEpoch = aiSelection.epoch
-      saveLastConsumedAiEpoch(this.symbol, this.lastAiEpoch)
-    }
     this.activeType = selected.type
     this.activeStrategyId = selected.strategyId
     if (!this.manualType && !this.aiMode && selected.strategyId && !this.cycleStrategyId) {
@@ -534,7 +530,10 @@ export class TradingSession {
       this.cycleLosses = 0
     }
     const req = ++this.sequence
-    this.order = { kind: 'proposal', req, type: selected.type, strategyId: selected.strategyId }
+    this.order = {
+      kind: 'proposal', req, type: selected.type, strategyId: selected.strategyId,
+      ...(!recovering && this.aiMode && aiSelection ? { aiEpoch: aiSelection.epoch } : {}),
+    }
     this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected.type)}. A solicitar proposta.` })
     this.request(req, {
       proposal: 1,
@@ -693,7 +692,7 @@ export class TradingSession {
       this.state.mode === 'running'
     ) {
       const req = ++this.sequence
-      this.order = { kind: 'buy', req, type: order.type, strategyId: order.strategyId }
+      this.order = { kind: 'buy', req, type: order.type, strategyId: order.strategyId, aiEpoch: order.aiEpoch }
       this.request(req, { buy: message.proposal.id, price: this.state.stake })
     } else if (
       order.kind === 'buy' &&
@@ -701,6 +700,10 @@ export class TradingSession {
       shouldWatchConfirmedBuy(this.state.mode) &&
       message.buy?.contract_id
     ) {
+      if (this.aiMode && order.aiEpoch && order.aiEpoch > this.lastAiEpoch) {
+        this.lastAiEpoch = order.aiEpoch
+        saveLastConsumedAiEpoch(this.symbol, this.lastAiEpoch)
+      }
       this.watch(
         message.buy.contract_id,
         amount(message.buy.buy_price) ?? this.state.stake!,
