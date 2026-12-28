@@ -47,36 +47,53 @@ export function GoTradeAccessGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const accessToken = params.get('access_token')
+    const refreshToken = params.get('refresh_token')
+    const isSignupConfirmation = Boolean(accessToken && refreshToken && params.get('type') === 'signup')
+
     void (async () => {
-      const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-      const accessToken = params.get('access_token')
-      const refreshToken = params.get('refresh_token')
-      if (!accessToken || !refreshToken || params.get('type') !== 'signup') return
       try {
-        const user = await authRequest('user', undefined, accessToken)
-        if (!active) return
-        const next: AuthSession = { access_token: accessToken, refresh_token: refreshToken, expires_at: Number(params.get('expires_at') || 0) || undefined, user }
-        saveSession(next); setSession(next)
-        window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
-        setMessage('E-mail confirmado. A tua conta Go Trade está ativa.')
-      } catch {
-        if (active) setError('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entra com os teus dados.')
+        // Do not race the fresh confirmation tokens against a refresh of an older stored session.
+        if (isSignupConfirmation && accessToken && refreshToken) {
+          const user = await authRequest('user', undefined, accessToken)
+          if (!active) return
+          const next: AuthSession = {
+            access_token: accessToken,
+            refresh_token: refreshToken,
+            expires_at: Number(params.get('expires_at') || 0) || undefined,
+            user,
+          }
+          saveSession(next)
+          setSession(next)
+          window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
+          setMessage('E-mail confirmado. A tua conta Go Trade está ativa.')
+          return
+        }
+
+        const stored = localStorage.getItem(SESSION_KEY)
+        if (stored) {
+          const parsed = JSON.parse(stored) as AuthSession
+          if (parsed.refresh_token) {
+            const next = await authRequest('token?grant_type=refresh_token', { refresh_token: parsed.refresh_token }) as AuthSession
+            if (!active) return
+            if (!next.access_token || !next.refresh_token || !next.user?.id || next.user.id !== parsed.user?.id) {
+              throw new Error('A sessão renovada não corresponde à conta atual.')
+            }
+            saveSession(next)
+            setSession(next)
+          } else saveSession(null)
+        }
+      } catch (cause) {
+        if (active) {
+          saveSession(null)
+          if (isSignupConfirmation) setError('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entra com os teus dados.')
+        }
+      } finally {
+        if (active) setBusy(false)
       }
     })()
-    try {
-      const stored = localStorage.getItem(SESSION_KEY)
-      if (stored) {
-        const parsed = JSON.parse(stored) as AuthSession
-        if (parsed.refresh_token) {
-          void authRequest('token?grant_type=refresh_token', { refresh_token: parsed.refresh_token })
-            .then((next: AuthSession) => { if (active) { saveSession(next); setSession(next) } })
-            .catch(() => { if (active) saveSession(null) })
-            .finally(() => { if (active) setBusy(false) })
-          return () => { active = false }
-        }
-      }
-    } catch { saveSession(null) }
-    setBusy(false)
+
     return () => { active = false }
   }, [])
 

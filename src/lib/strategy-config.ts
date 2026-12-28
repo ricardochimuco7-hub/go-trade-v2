@@ -81,7 +81,9 @@ export function getStrategySignals(
 
 export function calculatePerformance(wins: number, losses: number, neutral = 0): StrategyPerformance {
   const completed = wins + losses + neutral
-  return { wins, losses, neutral, completed, accuracy: completed ? (wins / completed) * 100 : null }
+  const decisive = wins + losses
+  // Neutral/void outcomes are completed trades, but are not wins or losses.
+  return { wins, losses, neutral, completed, accuracy: decisive ? (wins / decisive) * 100 : null }
 }
 
 export function ensureAtLeastOneParityStrategy(strategies: ParityStrategy[]): ParityStrategy[] {

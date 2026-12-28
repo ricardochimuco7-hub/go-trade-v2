@@ -17,9 +17,19 @@ async function getFreshSession(fallback: SyncSession): Promise<SyncSession> {
   let current = fallback
   try {
     const saved = localStorage.getItem(SESSION_KEY)
-    if (saved) current = JSON.parse(saved) as SyncSession
-  } catch { /* Keep the in-memory session if local session storage is unreadable. */ }
-  if (!current.access_token || !current.user?.id) throw new Error('Sessão Go Trade inválida; inicia sessão novamente.')
+    if (saved) {
+      const stored = JSON.parse(saved) as SyncSession
+      // A delayed sync from an old login must never adopt a different user's session.
+      if (stored.user?.id !== fallback.user?.id) throw new Error('A conta mudou durante a sincronização; operação interrompida.')
+      current = stored
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('conta mudou')) throw error
+    // Keep the in-memory session if local session storage is unreadable.
+  }
+  if (!current.access_token || !current.user?.id || current.user.id !== fallback.user?.id) {
+    throw new Error('Sessão Go Trade inválida; inicia sessão novamente.')
+  }
   if (current.expires_at && current.expires_at <= Math.floor(Date.now() / 1000) + 60) {
     if (!current.refresh_token) throw new Error('Sessão expirada; inicia sessão novamente.')
     const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
@@ -176,9 +186,12 @@ export async function syncUserData(session: SyncSession) {
   if (mergedHistory.length) localStorage.setItem(prefix + HISTORY_KEY, JSON.stringify(mergedHistory))
   const historyRows = mergedHistory.map((item) => historyToRow(userId, item))
 
-  const strategyDeleteQuery = deletedStrategyIds.length
-    ? `?user_id=eq.${encodeURIComponent(userId)}&strategy_id=in.(${deletedStrategyIds.map((id) => `\"${id.replace(/\"/g, '\\\"')}\"`).join(',')})`
-    : ''
+  const strategyDeleteParams = new URLSearchParams({ user_id: `eq.${userId}` })
+  if (deletedStrategyIds.length) {
+    const inFilter = `in.(${deletedStrategyIds.map((id) => `"${id.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`
+    strategyDeleteParams.set('strategy_id', inFilter)
+  }
+  const strategyDeleteQuery = deletedStrategyIds.length ? `?${strategyDeleteParams.toString()}` : ''
   const historyDeleteQuery = `?user_id=eq.${encodeURIComponent(userId)}`
   await Promise.all([
     deletedStrategyIds.length ? removeRows('go_trade_strategies', session.access_token, strategyDeleteQuery) : Promise.resolve(),

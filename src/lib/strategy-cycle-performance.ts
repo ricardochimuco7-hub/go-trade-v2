@@ -50,5 +50,6 @@ export function readStrategyCyclePerformance(
   const losses = result?.losses ?? 0
   const neutral = result?.neutral ?? 0
   const completed = wins + losses + neutral
-  return { wins, losses, neutral, completed, accuracy: completed ? (wins / completed) * 100 : null }
+  const decisive = wins + losses
+  return { wins, losses, neutral, completed, accuracy: decisive ? (wins / decisive) * 100 : null }
 }
