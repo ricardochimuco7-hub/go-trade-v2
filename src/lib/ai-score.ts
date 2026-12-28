@@ -64,7 +64,7 @@ export function analyzeAiScore(ticks: Tick[], nowEpoch = Math.floor(Date.now() /
   const digits = Array.from({ length: 10 }, (_, digit): DigitScore => {
     const windowPercents = windows.map(w => pct(w.counts[digit], w.total))
     const weightedFrequency = windows.reduce((sum, w, i) => sum + windowPercents[i] * w.weight, 0) / totalWeight
-    const windowsPresent = windowPercents.filter(p => p > 10).length
+    const windowsPresent = windows.filter(w => w.dominantDigit === digit).length
     const confluence = windowsPresent / 6 * 100
     const deviation = clamp((weightedFrequency - 10) * 8)
     const parityMatch = parityProjection !== 'EQUILIBRADO' && (digit % 2 === 0 ? 'PAR' : 'ÍMPAR') === parityProjection
@@ -98,6 +98,6 @@ export function analyzeAiScore(ticks: Tick[], nowEpoch = Math.floor(Date.now() /
     overUnderProjection,
     windowSummary: windows.map(w => ({ hours: w.hours, ticks: w.total, dominantDigit: w.dominantDigit })),
     latestEpoch,
-    sufficient: windows.every(w => w.total > 0) && all.length >= 100,
+    sufficient: windows.every(w => w.total > 0) && all.length >= 100 && latestEpoch >= nowEpoch - 120,
   }
 }
