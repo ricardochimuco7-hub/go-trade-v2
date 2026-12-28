@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 export type RiskSettings = {
   initial: string
   multiplier: string
