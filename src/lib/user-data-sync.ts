@@ -10,7 +10,33 @@ const DELETED_STRATEGIES_KEY = 'go-trade-v2.deleted-strategy-ids.v1'
 const HISTORY_CLEAR_KEY = 'go-trade-v2.history-cleared.v1'
 const CHANGE_EVENT = 'go-trade-user-data-changed'
 
-type SyncSession = { access_token?: string; user?: { id?: string } }
+type SyncSession = { access_token?: string; refresh_token?: string; expires_at?: number; user?: { id?: string } }
+const SESSION_KEY = 'go-trade-v2.supabase-session'
+
+async function getFreshSession(fallback: SyncSession): Promise<SyncSession> {
+  let current = fallback
+  try {
+    const saved = localStorage.getItem(SESSION_KEY)
+    if (saved) current = JSON.parse(saved) as SyncSession
+  } catch { /* Keep the in-memory session if local session storage is unreadable. */ }
+  if (!current.access_token || !current.user?.id) throw new Error('Sessão Go Trade inválida; inicia sessão novamente.')
+  if (current.expires_at && current.expires_at <= Math.floor(Date.now() / 1000) + 60) {
+    if (!current.refresh_token) throw new Error('Sessão expirada; inicia sessão novamente.')
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: current.refresh_token }),
+    })
+    if (!response.ok) throw new Error(`Não foi possível renovar a sessão Go Trade (${response.status}).`)
+    const refreshed = await response.json() as SyncSession
+    if (!refreshed.access_token || !refreshed.user?.id || refreshed.user.id !== current.user.id) {
+      throw new Error('A renovação devolveu uma sessão diferente; sincronização interrompida por segurança.')
+    }
+    current = refreshed
+    localStorage.setItem(SESSION_KEY, JSON.stringify(current))
+  }
+  return current
+}
 type StrategyRow = { strategy_id: string; strategy: Record<string, unknown> }
 type SettingRow = { setting_key: string; setting_value: unknown }
 type PerformanceRow = { account_type: 'demo' | 'real'; strategy_id: string; wins: number; losses: number; neutral: number }
@@ -82,7 +108,9 @@ async function upsert(table: string, token: string, rows: unknown[]) {
 
 /** Local values win conflicts; cloud-only values are restored into this user's namespace. */
 export async function syncUserData(session: SyncSession) {
-  if (typeof window === 'undefined' || !session.access_token || !session.user?.id) return
+  if (typeof window === 'undefined') return
+  session = await getFreshSession(session)
+  if (!session.access_token || !session.user?.id) return
   const userId = session.user.id
   const prefix = userPrefix(userId)
   const filter = `?user_id=eq.${encodeURIComponent(userId)}`
