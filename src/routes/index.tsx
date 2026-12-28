@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import type { AiSignal } from '../lib/ai-execution.ts'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { AiHybridScorePanel } from '../components/ai-hybrid-score-panel'
@@ -96,9 +97,15 @@ export function Dashboard() {
   const [accountRetry, setAccountRetry] = useState(0)
   const [realAccountCreating, setRealAccountCreating] = useState(false)
   const [trade, setTrade] = useState<TradingState | null>(null)
+  const [aiTrade, setAiTrade] = useState<TradingState | null>(null)
   const session = useRef<TradingSession | null>(null)
+  const aiSession = useRef<TradingSession | null>(null)
+  const latestAiSignal = useRef<AiSignal>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
+  const aiBusy = aiTrade?.mode === 'running' || aiTrade?.mode === 'stopping'
+  const anyBusy = busy || aiBusy
+  const anyLocked = anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'
 
   useEffect(() => {
     if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
@@ -174,6 +181,24 @@ export function Dashboard() {
     }
   }, [account, token, selectedSymbol])
 
+  // IA Híbrida owns an independent trading connection and state. It never
+  // shares the Robô Camila session instance or its selected strategies.
+  useEffect(() => {
+    if (activeMode !== 'ai' || !token || !account) {
+      aiSession.current?.dispose()
+      aiSession.current = null
+      setAiTrade(null)
+      return
+    }
+    const connection = new TradingSession(account, token, setAiTrade, selectedSymbol)
+    aiSession.current = connection
+    connection.updateAiSignal(latestAiSignal.current)
+    return () => {
+      connection.dispose()
+      if (aiSession.current === connection) aiSession.current = null
+    }
+  }, [activeMode, account, token, selectedSymbol])
+
   async function enter() {
     setAuthError('')
     setCheckingLogin(true)
@@ -186,7 +211,7 @@ export function Dashboard() {
   }
 
   async function requestRealAccount() {
-    if (!token || realAccountCreating || busy) return
+    if (!token || realAccountCreating || anyLocked) return
     const approved = window.confirm(
       'Deseja solicitar à Deriv a criação de uma conta REAL em USD? A disponibilidade depende da elegibilidade e da verificação da sua conta. A criação não inicia operações, mas a conta poderá negociar com dinheiro real.',
     )
@@ -209,7 +234,7 @@ export function Dashboard() {
   }
 
   function exit() {
-    if (busy || realAccountCreating) return
+    if (anyLocked || realAccountCreating) return
     session.current?.dispose()
     clearSession()
     setToken(null)
@@ -249,7 +274,7 @@ export function Dashboard() {
               className="button button-outline auth-button"
               type="button"
               onClick={exit}
-              disabled={busy || realAccountCreating}
+              disabled={anyLocked || realAccountCreating}
             >
               <LogOut size={16} aria-hidden="true" /> Sair
             </button>
@@ -285,6 +310,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'manual'}
             onClick={() => setActiveMode('manual')}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">01</span>
             <strong>Manual</strong>
@@ -295,6 +321,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'robot'}
             onClick={() => setActiveMode('robot')}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">02</span>
             <strong>Robô</strong>
@@ -305,6 +332,7 @@ export function Dashboard() {
             className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'ai'}
             onClick={() => setActiveMode('ai')}
+            disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
           >
             <span className="mode-kicker">03</span>
             <strong>IA Híbrida</strong>
@@ -328,7 +356,7 @@ export function Dashboard() {
                   <select
                     id="account"
                     value={account?.account_id ?? ''}
-                    disabled={busy || trade?.mode === 'review' || accountsLoading || accounts.length === 0}
+                    disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review' || accountsLoading || accounts.length === 0}
                     onChange={(event) => {
                       session.current?.dispose()
                       setTrade(null)
@@ -362,7 +390,7 @@ export function Dashboard() {
                 className="button button-outline"
                 type="button"
                 onClick={() => void requestRealAccount()}
-                disabled={realAccountCreating || busy || accountsLoading}
+                disabled={realAccountCreating || anyLocked || accountsLoading}
               >
                 {realAccountCreating ? 'A solicitar…' : 'Solicitar conta real'}
               </button>
@@ -407,7 +435,7 @@ export function Dashboard() {
                   <select
                     id="volatility-market"
                     value={selectedSymbol}
-                    disabled={busy || trade?.mode === 'review'}
+                    disabled={anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'}
                     onChange={(event) => {
                       const next = event.target.value as VolatilitySymbol
                       if (VOLATILITY_MARKETS.some((item) => item.symbol === next)) {
@@ -502,7 +530,18 @@ export function Dashboard() {
               onReview={() => session.current?.acknowledgeReview()}
             />
           ) : (
-            <AiHybridScorePanel ticks={market.ticks} symbol={selectedSymbol} status={market.status} />
+            <AiHybridScorePanel
+              ticks={market.ticks}
+              symbol={selectedSymbol}
+              status={market.status}
+              account={account}
+              trade={aiTrade}
+              busy={aiBusy}
+              onSignalChange={(signal) => { latestAiSignal.current = signal; aiSession.current?.updateAiSignal(signal) }}
+              onStart={(settings) => aiSession.current?.startAI(settings)}
+              onStop={() => aiSession.current?.stop()}
+              onReview={() => aiSession.current?.acknowledgeReview()}
+            />
           )}
         </div>
 

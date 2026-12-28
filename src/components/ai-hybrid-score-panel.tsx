@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Tick } from '../lib/deriv'
+import type { Tick, Account } from '../lib/deriv'
 import { analyzeAiScore, aiLastDigit } from '../lib/ai-score'
+import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
+import type { AiSignal } from '../lib/ai-execution.ts'
 
 type ProjectionRecord = {
   id: string
@@ -30,12 +32,30 @@ function readRecords(key: string): ProjectionRecord[] {
   } catch { return [] }
 }
 
-export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; symbol: string; status: string }) {
+export function AiHybridScorePanel({
+  ticks, symbol, status, account, trade, busy, onSignalChange, onStart, onStop, onReview,
+}: {
+  ticks: Tick[]
+  symbol: string
+  status: string
+  account: Account | null
+  trade: TradingState | null
+  busy: boolean
+  onSignalChange: (signal: AiSignal) => void
+  onStart: (settings: Settings) => void
+  onStop: () => void
+  onReview: () => void
+}) {
   const [clock, setClock] = useState(() => Date.now())
   const [analysisTicks, setAnalysisTicks] = useState(ticks)
   const latestTicksRef = useRef(ticks)
   const storageKey = STORAGE_PREFIX + symbol
   const [records, setRecords] = useState<ProjectionRecord[]>(() => readRecords(storageKey))
+  const [stake, setStake] = useState('0.35')
+  const [target, setTarget] = useState('2.00')
+  const [limit, setLimit] = useState('2.00')
+  const [maxLosses, setMaxLosses] = useState('3')
+  const [authorized, setAuthorized] = useState(false)
   useEffect(() => { latestTicksRef.current = ticks }, [ticks])
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -57,10 +77,15 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
     if (status !== 'live' || !analysis.sufficient || !latestTick || !analysis.latestEpoch || !analysis.digits.length) return
     setRecords(current => {
       let next = [...current]
-      const latestDigit = aiLastDigit(latestTick)
-      next = next.map(record => record.outcome === null && latestTick.epoch > record.epoch
-        ? { ...record, outcome: record.digit === latestDigit }
-        : record)
+      next = next.map(record => {
+        if (record.outcome !== null) return record
+        // Evaluate against the first tick strictly after the projection, even
+        // when several market ticks arrive between React updates.
+        const followingTick = ticks.find(tick => tick.epoch > record.epoch)
+        return followingTick
+          ? { ...record, outcome: record.digit === aiLastDigit(followingTick) }
+          : record
+      })
       const best = analysis.digits[0]
       if (best.score >= 65) {
         const id = `${symbol}:${analysis.latestEpoch}`
@@ -75,7 +100,47 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
       try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* History remains optional if device storage is full. */ }
       return next
     })
-  }, [analysis, latestTick, status, storageKey, symbol])
+  }, [analysis, latestTick, ticks, status, storageKey, symbol])
+
+  const best = analysis.digits[0]
+  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65
+    ? { type: 'DIGITMATCH', barrier: best.digit, epoch: analysis.latestEpoch, symbol }
+    : null, [status, analysis])
+  const signalCallback = useRef(onSignalChange)
+  useEffect(() => { signalCallback.current = onSignalChange }, [onSignalChange])
+  useEffect(() => { signalCallback.current(signal) }, [signal])
+
+  const amount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
+  const stakeValue = amount(stake)
+  const targetValue = amount(target)
+  const limitValue = amount(limit)
+  const lossLimit = Number(maxLosses)
+  const decimals = currencyDecimals(account?.currency ?? 'USD')
+  const validMoney = (value: number) => {
+    const units = Math.round(value * 10 ** decimals)
+    return Number.isFinite(value) && value > 0 && Number.isSafeInteger(units) && units / 10 ** decimals === value
+  }
+  const balance = trade?.balance ?? account?.balance ?? 0
+  const validRisk = validMoney(stakeValue) && stakeValue <= balance &&
+    validMoney(targetValue) && validMoney(limitValue) &&
+    /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
+  const readyToExecute = account?.account_type === 'demo' && trade?.connection === 'ready' &&
+    trade.mode === 'idle' && status === 'live' && analysis.sufficient && Boolean(best && best.score >= 65)
+  const canStart = readyToExecute && validRisk && authorized && !busy
+  const executionSettings: Settings = {
+    initial: stakeValue,
+    multiplier: 1,
+    maxSteps: 1,
+    maxStake: stakeValue,
+    maxLosses: lossLimit,
+    target: targetValue,
+    limit: limitValue,
+    type: 'DIGITMATCH',
+    recoveryMode: 'normal',
+  }
+  const formatMoney = (value: number) => value.toLocaleString('pt-PT', {
+    minimumFractionDigits: Math.min(decimals, 2), maximumFractionDigits: decimals,
+  })
 
   const bandStats = bands.map(band => {
     const completed = records.filter(r => r.score >= band.min && r.score <= band.max && r.outcome !== null)
@@ -170,7 +235,70 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
           {records.length === 0 && <p className="field-hint">As projeções com score igual ou superior a 65 serão registadas aqui.</p>}
         </div>
       </div>
-      <p className="ai-score-disclaimer">Esta área é exclusivamente estatística: não envia ordens, não inicia nem interrompe operações e não altera configurações de negociação.</p>
+      <div className="ai-score-section ai-execution-section">
+        <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · sem Martingale</span></div>
+        <p className="field-hint">A IA só propõe uma operação quando a análise das seis janelas está completa e o melhor dígito atinge score 65 ou superior. O contrato será DIGITMATCH, com barreira igual ao dígito líder e duração de 1 tick. O score é um indicador interno, não uma probabilidade de lucro.</p>
+        <div className="settings-fields">
+          <div className="field">
+            <label htmlFor="ai-stake">Stake fixa por operação</label>
+            <div className="input-wrap"><input id="ai-stake" inputMode="decimal" value={stake} onChange={event => setStake(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
+          </div>
+          <div className="field">
+            <label htmlFor="ai-target">Take Profit da sessão</label>
+            <div className="input-wrap"><input id="ai-target" inputMode="decimal" value={target} onChange={event => setTarget(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
+          </div>
+          <div className="field">
+            <label htmlFor="ai-limit">Stop Loss da sessão</label>
+            <div className="input-wrap"><input id="ai-limit" inputMode="decimal" value={limit} onChange={event => setLimit(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
+          </div>
+          <div className="field">
+            <label htmlFor="ai-max-losses">Máximo de perdas consecutivas</label>
+            <div className="input-wrap"><input id="ai-max-losses" inputMode="numeric" value={maxLosses} onChange={event => setMaxLosses(event.target.value)} disabled={busy} /></div>
+          </div>
+        </div>
+        <p className="bot-note">A IA usa stake fixa, sem gales nem Martingale. Para após atingir o Take Profit, o Stop Loss ou o limite de perdas consecutivas.</p>
+        {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
+        {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
+          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < 65 ? 'Sem sinal com score mínimo de 65. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
+        )}
+        <label className="strategy-select-item">
+          <input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} disabled={busy} />
+          <span className="strategy-select-copy"><strong>Autorizo a IA Híbrida a executar operações automaticamente na minha conta DEMO, dentro destes limites.</strong><small>Esta autorização não permite operações em conta REAL.</small></span>
+        </label>
+        {trade?.error && <p className="alert" role="alert">{trade.error}</p>}
+        {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
+        {trade?.mode === 'review' ? (
+          <button className="button button-outline bot-action" type="button" onClick={onReview}>Já conferi na Deriv</button>
+        ) : busy ? (
+          <button className="button button-stop bot-action" type="button" onClick={onStop} disabled={trade?.mode === 'stopping'}>{trade?.mode === 'stopping' ? 'Aguardando contrato…' : 'Parar execução IA'}</button>
+        ) : (
+          <button className="button button-primary bot-action" type="button" onClick={() => onStart(executionSettings)} disabled={!canStart}>Autorizar e iniciar IA</button>
+        )}
+        <div className="ai-score-projections">
+          <article className="ai-score-projection">
+            <span>RESULTADO DA SESSÃO IA</span>
+            <strong>{formatMoney(trade?.profit ?? 0)} {account?.currency ?? ''}</strong>
+            <small>{trade?.mode === 'running' ? 'Execução ativa' : trade?.mode === 'stopping' ? 'A encerrar contrato' : trade?.mode === 'review' ? 'Revisão necessária' : 'Sessão parada'}</small>
+          </article>
+          <article className="ai-score-projection">
+            <span>STAKE ATUAL DA IA</span>
+            <strong>{trade?.stake == null ? '—' : formatMoney(trade.stake) + ' ' + (account?.currency ?? '')}</strong>
+            <small>Valor fixo por entrada · sem Martingale</small>
+          </article>
+        </div>
+        <div className="ai-score-history">
+          <div className="ai-score-section-heading"><h3>Operações da IA nesta sessão</h3><span>{trade?.trades.length ?? 0}</span></div>
+          {(trade?.trades ?? []).slice(0, 5).map(row => (
+            <div className="ai-score-history-row" key={row.id}>
+              <strong>{new Date(row.time).toLocaleTimeString('pt-PT')} · Dígito {row.type === 'DIGITMATCH' ? 'MATCH' : row.type}</strong>
+              <span>Stake {formatMoney(row.stake)} {account?.currency ?? ''}</span>
+              <small>{row.profit >= 0 ? '+' : '−'}{formatMoney(Math.abs(row.profit))} {account?.currency ?? ''}</small>
+            </div>
+          ))}
+          {(trade?.trades.length ?? 0) === 0 && <p className="field-hint">Ainda não há operações da IA nesta sessão.</p>}
+        </div>
+      </div>
+      <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. A execução permanece limitada à DEMO durante a validação; não existe garantia de lucro.</p>
     </section>
   )
 }

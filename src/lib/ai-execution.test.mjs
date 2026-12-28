@@ -2,24 +2,29 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { selectFreshAiContract } from './ai-execution.ts'
 
-test('AI execution accepts a fresh CALL signal', () => {
-  assert.deepEqual(selectFreshAiContract('CALL', 101, 100), { type: 'CALL', epoch: 101 })
+test('IA seleciona DIGITMATCH para um sinal novo com barreira válida', () => {
+  assert.deepEqual(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 7, epoch: 200 }, 199), {
+    type: 'DIGITMATCH', barrier: 7, epoch: 200,
+  })
 })
 
-test('AI execution accepts a fresh PUT signal', () => {
-  assert.deepEqual(selectFreshAiContract('PUT', 102, 100), { type: 'PUT', epoch: 102 })
+test('IA não reutiliza uma projeção já consumida', () => {
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 7, epoch: 200 }, 200), null)
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 7, epoch: 199 }, 200), null)
 })
 
-test('AI execution waits when analysis has no direction', () => {
-  assert.equal(selectFreshAiContract('AGUARDAR', 101, 100), null)
+test('IA aguarda quando não existe sinal validado', () => {
+  assert.equal(selectFreshAiContract(null, 0), null)
 })
 
-test('AI execution rejects a repeated or old tick', () => {
-  assert.equal(selectFreshAiContract('CALL', 100, 100), null)
-  assert.equal(selectFreshAiContract('PUT', 99, 100), null)
+test('IA rejeita barreiras fora do intervalo de dígitos', () => {
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: -1, epoch: 201 }, 200), null)
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 10, epoch: 201 }, 200), null)
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 2.5, epoch: 201 }, 200), null)
 })
 
-test('AI execution rejects invalid tick epochs', () => {
-  assert.equal(selectFreshAiContract('CALL', Number.NaN, 0), null)
-  assert.equal(selectFreshAiContract('PUT', Number.POSITIVE_INFINITY, 0), null)
+test('IA rejeita épocas inválidas ou repetidas', () => {
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 2, epoch: 0 }, 0), null)
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 2, epoch: Number.NaN }, 0), null)
+  assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 2, epoch: Number.POSITIVE_INFINITY }, 0), null)
 })
