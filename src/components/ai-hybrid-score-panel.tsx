@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tick, Account } from '../lib/deriv'
-import { AI_MIN_EXECUTION_SCORE, analyzeAiScore, aiLastDigit } from '../lib/ai-score'
+import { AI_MIN_EXECUTION_SCORE, AI_MIN_PROJECTION_SCORE, analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
 import type { AiSignal } from '../lib/ai-execution.ts'
 import { readRiskSettings } from '../lib/risk-settings'
@@ -11,7 +11,6 @@ type ProjectionRecord = {
   digit: number
   score: number
   parity: 'PAR' | 'ÍMPAR' | 'EQUILIBRADO'
-  overUnder: 'OVER' | 'UNDER' | 'EQUILIBRADO'
   outcome: boolean | null
 }
 const STORAGE_PREFIX = 'go-trade-v2.ai-hybrid-projections.v1.'
@@ -90,12 +89,12 @@ export function AiHybridScorePanel({
           : record
       })
       const best = analysis.digits[0]
-      if (best.score >= AI_MIN_EXECUTION_SCORE) {
+      if (best.score >= AI_MIN_PROJECTION_SCORE) {
         const id = `${symbol}:${analysis.latestEpoch}`
         if (!next.some(record => record.id === id)) {
           next.push({
             id, epoch: analysis.latestEpoch, digit: best.digit, score: best.score,
-            parity: analysis.parityProjection, overUnder: analysis.overUnderProjection, outcome: null,
+            parity: analysis.parityProjection, outcome: null,
           })
         }
       }
@@ -197,11 +196,6 @@ export function AiHybridScorePanel({
           <strong>{analysis.parityProjection}</strong>
           <small>Par {analysis.evenPercent.toFixed(1)}% · Ímpar {analysis.oddPercent.toFixed(1)}%</small>
         </article>
-        <article className="ai-score-projection">
-          <span>PROJEÇÃO OVER / UNDER</span>
-          <strong>{analysis.overUnderProjection}</strong>
-          <small>Over {analysis.overPercent.toFixed(1)}% · Under {analysis.underPercent.toFixed(1)}%</small>
-        </article>
       </div>
 
       <div className="ai-score-section">
@@ -244,7 +238,7 @@ export function AiHybridScorePanel({
       </div>
       <div className="ai-score-section ai-execution-section">
         <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · recuperação até 3 operações</span></div>
-        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Sinais moderados (score 60–64) e fortes (65 ou mais) são avaliados. A entrada só acontece quando a estratégia, a leitura da IA e a confluência confirmam a mesma direção; sinais contraditórios continuam bloqueados. O score também considera a frequência recente dos últimos 20, 50 e 100 ticks. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
+        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Sinais moderados (score 60–64) e fortes (65 ou mais) são avaliados. A entrada só acontece quando a estratégia, a leitura PAR/ÍMPAR da IA e a confluência confirmam a mesma direção; sinais contraditórios continuam bloqueados. As projeções a partir de 60 são registadas para avaliação, mas a execução exige score mínimo de 65. O score considera a frequência recente dos últimos 20, 50 e 100 ticks. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
         <div className="settings-fields">
           <div className="field">
             <label htmlFor="ai-stake">Stake inicial</label>
@@ -270,7 +264,7 @@ export function AiHybridScorePanel({
         <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram apenas esse ciclo de recuperação; a IA continua a observar e aguardar um novo sinal. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. A sessão só termina automaticamente ao atingir Take Profit ou Stop Loss.</p>
         {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
         {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
-          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
+          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 65. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
         )}
         <label className="strategy-select-item">
           <input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} disabled={busy} />
@@ -296,17 +290,6 @@ export function AiHybridScorePanel({
             <strong>{trade?.stake == null ? '—' : formatMoney(trade.stake) + ' ' + (account?.currency ?? '')}</strong>
             <small>Stake variável conforme o nível de recuperação (1/3)</small>
           </article>
-        </div>
-        <div className="ai-score-history">
-          <div className="ai-score-section-heading"><h3>Operações da IA nesta sessão</h3><span>{trade?.trades.length ?? 0}</span></div>
-          {(trade?.trades ?? []).slice(0, 5).map(row => (
-            <div className="ai-score-history-row" key={row.id}>
-              <strong>{new Date(row.time).toLocaleTimeString('pt-PT')} · {row.type === 'DIGITEVEN' ? 'PAR' : row.type === 'DIGITODD' ? 'ÍMPAR' : 'Contrato incompatível'}</strong>
-              <span>Stake {formatMoney(row.stake)} {account?.currency ?? ''}</span>
-              <small>{row.profit >= 0 ? '+' : '−'}{formatMoney(Math.abs(row.profit))} {account?.currency ?? ''}</small>
-            </div>
-          ))}
-          {(trade?.trades.length ?? 0) === 0 && <p className="field-hint">Ainda não há operações da IA nesta sessão.</p>}
         </div>
       </div>
       <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. A execução permanece limitada à DEMO durante a validação; não existe garantia de lucro.</p>
