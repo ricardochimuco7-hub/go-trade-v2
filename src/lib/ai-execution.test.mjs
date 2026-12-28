@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectFreshAiContract } from './ai-execution.ts'
+import { getAiEpochForEntry, selectFreshAiContract } from './ai-execution.ts'
 
 test('IA seleciona PAR quando a projeção válida indica paridade par', () => {
   assert.deepEqual(selectFreshAiContract({ type: 'DIGITEVEN', symbol: 'R_100', epoch: 200 }, 199), {
@@ -23,6 +23,12 @@ test('IA aguarda quando não existe sinal validado ou a direção não é PAR/Í
   assert.equal(selectFreshAiContract(null, 0), null)
   assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 7, epoch: 201 }, 200), null)
 })
+
+test('IA não associa nem consome um sinal novo durante a recuperação', () => {
+  const recoverySignal = { type: 'DIGITODD', symbol: 'R_100', epoch: 202 };
+  assert.equal(getAiEpochForEntry(recoverySignal, true), undefined);
+  assert.equal(getAiEpochForEntry(recoverySignal, false), 202);
+});
 
 test('IA rejeita épocas inválidas ou repetidas', () => {
   assert.equal(selectFreshAiContract({ type: 'DIGITEVEN', symbol: 'R_100', epoch: 0 }, 0), null)
