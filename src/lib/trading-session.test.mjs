@@ -631,3 +631,46 @@ test('robot: maximum stake blocks a gale that exceeds the configured cap', async
 function lastRequestType(socket, key) {
   return [...socket.sent].reverse().find((message) => key in message)?.contract_type
 }
+
+
+test('IA Híbrida: each 3/4 parity sequence requires matching AI projection and fresh confluence', async () => {
+  const cases = [
+    { label: '3 pares → Ímpar', prices: [10.02, 10.04], next: 10.06, contract: 'DIGITODD' },
+    { label: '3 ímpares → Par', prices: [10.01, 10.03], next: 10.05, contract: 'DIGITEVEN' },
+    { label: '4 pares → Ímpar', prices: [10.02, 10.04, 10.06], next: 10.08, contract: 'DIGITODD' },
+    { label: '4 ímpares → Par', prices: [10.01, 10.03, 10.05], next: 10.07, contract: 'DIGITEVEN' },
+  ]
+
+  for (const [index, scenario] of cases.entries()) {
+    const h = await createHarness()
+    try {
+      h.socket.emit({
+        pip_size: 2,
+        history: { times: scenario.prices.map((_, i) => i + 1), prices: scenario.prices },
+      })
+      h.confirmConfluence(scenario.contract === 'DIGITODD' ? 'odd' : 'even', index + 1)
+      h.session.updateAiSignal({ type: scenario.contract, epoch: 1_800_000_000 + index, symbol: 'R_100' })
+      h.session.startAI({ ...settings, type: scenario.contract, maxSteps: 3, recoveryMode: 'automatic' })
+      h.socket.emit({ tick: { quote: scenario.next, pip_size: 2 } })
+      await waitFor(() => h.socket.sent.some(message => 'proposal' in message), 1000)
+      assert.equal(lastRequestType(h.socket, 'proposal'), scenario.contract, scenario.label)
+    } finally {
+      h.cleanup()
+    }
+  }
+})
+
+test('IA Híbrida: confluence that disagrees with the sequence blocks the proposal', async () => {
+  const h = await createHarness()
+  try {
+    h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.confirmConfluence('even', 1)
+    h.session.updateAiSignal({ type: 'DIGITODD', epoch: 1_800_000_100, symbol: 'R_100' })
+    h.session.startAI({ ...settings, type: 'DIGITODD', maxSteps: 3, recoveryMode: 'automatic' })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    assert.equal(h.socket.sent.filter(message => 'proposal' in message).length, 0)
+  } finally {
+    h.cleanup()
+  }
+})

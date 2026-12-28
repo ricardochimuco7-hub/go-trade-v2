@@ -1,6 +1,6 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
-import { getStrategySignals, readStrategies, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
+import { DEFAULT_STRATEGIES, getStrategySignals, readStrategies, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
 import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
@@ -262,11 +262,14 @@ export class TradingSession {
       return
     }
     this.settings = settings
-    this.activeStrategies = []
+    // IA Híbrida uses the same four sequence triggers as Robô Camila,
+    // but owns its independent session and requires confluence validation.
+    this.activeStrategies = DEFAULT_STRATEGIES.map((strategy) => ({ ...strategy, enabled: true }))
     this.activeStrategyId = undefined
     this.manualType = undefined
     this.manualSessionActive = false
     this.aiMode = true
+    this.resetParitySequence()
     // Keep the last consumed epoch across restarts; on the first run the
     // current validated signal can be used immediately after authorization.
     this.stopRequested = false
@@ -491,10 +494,14 @@ export class TradingSession {
       : null
     const recovering = !this.manualType && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
+    const aiStrategySelection = this.aiMode && !recovering && aiSelection &&
+      this.pendingParitySignals[0]?.type === aiSelection.type
+      ? this.selectSignal()
+      : null
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
-        ? recovering ? { type: this.activeType! } : aiSelection
+        ? recovering ? { type: this.activeType! } : aiStrategySelection
         : recovering
           ? { type: this.activeType!, strategyId: this.activeStrategyId }
           : this.selectSignal()
