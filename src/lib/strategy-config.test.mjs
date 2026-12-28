@@ -46,6 +46,8 @@ test('at least one sequence parity strategy stays active when saved choices are 
 })
 
 test('confluence alone is supplemented with an active parity sequence strategy', () => {
-  const safe = ensureAtLeastOneParityStrategy([DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')!])
+  const confluence = DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')
+  assert.ok(confluence)
+  const safe = ensureAtLeastOneParityStrategy([confluence])
   assert.equal(safe.some((item) => item.enabled && item.kind !== 'confluence' && item.id !== 'confluence-2h-8h'), true)
 })
