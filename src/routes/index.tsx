@@ -1,3 +1,4 @@
+import { userStorageKey } from '../lib/user-storage'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute } from '@tanstack/react-router'
 import {
@@ -81,7 +82,7 @@ function money(
 export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const [minimumConfluence, setMinimumConfluence] = useState<4 | 5 | 6>(() => {
-    try { const value = Number(localStorage.getItem('go-trade-v2.confluence-minimum') || 4); return value === 5 || value === 6 ? value : 4 } catch { return 4 }
+    try { const value = Number(localStorage.getItem(userStorageKey('go-trade-v2.confluence-minimum')) || 4); return value === 5 || value === 6 ? value : 4 } catch { return 4 }
   })
   const market = useMarket(selectedSymbol)
   const confluenceAnalysis = useMemo(() => analyzeConfluence(market.ticks), [market.ticks])
@@ -533,7 +534,7 @@ export function Dashboard() {
               confluenceReady={market.historyReady && market.status === 'live'}
               confluenceAnalysis={confluenceAnalysis}
               minimumConfluence={minimumConfluence}
-              onMinimumConfluenceChange={(value) => { setMinimumConfluence(value); try { localStorage.setItem('go-trade-v2.confluence-minimum', String(value)) } catch { /* best effort */ } }}
+              onMinimumConfluenceChange={(value) => { setMinimumConfluence(value); try { localStorage.setItem(userStorageKey('go-trade-v2.confluence-minimum'), String(value)) } catch { /* best effort */ } }}
               onStart={(settings) => {
                 if (account?.account_type === 'real' && !window.confirm(
                   `CONFIRMAÇÃO DE OPERAÇÃO REAL — Robô Camila\n\nConta: ${account.account_id}\nStake inicial: ${settings.initial} ${account.currency}\nStake máxima: ${settings.maxStake} ${account.currency}\nTake Profit: ${settings.target} ${account.currency}\nStop Loss: ${settings.limit} ${account.currency}\n\nAs operações podem causar perdas reais. Confirmas iniciar esta sessão?`,
