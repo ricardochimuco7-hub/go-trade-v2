@@ -491,7 +491,7 @@ export class TradingSession {
       : null
     const recovering = !this.manualType && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
-    const selected: { type: ContractType; strategyId?: string } | null = this.manualType
+    const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
       : this.aiMode
         ? recovering ? { type: this.activeType! } : aiSelection
