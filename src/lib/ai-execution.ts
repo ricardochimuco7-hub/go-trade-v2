@@ -26,6 +26,6 @@ export function saveLastConsumedAiEpoch(symbol: string, epoch: number) {
   try { localStorage.setItem(LAST_CONSUMED_PREFIX + symbol, String(epoch)) } catch { /* Optional guard against replay. */ }
 }
 
-export function getAiEpochForEntry(signal: AiSignal, recovering: boolean): number | undefined {
+export function getAiEpochForEntry(signal: { epoch: number } | null, recovering: boolean): number | undefined {
   return !recovering && signal ? signal.epoch : undefined
 }
