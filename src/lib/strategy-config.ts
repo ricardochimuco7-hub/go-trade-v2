@@ -36,11 +36,11 @@ export type RecoveryMode = 'normal' | 'recovery'
 const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
 
 export function readRecoveryMode(): RecoveryMode {
-  if (typeof localStorage === 'undefined') return 'automatic'
+  if (typeof localStorage === 'undefined') return 'recovery'
   try {
     return localStorage.getItem(RECOVERY_MODE_KEY) === 'normal' ? 'normal' : 'recovery'
   } catch {
-    return 'automatic'
+    return 'recovery'
   }
 }
 
