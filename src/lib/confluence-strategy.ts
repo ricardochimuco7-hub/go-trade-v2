@@ -1,3 +1,4 @@
+import { userStorageKey } from './user-storage'
 import type { Tick } from './deriv'
 
 export const CONFLUENCE_WINDOWS = [2, 3, 4, 5, 6, 8] as const
@@ -126,10 +127,10 @@ export function readConfluenceMode(): ConfluenceMode {
   // filter must also produce a parity signal. Ignore legacy Matches/Differs
   // preferences that could never be executed by this robot.
   if (typeof localStorage !== 'undefined') {
-    try { localStorage.setItem(MODE_KEY, 'parity') } catch { /* Preference migration is best-effort. */ }
+    try { localStorage.setItem(userStorageKey(MODE_KEY), 'parity') } catch { /* Preference migration is best-effort. */ }
   }
   return 'parity'
 }
 export function saveConfluenceMode(mode: ConfluenceMode) {
-  if (typeof localStorage !== 'undefined') localStorage.setItem(MODE_KEY, mode)
+  if (typeof localStorage !== 'undefined') localStorage.setItem(userStorageKey(MODE_KEY), mode)
 }
