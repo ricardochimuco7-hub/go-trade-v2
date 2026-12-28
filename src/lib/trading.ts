@@ -1,6 +1,6 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
-import { getStrategySignals, readStrategies, type ParityStrategy } from './strategy-config.ts'
+import { getStrategySignals, readStrategies, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
 import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
@@ -18,6 +18,7 @@ import {
   type DerivMessage,
 } from './deriv.ts'
 
+// Legacy persisted values remain accepted while the UI exposes the two current models.
 export type Settings = {
   initial: number
   multiplier: number
@@ -28,7 +29,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
-  recoveryMode?: 'confirmed' | 'automatic'
+  recoveryMode?: RecoveryMode | 'confirmed' | 'automatic'
 }
 
 type Trade = {
@@ -482,7 +483,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
@@ -759,14 +760,16 @@ export class TradingSession {
     if (result < 0 && this.cycleStrategyId) this.cycleLosses += 1
     // Martingale advances only after a loss. A win or the final configured
     // loss resets the next entry to the operator's initial stake.
-    const step = nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    const step = settings.recoveryMode === 'normal' && result < 0
+      ? 1
+      : nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const sequenceFinished = result >= 0 || step === 1
+    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0)
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
       (result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
     if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle(result)
-    if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
+    if (sequenceFinished) {
       // Do not discard a later threshold (for example, the 4th tick) that
       // arrived while this contract/recovery cycle was active. A parity-run
       // change invalidates it in observeParity(); otherwise it remains valid.
