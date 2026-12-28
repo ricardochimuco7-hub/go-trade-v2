@@ -1,3 +1,4 @@
+import { userStorageKey } from './user-storage'
 import type { StrategyPerformance } from './strategy-config.ts'
 
 type StoredCyclePerformance = {
@@ -14,7 +15,7 @@ const MAX_CYCLE_IDS = 2000
 function readAll(): StoredCycleData {
   if (typeof localStorage === 'undefined') return {}
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    const parsed = JSON.parse(localStorage.getItem(userStorageKey(STORAGE_KEY)) ?? '{}')
     return parsed && typeof parsed === 'object' ? parsed as StoredCycleData : {}
   } catch {
     return {}
@@ -36,7 +37,7 @@ export function recordStrategyCycleResult(
   else if (profit < 0) result.losses += 1
   else result.neutral += 1
   result.cycleIds = [...result.cycleIds, cycleId].slice(-MAX_CYCLE_IDS)
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch { /* Statistics must never interrupt trading. */ }
+  try { localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify(all)) } catch { /* Statistics must never interrupt trading. */ }
 }
 
 export function readStrategyCyclePerformance(
