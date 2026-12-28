@@ -119,7 +119,7 @@ async function createHarness() {
   }
 
   function confirmConfluence(parity = 'odd', epoch = 1) {
-    session.updateConfluenceSignal({ latestEpoch: epoch, dominantParity: parity }, 'parity')
+    session.updateConfluenceSignal({ latestEpoch: epoch, dominantParity: parity, dominantDigit: parity === 'odd' ? 7 : 8, digitAgreement: 4 }, 'parity')
   }
 
   function cleanup() {
