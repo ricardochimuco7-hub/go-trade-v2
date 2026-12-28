@@ -728,9 +728,9 @@ function BotPanel({
   const [savedRisk] = useState(() => readRiskSettings())
   const [initial, setInitial] = useState(savedRisk.initial)
   const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
-  const [multiplier, setMultiplier] = useState(savedRisk.multiplier)
-  const [maxStake, setMaxStake] = useState(savedRisk.maxStake)
-  const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
+  const multiplier = savedRisk.multiplier
+  const maxStake = savedRisk.maxStake
+  const maxLosses = savedRisk.maxLosses
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
