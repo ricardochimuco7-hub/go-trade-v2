@@ -279,18 +279,6 @@ export function AiHybridScorePanel({
         ) : (
           <button className="button button-primary bot-action" type="button" onClick={() => onStart(executionSettings)} disabled={!canStart}>Autorizar e iniciar IA</button>
         )}
-        <div className="ai-score-projections">
-          <article className="ai-score-projection">
-            <span>RESULTADO DA SESSÃO IA</span>
-            <strong>{formatMoney(trade?.profit ?? 0)} {account?.currency ?? ''}</strong>
-            <small>{trade?.mode === 'running' ? 'Execução ativa' : trade?.mode === 'stopping' ? 'A encerrar contrato' : trade?.mode === 'review' ? 'Revisão necessária' : 'Sessão parada'}</small>
-          </article>
-          <article className="ai-score-projection">
-            <span>STAKE ATUAL DA IA</span>
-            <strong>{trade?.stake == null ? '—' : formatMoney(trade.stake) + ' ' + (account?.currency ?? '')}</strong>
-            <small>Stake variável conforme o nível de recuperação (1/3)</small>
-          </article>
-        </div>
       </div>
       <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. A execução permanece limitada à DEMO durante a validação; não existe garantia de lucro.</p>
     </section>
