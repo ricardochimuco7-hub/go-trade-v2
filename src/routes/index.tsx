@@ -522,7 +522,13 @@ export function Dashboard() {
               confluenceAnalysis={confluenceAnalysis}
               minimumConfluence={minimumConfluence}
               onMinimumConfluenceChange={(value) => { setMinimumConfluence(value); try { localStorage.setItem('go-trade-v2.confluence-minimum', String(value)) } catch { /* best effort */ } }}
-              onStart={(settings) => { session.current?.start(settings); if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence) }}
+              onStart={(settings) => {
+                if (account?.account_type === 'real' && !window.confirm(
+                  `CONFIRMAÇÃO DE OPERAÇÃO REAL — Robô Camila\n\nConta: ${account.account_id}\nStake inicial: ${settings.initial} ${account.currency}\nStake máxima: ${settings.maxStake} ${account.currency}\nTake Profit: ${settings.target} ${account.currency}\nStop Loss: ${settings.limit} ${account.currency}\n\nAs operações podem causar perdas reais. Confirmas iniciar esta sessão?`,
+                )) return
+                session.current?.start(settings)
+                if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+              }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
@@ -532,7 +538,12 @@ export function Dashboard() {
               account={account}
               trade={trade}
               busy={busy}
-              onStart={(settings, type) => session.current?.startManual(settings, type)}
+              onStart={(settings, type) => {
+                if (account?.account_type === 'real' && !window.confirm(
+                  `CONFIRMAÇÃO DE ENTRADA REAL — Manual ${type === 'DIGITEVEN' ? 'PAR' : 'ÍMPAR'}\n\nConta: ${account.account_id}\nStake: ${settings.initial} ${account.currency}\nTake Profit da sessão: ${settings.target} ${account.currency}\nStop Loss da sessão: ${settings.limit} ${account.currency}\n\nEsta entrada usa dinheiro real. Confirmas?`,
+                )) return
+                session.current?.startManual(settings, type)
+              }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
             />
@@ -545,7 +556,12 @@ export function Dashboard() {
               trade={aiTrade}
               busy={aiBusy}
               onSignalChange={(signal) => { latestAiSignal.current = signal; aiSession.current?.updateAiSignal(signal) }}
-              onStart={(settings) => aiSession.current?.startAI(settings)}
+              onStart={(settings) => {
+                if (account?.account_type === 'real' && !window.confirm(
+                  `CONFIRMAÇÃO DE EXECUÇÃO REAL — IA Híbrida\n\nConta: ${account.account_id}\nStake inicial: ${settings.initial} ${account.currency}\nStake máxima de recuperação: ${settings.maxStake} ${account.currency}\nTake Profit: ${settings.target} ${account.currency}\nStop Loss: ${settings.limit} ${account.currency}\n\nA IA poderá enviar ordens automaticamente dentro destes limites. Confirmas iniciar?`,
+                )) return
+                aiSession.current?.startAI(settings)
+              }}
               onStop={() => aiSession.current?.stop()}
               onReview={() => aiSession.current?.acknowledgeReview()}
             />
@@ -746,10 +762,9 @@ function BotPanel({
   const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
   const hasSequenceStrategy = enabledStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')
   const canStart =
-    (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo')) &&
+    (!confluenceSelected || hasSequenceStrategy) &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
-    (aiMode || accountType === 'demo') &&
     (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
     target.trim() !== '' &&
     limit.trim() !== '' &&
@@ -825,12 +840,11 @@ function BotPanel({
             </select>
             <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; a entrada também exige uma sequência ativa na mesma direção.' : `Aguardar pelo menos ${minimumConfluence}/6.`}</span>
           </div>}
-          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional, disponível em DEMO. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
-          {!aiMode && accountType !== 'demo' && <Alert>O robô automático está limitado à conta DEMO durante a fase de testes. Selecione Demonstração para iniciar; nenhuma ordem será enviada nesta conta REAL.</Alert>}
+          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional disponível em DEMO e REAL. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
+          {accountType === 'real' && <Alert icon={ShieldAlert}>Conta REAL selecionada. O início de cada sessão exige confirmação explícita; as operações podem causar perdas reais.</Alert>}
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
-          {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
-          {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">Podes iniciar o robô. A Camila está a carregar as últimas 8 horas e só aceitará entradas da Confluência quando os dados estiverem completos e válidos.</p>}
+          {confluenceSelected && !confluenceReady && <p className="field-hint">Podes iniciar o robô. A Camila está a carregar as últimas 8 horas e só aceitará entradas da Confluência quando os dados estiverem completos e válidos.</p>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
         </fieldset>}
         <fieldset
@@ -918,9 +932,7 @@ function BotPanel({
               ? 'Conecte sua conta Deriv para iniciar.'
               : !target || !limit
                 ? 'Preencha o take profit e o stop loss para iniciar.'
-                : !aiMode && accountType !== 'demo'
-                  ? 'O robô automático só pode ser testado numa conta DEMO.'
-                  : aiMode && !aiAuthorized
+                : aiMode && !aiAuthorized
                     ? 'Ative a autorização explícita da IA antes de iniciar.'
                   : !aiMode && enabledStrategies.length === 0
                     ? 'Ative pelo menos uma estratégia para iniciar.'
