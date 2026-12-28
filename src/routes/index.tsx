@@ -780,8 +780,8 @@ function BotPanel({
         ? 'Informe um limite positivo com precisão válida para a moeda.'
         : '',
   }
-  const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence')
-  const hasSequenceStrategy = enabledStrategies.some((strategy) => strategy.kind !== 'confluence')
+  const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
+  const hasSequenceStrategy = enabledStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')
   const canStart =
     (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo' && confluenceReady)) &&
     trade?.connection === 'ready' &&
