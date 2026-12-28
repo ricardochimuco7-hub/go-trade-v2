@@ -576,7 +576,7 @@ test('robot: selected confluence blocks a sequence until a fresh matching confir
   }
 })
 
-test('robot: maximum consecutive losses stops the session before another entry', async () => {
+test('robot: without confluence, maximum consecutive losses still pauses the session', async () => {
   const h = await createHarness()
   try {
     const parityStrategy = {
@@ -597,6 +597,54 @@ test('robot: maximum consecutive losses stops the session before another entry',
     assert.equal(h.states.at(-1).mode, 'idle')
     assert.match(h.states.at(-1).notice, /Limite de 1 perdas consecutivas/)
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: confluence loss limit ends only the recovery cycle and waits for fresh signals', async () => {
+  const h = await createHarness()
+  try {
+    const strategies = [
+      { id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even', sequenceLength: 2, contract: 'DIGITODD', enabled: true },
+      { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, kind: 'confluence' },
+    ]
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.confirmConfluence('odd', 1)
+    h.session.start({
+      ...settings, maxSteps: 5, maxLosses: 3, recoveryMode: 'automatic', strategies,
+    })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    const proposalCount = () => h.socket.sent.filter((message) => 'proposal' in message).length
+    await waitFor(() => proposalCount() === 1)
+
+    for (let index = 0; index < 3; index += 1) {
+      const buy = h.confirmProposal()
+      const watch = h.confirmBuy(buy, 7655100 + index)
+      h.socket.emit({
+        req_id: watch.req_id,
+        subscription: { id: 'confluence-loss-' + index },
+        proposal_open_contract: {
+          contract_id: 7655100 + index, is_sold: 1, profit: -1,
+          sell_time: 1_700_810_000 + index,
+        },
+      })
+      if (index < 2) await waitFor(() => proposalCount() === index + 2)
+    }
+
+    assert.equal(h.states.at(-1).mode, 'running')
+    assert.equal(h.states.at(-1).step, 1)
+    assert.equal(h.states.at(-1).lossStreak, 0)
+    assert.match(h.states.at(-1).notice, /Ciclo de recuperação encerrado/)
+    assert.equal(proposalCount(), 3, 'must not immediately reuse the previous signal')
+
+    // A new parity sequence alone is insufficient: confluence must also refresh.
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(proposalCount(), 3)
+    h.confirmConfluence('odd', 2)
+    await waitFor(() => proposalCount() === 4)
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
     h.cleanup()
   }
