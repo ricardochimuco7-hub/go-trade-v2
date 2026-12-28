@@ -169,15 +169,22 @@ export async function syncUserData(session: SyncSession) {
 export function startUserDataSync(session: SyncSession) {
   if (typeof window === 'undefined') return () => {}
   let stopped = false
+  let inFlight = false
+  let rerun = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  const run = () => {
-    void syncUserData(session).catch((error) => {
-      if (!stopped) console.warn('[Go Trade] Sincronização Supabase adiada:', error)
-    })
-  }
   const changed = () => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(run, 700)
+  }
+  const run = () => {
+    if (inFlight) { rerun = true; return }
+    inFlight = true
+    void syncUserData(session).catch((error) => {
+      if (!stopped) console.warn('[Go Trade] Sincronização Supabase adiada:', error)
+    }).finally(() => {
+      inFlight = false
+      if (rerun && !stopped) { rerun = false; changed() }
+    })
   }
   run()
   window.addEventListener(CHANGE_EVENT, changed)
