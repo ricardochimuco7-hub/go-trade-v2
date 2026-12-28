@@ -16,6 +16,7 @@ export type StoredTrade = {
 }
 
 const STORAGE_KEY = 'go-trade-v2.trade-history.v1'
+const HISTORY_CLEAR_KEY = 'go-trade-v2.history-cleared.v1'
 const MAX_HISTORY = 500
 export const TRADE_HISTORY_UPDATED_EVENT = 'go-trade-history-updated'
 
@@ -49,5 +50,5 @@ export function recordTradeHistory(trade: StoredTrade) {
 
 export function clearTradeHistory() {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.removeItem(userStorageKey(STORAGE_KEY)); notifyUserDataChanged() } catch { /* Ignore storage restrictions. */ }
+  try { localStorage.removeItem(userStorageKey(STORAGE_KEY)); localStorage.setItem(userStorageKey(HISTORY_CLEAR_KEY), 'true'); notifyUserDataChanged() } catch { /* Ignore storage restrictions. */ }
 }

@@ -31,6 +31,7 @@ export const DEFAULT_STRATEGIES: ParityStrategy[] = [
 ]
 
 const CONFIG_KEY = 'go-trade-v2.strategies.v1'
+const DELETED_STRATEGIES_KEY = 'go-trade-v2.deleted-strategy-ids.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
 const CONFLUENCE_ENABLE_MIGRATION_KEY = 'go-trade-v2.confluence-enable-migration.v1'
 
@@ -152,7 +153,18 @@ export function readStrategies(): ParityStrategy[] {
 
 export function saveStrategies(strategies: ParityStrategy[]) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(userStorageKey(CONFIG_KEY), JSON.stringify(strategies)); notifyUserDataChanged() } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
+  try {
+    const configKey = userStorageKey(CONFIG_KEY)
+    const deletedKey = userStorageKey(DELETED_STRATEGIES_KEY)
+    const previous = JSON.parse(localStorage.getItem(configKey) ?? '[]') as ParityStrategy[]
+    const nextIds = new Set(strategies.map((item) => item.id))
+    const deleted = new Set<string>(JSON.parse(localStorage.getItem(deletedKey) ?? '[]') as string[])
+    for (const item of previous) if (!nextIds.has(item.id)) deleted.add(item.id)
+    for (const item of strategies) deleted.delete(item.id)
+    localStorage.setItem(deletedKey, JSON.stringify([...deleted]))
+    localStorage.setItem(configKey, JSON.stringify(strategies))
+    notifyUserDataChanged()
+  } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {

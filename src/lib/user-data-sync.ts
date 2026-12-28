@@ -6,6 +6,8 @@ const USER_PREFIX = 'go-trade-v2.user.'
 const STRATEGIES_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
 const HISTORY_KEY = 'go-trade-v2.trade-history.v1'
+const DELETED_STRATEGIES_KEY = 'go-trade-v2.deleted-strategy-ids.v1'
+const HISTORY_CLEAR_KEY = 'go-trade-v2.history-cleared.v1'
 const CHANGE_EVENT = 'go-trade-user-data-changed'
 
 type SyncSession = { access_token?: string; user?: { id?: string } }
@@ -58,6 +60,13 @@ async function rest<T>(table: string, token: string, query: string): Promise<T> 
   if (!response.ok) throw new Error(`Supabase read failed: ${table} (${response.status})`)
   return response.json() as Promise<T>
 }
+async function removeRows(table: string, token: string, query: string) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}${query}`, {
+    method: 'DELETE',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, Prefer: 'return=minimal' },
+  })
+  if (!response.ok) throw new Error(`Supabase delete failed: ${table} (${response.status})`)
+}
 async function upsert(table: string, token: string, rows: unknown[]) {
   if (!rows.length) return
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
@@ -85,7 +94,7 @@ export async function syncUserData(session: SyncSession) {
   ])
 
   const localSettingRows = localKeys(prefix)
-    .filter((key) => ![STRATEGIES_KEY, PERFORMANCE_KEY, HISTORY_KEY].some((suffix) => key === prefix + suffix))
+    .filter((key) => ![STRATEGIES_KEY, PERFORMANCE_KEY, HISTORY_KEY, DELETED_STRATEGIES_KEY, HISTORY_CLEAR_KEY].some((suffix) => key === prefix + suffix))
     .map((key) => ({ user_id: userId, setting_key: key.slice(prefix.length), setting_value: readStoredValue(key) }))
     .filter((row) => row.setting_value !== null)
   const localSettingKeys = new Set(localSettingRows.map((row) => row.setting_key))
@@ -93,6 +102,8 @@ export async function syncUserData(session: SyncSession) {
     if (!localSettingKeys.has(row.setting_key)) localStorage.setItem(prefix + row.setting_key, typeof row.setting_value === 'string' ? row.setting_value : JSON.stringify(row.setting_value))
   }
 
+  const deletedStrategyIds = readJson<string[]>(prefix + DELETED_STRATEGIES_KEY, [])
+  const deletedStrategySet = new Set(deletedStrategyIds)
   const strategies = readJson<Array<Record<string, unknown>>>(prefix + STRATEGIES_KEY, [])
   const localStrategyIds = new Set(strategies.filter((item) => typeof item.id === 'string').map((item) => String(item.id)))
   const strategyRows = strategies.filter((item) => typeof item.id === 'string').map((item) => ({
@@ -100,7 +111,7 @@ export async function syncUserData(session: SyncSession) {
   }))
   const mergedStrategies = [...strategies]
   for (const row of cloudStrategies) {
-    if (!localStrategyIds.has(row.strategy_id)) {
+    if (!localStrategyIds.has(row.strategy_id) && !deletedStrategySet.has(row.strategy_id)) {
       mergedStrategies.push(row.strategy)
       strategyRows.push({ user_id: userId, strategy_id: row.strategy_id, strategy: row.strategy })
     }
@@ -125,9 +136,10 @@ export async function syncUserData(session: SyncSession) {
       : [],
   )
 
+  const clearHistory = localStorage.getItem(prefix + HISTORY_CLEAR_KEY) === 'true'
   const localHistory = readJson<StoredTrade[]>(prefix + HISTORY_KEY, [])
   const historyMap = new Map<string, StoredTrade>()
-  for (const item of cloudHistory.map(historyFromRow)) {
+  for (const item of (clearHistory ? [] : cloudHistory.map(historyFromRow))) {
     const key = [item.id, item.accountType, item.mode ?? 'robot'].join(':')
     historyMap.set(key, item)
   }
@@ -136,13 +148,21 @@ export async function syncUserData(session: SyncSession) {
   if (mergedHistory.length) localStorage.setItem(prefix + HISTORY_KEY, JSON.stringify(mergedHistory))
   const historyRows = mergedHistory.map((item) => historyToRow(userId, item))
 
+  const strategyDeleteQuery = deletedStrategyIds.length
+    ? `?user_id=eq.${encodeURIComponent(userId)}&strategy_id=in.(${deletedStrategyIds.map((id) => `\"${id.replace(/\"/g, '\\\"')}\"`).join(',')})`
+    : ''
+  const historyDeleteQuery = `?user_id=eq.${encodeURIComponent(userId)}`
   await Promise.all([
+    deletedStrategyIds.length ? removeRows('go_trade_strategies', session.access_token, strategyDeleteQuery) : Promise.resolve(),
+    clearHistory ? removeRows('go_trade_trade_history', session.access_token, historyDeleteQuery) : Promise.resolve(),
     upsert('go_trade_user_settings', session.access_token, localSettingRows),
     upsert('go_trade_strategies', session.access_token, strategyRows),
     upsert('go_trade_strategy_performance', session.access_token, performanceRows),
     upsert('go_trade_trade_history', session.access_token, historyRows),
   ])
-  if (mergedHistory.length !== localHistory.length || cloudHistory.length) window.dispatchEvent(new Event('go-trade-history-updated'))
+  if (deletedStrategyIds.length) localStorage.removeItem(prefix + DELETED_STRATEGIES_KEY)
+  if (clearHistory) localStorage.removeItem(prefix + HISTORY_CLEAR_KEY)
+  if (mergedHistory.length !== localHistory.length || cloudHistory.length || clearHistory) window.dispatchEvent(new Event('go-trade-history-updated'))
 }
 
 /** Best-effort sync; network failures never block the trading interface. */
