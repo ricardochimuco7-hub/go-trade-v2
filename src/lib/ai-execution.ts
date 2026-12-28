@@ -1,10 +1,10 @@
-export type AiBias = 'CALL' | 'PUT' | 'AGUARDAR'
+export type AiSignal = { type: 'DIGITMATCH'; barrier: number; epoch: number } | null
 
 export function selectFreshAiContract(
-  bias: AiBias,
-  epoch: number,
+  signal: AiSignal,
   lastConsumedEpoch: number,
-): { type: 'CALL' | 'PUT'; epoch: number } | null {
-  if (bias === 'AGUARDAR' || !Number.isFinite(epoch) || epoch <= lastConsumedEpoch) return null
-  return { type: bias, epoch }
+): { type: 'DIGITMATCH'; barrier: number; epoch: number } | null {
+  if (!signal || !Number.isFinite(signal.epoch) || signal.epoch <= lastConsumedEpoch) return null
+  if (!Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9) return null
+  return { type: 'DIGITMATCH', barrier: signal.barrier, epoch: signal.epoch }
 }
