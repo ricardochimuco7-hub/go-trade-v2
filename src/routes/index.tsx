@@ -272,8 +272,7 @@ export function Dashboard() {
             <a href="/estrategias">Estratégias</a>
             <a href="/risco">Gestão de risco</a>
             <a href="/historico"><History size={16} aria-hidden="true" /> Histórico</a>
-            <a href="https://app.deriv.com/cashier/deposit" target="_blank" rel="noopener noreferrer">Depositar</a>
-            <a href="https://app.deriv.com/cashier/withdrawal" target="_blank" rel="noopener noreferrer">Retirar</a>
+            <a href="/transacoes"><Wallet size={15} aria-hidden="true" /> Transações</a>
             <a href="/configuracoes"><Settings2 size={15} aria-hidden="true" /> Configurações</a>
           </nav>
           {token ? (
