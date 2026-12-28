@@ -744,7 +744,6 @@ export class TradingSession {
       },
       ...this.state.trades,
     ]
-    if (strategyId) recordStrategyResult(this.account.account_type, strategyId, result)
     recordTradeHistory({
       id,
       time: sellTime ? sellTime * 1000 : Date.now(),
