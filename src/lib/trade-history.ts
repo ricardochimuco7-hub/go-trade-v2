@@ -1,3 +1,4 @@
+import { userStorageKey } from './user-storage'
 import type { ContractType } from './deriv'
 
 export type StoredTrade = {
@@ -20,7 +21,7 @@ export const TRADE_HISTORY_UPDATED_EVENT = 'go-trade-history-updated'
 export function readTradeHistory(): StoredTrade[] {
   if (typeof localStorage === 'undefined') return []
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+    const parsed: unknown = JSON.parse(localStorage.getItem(userStorageKey(STORAGE_KEY)) ?? '[]')
     if (!Array.isArray(parsed)) return []
     return parsed.filter((item): item is StoredTrade =>
       item && typeof item === 'object' &&
@@ -40,12 +41,12 @@ export function recordTradeHistory(trade: StoredTrade) {
   try {
     const history = readTradeHistory()
     if (history.some((item) => item.id === trade.id && item.accountType === trade.accountType && (item.mode ?? 'robot') === (trade.mode ?? 'robot'))) return
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([trade, ...history].slice(0, MAX_HISTORY)))
+    localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify([trade, ...history].slice(0, MAX_HISTORY)))
     if (typeof window !== 'undefined') window.dispatchEvent(new Event(TRADE_HISTORY_UPDATED_EVENT))
   } catch { /* Keep the live trading session independent from browser storage. */ }
 }
 
 export function clearTradeHistory() {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.removeItem(STORAGE_KEY) } catch { /* Ignore storage restrictions. */ }
+  try { localStorage.removeItem(userStorageKey(STORAGE_KEY)) } catch { /* Ignore storage restrictions. */ }
 }
