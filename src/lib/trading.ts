@@ -188,10 +188,6 @@ export class TradingSession {
     this.cycleId = undefined
     this.cycleLosses = 0
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
-    if (this.account.account_type !== 'demo') {
-      this.set({ error: 'A execução automática está limitada à conta DEMO durante a fase de testes.', notice: '' })
-      return
-    }
     if (!selectedStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')) {
       this.set({ error: 'Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência funciona como filtro adicional.', notice: '' })
       return
@@ -254,10 +250,6 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
-    if (this.account.account_type !== 'demo') {
-      this.set({ error: 'A execução da IA Híbrida está limitada à conta DEMO durante a fase de validação.', notice: '' })
-      return
-    }
     if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 3 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
       this.set({ error: 'A IA exige PAR/ÍMPAR e um ciclo de recuperação com exatamente três operações.', notice: '' })
       return
