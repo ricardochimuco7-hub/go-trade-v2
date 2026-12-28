@@ -1,4 +1,5 @@
 import { BrandMark } from '../components/brand-mark'
+import { GoTradeAuth } from '../components/go-trade-auth'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Activity,
@@ -320,6 +321,8 @@ export function Dashboard() {
           </div>
           <MarketStatus status={market.status} />
         </header>
+
+        <GoTradeAuth />
 
         <section className="mode-switcher panel" aria-label="Modalidades de negociação">
           <button
