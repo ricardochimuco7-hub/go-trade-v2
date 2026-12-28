@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tick, Account } from '../lib/deriv'
 import { analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
-import type { AiSignal } from '../lib/ai-execution'
+import type { AiSignal } from '../lib/ai-execution.ts'
 
 type ProjectionRecord = {
   id: string
@@ -98,10 +98,12 @@ export function AiHybridScorePanel({
   }, [analysis, latestTick, status, storageKey, symbol])
 
   const best = analysis.digits[0]
-  const signal: AiSignal = status === 'live' && analysis.sufficient && best && best.score >= 65
+  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65
     ? { type: 'DIGITMATCH', barrier: best.digit, epoch: analysis.latestEpoch }
-    : null
-  useEffect(() => { onSignalChange(signal) }, [signal, onSignalChange])
+    : null, [status, analysis])
+  const signalCallback = useRef(onSignalChange)
+  useEffect(() => { signalCallback.current = onSignalChange }, [onSignalChange])
+  useEffect(() => { signalCallback.current(signal) }, [signal])
 
   const amount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
   const stakeValue = amount(stake)
