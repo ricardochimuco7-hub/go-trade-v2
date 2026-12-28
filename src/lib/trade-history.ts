@@ -1,4 +1,5 @@
 import { userStorageKey } from './user-storage.ts'
+import { notifyUserDataChanged } from './user-data-sync.ts'
 import type { ContractType } from './deriv'
 
 export type StoredTrade = {
@@ -42,11 +43,11 @@ export function recordTradeHistory(trade: StoredTrade) {
     const history = readTradeHistory()
     if (history.some((item) => item.id === trade.id && item.accountType === trade.accountType && (item.mode ?? 'robot') === (trade.mode ?? 'robot'))) return
     localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify([trade, ...history].slice(0, MAX_HISTORY)))
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(TRADE_HISTORY_UPDATED_EVENT))
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(TRADE_HISTORY_UPDATED_EVENT)); notifyUserDataChanged()
   } catch { /* Keep the live trading session independent from browser storage. */ }
 }
 
 export function clearTradeHistory() {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.removeItem(userStorageKey(STORAGE_KEY)) } catch { /* Ignore storage restrictions. */ }
+  try { localStorage.removeItem(userStorageKey(STORAGE_KEY)); notifyUserDataChanged() } catch { /* Ignore storage restrictions. */ }
 }

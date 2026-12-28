@@ -1,4 +1,5 @@
 import { userStorageKey } from './user-storage.ts'
+import { notifyUserDataChanged } from './user-data-sync.ts'
 import type { StrategyPerformance } from './strategy-config.ts'
 
 type StoredCyclePerformance = {
@@ -37,7 +38,7 @@ export function recordStrategyCycleResult(
   else if (profit < 0) result.losses += 1
   else result.neutral += 1
   result.cycleIds = [...result.cycleIds, cycleId].slice(-MAX_CYCLE_IDS)
-  try { localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify(all)) } catch { /* Statistics must never interrupt trading. */ }
+  try { localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify(all)); notifyUserDataChanged() } catch { /* Statistics must never interrupt trading. */ }
 }
 
 export function readStrategyCyclePerformance(

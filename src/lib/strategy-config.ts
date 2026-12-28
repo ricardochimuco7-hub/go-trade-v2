@@ -1,4 +1,5 @@
 import { userStorageKey } from './user-storage.ts'
+import { notifyUserDataChanged } from './user-data-sync.ts'
 export type StrategyParity = 'even' | 'odd'
 export type StrategyContract = 'DIGITEVEN' | 'DIGITODD'
 
@@ -48,7 +49,7 @@ export function readRecoveryMode(): RecoveryMode {
 
 export function saveRecoveryMode(mode: RecoveryMode) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(userStorageKey(RECOVERY_MODE_KEY), mode) } catch { /* Keep the current selection if storage is unavailable. */ }
+  try { localStorage.setItem(userStorageKey(RECOVERY_MODE_KEY), mode); notifyUserDataChanged() } catch { /* Keep the current selection if storage is unavailable. */ }
 }
 
 type StoredPerformance = Record<string, Record<string, { wins: number; losses: number; neutral?: number }>>
@@ -151,7 +152,7 @@ export function readStrategies(): ParityStrategy[] {
 
 export function saveStrategies(strategies: ParityStrategy[]) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(userStorageKey(CONFIG_KEY), JSON.stringify(strategies)) } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
+  try { localStorage.setItem(userStorageKey(CONFIG_KEY), JSON.stringify(strategies)); notifyUserDataChanged() } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
@@ -165,7 +166,7 @@ export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: s
   if (profit > 0) result.wins += 1
   else if (profit < 0) result.losses += 1
   else result.neutral = (result.neutral ?? 0) + 1
-  try { localStorage.setItem(userStorageKey(PERFORMANCE_KEY), JSON.stringify(all)) } catch { /* Keep trading independent from browser storage availability. */ }
+  try { localStorage.setItem(userStorageKey(PERFORMANCE_KEY), JSON.stringify(all)); notifyUserDataChanged() } catch { /* Keep trading independent from browser storage availability. */ }
 }
 
 export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId: string): StrategyPerformance {
