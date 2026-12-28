@@ -211,7 +211,7 @@ export function Dashboard() {
   }
 
   async function requestRealAccount() {
-    if (!token || realAccountCreating || busy) return
+    if (!token || realAccountCreating || anyLocked) return
     const approved = window.confirm(
       'Deseja solicitar à Deriv a criação de uma conta REAL em USD? A disponibilidade depende da elegibilidade e da verificação da sua conta. A criação não inicia operações, mas a conta poderá negociar com dinheiro real.',
     )
@@ -390,7 +390,7 @@ export function Dashboard() {
                 className="button button-outline"
                 type="button"
                 onClick={() => void requestRealAccount()}
-                disabled={realAccountCreating || anyBusy || accountsLoading}
+                disabled={realAccountCreating || anyLocked || accountsLoading}
               >
                 {realAccountCreating ? 'A solicitar…' : 'Solicitar conta real'}
               </button>
