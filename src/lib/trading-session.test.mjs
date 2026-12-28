@@ -387,7 +387,7 @@ test('robot: confirmed recovery waits for a fresh parity signal after each loss'
 })
 
 
-test('robot: one uninterrupted parity run can trigger only one strategy cycle, even with 3- and 4-tick rules enabled', async () => {
+test('robot: 3- and 4-tick rules can trigger sequential cycles in one uninterrupted run without overlap', async () => {
   const h = await createHarness()
   try {
     const strategies = [
@@ -414,23 +414,33 @@ test('robot: one uninterrupted parity run can trigger only one strategy cycle, e
         contract_id: 7654950, is_sold: 1, profit: 0.5, sell_time: 1_700_700_000,
       },
     })
-    await new Promise((resolve) => setTimeout(resolve, 40))
-    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1,
-      'the 4-tick strategy must not reuse the same uninterrupted run after the 3-tick strategy wins')
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD',
+      'the queued 4-tick rule must be proposed only after the 3-tick contract settles')
 
-    // More ticks of the same parity still belong to the consumed run.
+    // Further ticks in the same run cannot duplicate the already queued 4-tick signal.
     h.socket.emit({ tick: { quote: 10.12, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.14, pip_size: 2 } })
     await new Promise((resolve) => setTimeout(resolve, 40))
-    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 2)
 
-    // A parity change starts a genuinely new run; three new even digits can signal again.
+    // Complete the 4-tick cycle, then a parity change permits a genuinely new run.
+    const secondBuy = h.confirmProposal()
+    const secondWatch = h.confirmBuy(secondBuy, 7654951)
+    h.socket.emit({
+      req_id: secondWatch.req_id,
+      subscription: { id: 'queued-four-tick-cycle' },
+      proposal_open_contract: {
+        contract_id: 7654951, is_sold: 1, profit: 0.5, sell_time: 1_700_700_001,
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 40))
     h.confirmConfluence('odd', 2)
     h.socket.emit({ tick: { quote: 10.15, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.16, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.18, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.20, pip_size: 2 } })
-    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 3)
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
     h.cleanup()
