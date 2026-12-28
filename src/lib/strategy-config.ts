@@ -32,13 +32,13 @@ const CONFIG_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
 const CONFLUENCE_ENABLE_MIGRATION_KEY = 'go-trade-v2.confluence-enable-migration.v1'
 
-export type RecoveryMode = 'confirmed' | 'automatic'
+export type RecoveryMode = 'normal' | 'recovery'
 const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
 
 export function readRecoveryMode(): RecoveryMode {
   if (typeof localStorage === 'undefined') return 'automatic'
   try {
-    return localStorage.getItem(RECOVERY_MODE_KEY) === 'confirmed' ? 'confirmed' : 'automatic'
+    return localStorage.getItem(RECOVERY_MODE_KEY) === 'normal' ? 'normal' : 'recovery'
   } catch {
     return 'automatic'
   }
