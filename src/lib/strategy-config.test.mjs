@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   DEFAULT_STRATEGIES,
+  ensureAtLeastOneParityStrategy,
   calculatePerformance,
   getStrategySignals,
   validateStrategy,
@@ -34,4 +35,17 @@ test('accuracy uses completed wins and losses only and has no invented zero-trad
   assert.deepEqual(calculatePerformance(0, 0), { wins: 0, losses: 0, neutral: 0, completed: 0, accuracy: null })
   assert.deepEqual(calculatePerformance(3, 1), { wins: 3, losses: 1, neutral: 0, completed: 4, accuracy: 75 })
   assert.equal(calculatePerformance(3, 1, 1).accuracy, 60)
+})
+
+test('at least one sequence parity strategy stays active when saved choices are all off', () => {
+  const disabled = DEFAULT_STRATEGIES.map((item) => ({ ...item, enabled: false }))
+  const safe = ensureAtLeastOneParityStrategy(disabled)
+  assert.equal(safe.some((item) => item.enabled && item.kind !== 'confluence' && item.id !== 'confluence-2h-8h'), true)
+  assert.equal(safe.find((item) => item.id === 'even-3')?.enabled, true)
+  assert.equal(safe.find((item) => item.id === 'confluence-2h-8h')?.enabled, false)
+})
+
+test('confluence alone is supplemented with an active parity sequence strategy', () => {
+  const safe = ensureAtLeastOneParityStrategy([DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')!])
+  assert.equal(safe.some((item) => item.enabled && item.kind !== 'confluence' && item.id !== 'confluence-2h-8h'), true)
 })
