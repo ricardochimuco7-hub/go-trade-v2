@@ -73,6 +73,9 @@ export function AiHybridScorePanel({
   useEffect(() => {
     setRecords(readRecords(storageKey))
   }, [storageKey])
+  useEffect(() => {
+    setAuthorized(false)
+  }, [account?.account_id])
 
   const analysis = useMemo(() => analyzeAiScore(analysisTicks), [analysisTicks, clock])
   const latestTick = ticks.at(-1)
@@ -131,7 +134,7 @@ export function AiHybridScorePanel({
     validMoney(recoveryMaxStake) && recoveryMaxStake <= balance &&
     validMoney(targetValue) && validMoney(limitValue) &&
     /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
-  const readyToExecute = account?.account_type === 'demo' && trade?.connection === 'ready' &&
+  const readyToExecute = Boolean(account) && trade?.connection === 'ready' &&
     trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= AI_MIN_EXECUTION_SCORE)
   const canStart = readyToExecute && validRisk && authorized && !busy
   const executionSettings: Settings = {
@@ -238,7 +241,7 @@ export function AiHybridScorePanel({
         </div>
       </div>
       <div className="ai-score-section ai-execution-section">
-        <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · recuperação até 3 operações</span></div>
+        <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>{account?.account_type === 'real' ? 'Conta REAL' : 'Conta DEMO'} · recuperação até 3 operações</span></div>
         <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Sinais moderados (score 60–64) e fortes (65 ou mais) são avaliados. A entrada só acontece quando a estratégia, a leitura PAR/ÍMPAR da IA e a confluência confirmam a mesma direção; sinais contraditórios continuam bloqueados. As projeções a partir de 60 são registadas para avaliação, mas a execução pode considerar score a partir de 60, desde que estratégia e confluência confirmem a mesma direção. O score considera a frequência recente dos últimos 20, 50 e 100 ticks. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
         <div className="settings-fields">
           <div className="field">
@@ -263,13 +266,13 @@ export function AiHybridScorePanel({
           </div>
         </div>
         <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram apenas esse ciclo de recuperação; a IA continua a observar e aguardar um novo sinal. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. A sessão só termina automaticamente ao atingir Take Profit ou Stop Loss.</p>
-        {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
-        {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
+        {!account && <p className="alert" role="alert">Conecte uma conta Deriv para preparar a execução.</p>}
+        {account && !readyToExecute && !busy && trade?.mode !== 'review' && (
           <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
         )}
         <label className="strategy-select-item">
           <input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} disabled={busy} />
-          <span className="strategy-select-copy"><strong>Autorizo a IA Híbrida a executar operações automaticamente na minha conta DEMO, dentro destes limites.</strong><small>Esta autorização não permite operações em conta REAL.</small></span>
+          <span className="strategy-select-copy"><strong>Autorizo a IA Híbrida a executar operações automaticamente na conta {account?.account_type === 'real' ? 'REAL' : 'DEMO'} selecionada, dentro destes limites.</strong><small>A autorização é reiniciada quando mudares de conta. Na conta REAL, também será pedida confirmação antes de iniciar.</small></span>
         </label>
         {trade?.error && <p className="alert" role="alert">{trade.error}</p>}
         {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
@@ -282,7 +285,7 @@ export function AiHybridScorePanel({
         )}
       </div>
       <TradeActivityList trades={trade?.trades ?? []} currency={account?.currency ?? 'USD'} title="Entradas da IA Híbrida" />
-      <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. A execução permanece limitada à DEMO durante a validação; não existe garantia de lucro.</p>
+      <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. DEMO e REAL estão disponíveis conforme a conta selecionada. Operar envolve risco e não existe garantia de lucro.</p>
     </section>
   )
 }
