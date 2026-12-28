@@ -79,6 +79,22 @@ export function calculatePerformance(wins: number, losses: number, neutral = 0):
   return { wins, losses, neutral, completed, accuracy: completed ? (wins / completed) * 100 : null }
 }
 
+export function ensureAtLeastOneParityStrategy(strategies: ParityStrategy[]): ParityStrategy[] {
+  const hasParity = (items: ParityStrategy[]) => items.some((item) =>
+    item.kind !== 'confluence' && item.id !== 'confluence-2h-8h',
+  )
+  let next = [...strategies]
+  if (!hasParity(next)) {
+    const fallback = DEFAULT_STRATEGIES.find((item) => item.id === 'even-3')!
+    next = [{ ...fallback }, ...next]
+  }
+  if (!next.some((item) => item.enabled && item.kind !== 'confluence' && item.id !== 'confluence-2h-8h')) {
+    const fallback = next.find((item) => item.kind !== 'confluence' && item.id !== 'confluence-2h-8h')!
+    next = next.map((item) => item.id === fallback.id ? { ...item, enabled: true } : item)
+  }
+  return next
+}
+
 export function readStrategies(): ParityStrategy[] {
   if (typeof localStorage === 'undefined') return DEFAULT_STRATEGIES
   try {
@@ -98,7 +114,9 @@ export function readStrategies(): ParityStrategy[] {
     if (!valid.some((item) => item.id === 'confluence-2h-8h')) {
       valid.push(DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')!)
     }
-    return valid
+    const safe = ensureAtLeastOneParityStrategy(valid)
+    if (JSON.stringify(safe) !== JSON.stringify(valid)) saveStrategies(safe)
+    return safe
   } catch {
     return DEFAULT_STRATEGIES
   }
