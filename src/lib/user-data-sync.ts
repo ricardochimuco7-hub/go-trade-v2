@@ -90,7 +90,7 @@ export async function syncUserData(session: SyncSession) {
     .filter((row) => row.setting_value !== null)
   const localSettingKeys = new Set(localSettingRows.map((row) => row.setting_key))
   for (const row of cloudSettings) {
-    if (!localSettingKeys.has(row.setting_key)) localStorage.setItem(prefix + row.setting_key, JSON.stringify(row.setting_value))
+    if (!localSettingKeys.has(row.setting_key)) localStorage.setItem(prefix + row.setting_key, typeof row.setting_value === 'string' ? row.setting_value : JSON.stringify(row.setting_value))
   }
 
   const strategies = readJson<Array<Record<string, unknown>>>(prefix + STRATEGIES_KEY, [])
