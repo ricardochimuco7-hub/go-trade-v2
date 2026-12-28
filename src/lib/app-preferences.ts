@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 import { VOLATILITY_MARKETS, type VolatilitySymbol } from './deriv'
 
 const MARKET_KEY = 'go-trade-v2.default-market.v1'
