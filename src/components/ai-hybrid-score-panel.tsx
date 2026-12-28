@@ -77,10 +77,15 @@ export function AiHybridScorePanel({
     if (status !== 'live' || !analysis.sufficient || !latestTick || !analysis.latestEpoch || !analysis.digits.length) return
     setRecords(current => {
       let next = [...current]
-      const latestDigit = aiLastDigit(latestTick)
-      next = next.map(record => record.outcome === null && latestTick.epoch > record.epoch
-        ? { ...record, outcome: record.digit === latestDigit }
-        : record)
+      next = next.map(record => {
+        if (record.outcome !== null) return record
+        // Evaluate against the first tick strictly after the projection, even
+        // when several market ticks arrive between React updates.
+        const followingTick = ticks.find(tick => tick.epoch > record.epoch)
+        return followingTick
+          ? { ...record, outcome: record.digit === aiLastDigit(followingTick) }
+          : record
+      })
       const best = analysis.digits[0]
       if (best.score >= 65) {
         const id = `${symbol}:${analysis.latestEpoch}`
