@@ -119,14 +119,14 @@ function StrategiesPage() {
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelo de recuperação da Camila</h2><p>Escolhe como a Camila deve agir depois de uma perda.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre operar sem gale ou usar recuperação automática.</p></div></div>
           </div>
-          <label className="field-label" htmlFor="recovery-mode-select">Modelo para testar</label>
+          <label className="field-label" htmlFor="recovery-mode-select">Modelo de operação</label>
           <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
-            <option value="confirmed">Modelo 1 — Gale por nova confirmação</option>
-            <option value="automatic">Modelo 2 — Gale automático</option>
+            <option value="normal">Modelo 1 — Normal (sem gale)</option>
+            <option value="recovery">Modelo 2 — Com recuperação (Martingale)</option>
           </select>
-          <p className="field-hint" style={{ marginTop: '0.75rem' }}>{recoveryMode === 'confirmed' ? 'Após uma perda, aguarda um novo sinal de PAR/ÍMPAR antes da entrada seguinte. Máximo de 3 entradas no ciclo.' : 'Após uma perda, repete automaticamente o mesmo sinal, sem esperar nova confirmação. Máximo de 3 entradas no ciclo.'} A vitória reinicia na stake inicial. A escolha fica guardada neste dispositivo.</p>
+          <p className="field-hint" style={{ marginTop: '0.75rem' }}>{recoveryMode === 'normal' ? 'Cada sinal gera apenas uma entrada. Se perder, encerra esse ciclo sem gale e aguarda uma nova confirmação para voltar a entrar.' : 'Após uma perda, aplica automaticamente os gales no mesmo sinal, sem esperar outra confirmação. A vitória encerra o ciclo e reinicia na stake inicial; se esgotar os níveis, aguarda uma nova confirmação.'} A escolha fica guardada neste dispositivo.</p>
         </section>
 
         <section className="strategy-rules" aria-label="Quatro regras de paridade">
