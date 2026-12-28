@@ -1,71 +1,42 @@
-# Migração Go Trade V2 — Cloudflare Workers
+# Go Trade V2 — Cloudflare Workers (produção)
 
-Esta branch prepara o Go Trade para Cloudflare Workers, mantendo TanStack Start, React e SSR. Não publica a partir de cloudflare-migration. A publicação automática só acontece quando um commit chega à main.
+## Endereço oficial
+**https://gotrade.ricardochimuco7.workers.dev**
 
-## 1. Criar a conta Cloudflare
-1. Abre https://dash.cloudflare.com/sign-up.
-2. Cria a conta e confirma o e-mail.
-3. Entra em https://dash.cloudflare.com.
-4. Não desligues ainda o Netlify nem alteres o domínio atual.
+A migração para Cloudflare Workers está concluída e a produção é publicada pelo workflow do GitHub Actions quando há um push aprovado para `main`. O Worker de produção chama-se `gotrade`.
 
-## 2. Encontrar o Account ID
-1. Abre Workers & Pages → Overview.
-2. Localiza Account ID nos detalhes da conta.
-3. Copia o identificador para o GitHub Secret no passo 4. Não o publiques no chat.
+Não uses o endereço antigo da Netlify para operar ou testar a versão atual. O Worker de preview `gotrade-preview` é apenas para validações isoladas; não é o endereço oficial.
 
-## 3. Criar o API Token
-1. Abre o avatar/perfil → My Profile → API Tokens.
-2. Carrega em Create Token.
-3. Escolhe Edit Cloudflare Workers, se disponível. Se criares um token personalizado, define Account → Workers Scripts → Edit.
-4. Em Account Resources, restringe o token à conta Go Trade.
-5. Continua em Continue to summary → Create Token.
-6. Copia o token e guarda-o em segurança. Não o envies no chat nem o coloques no repositório.
+## Publicação
+- Repositório: https://github.com/ricardochimuco7-hub/go-trade-v2
+- Workflow: `.github/workflows/deploy-cloudflare.yml`
+- Branch de produção: `main`
+- Configuração do Worker: `wrangler.jsonc`
+- O workflow executa testes, build e verificação TypeScript antes de executar `wrangler deploy`.
 
-## 4. Adicionar GitHub Secrets e Variable
-1. Abre https://github.com/ricardochimuco7-hub/go-trade-v2.
-2. Entra em Settings → Secrets and variables → Actions.
-3. Em Secrets, carrega New repository secret.
-4. Nome: CLOUDFLARE_API_TOKEN. Valor: cola o API Token.
-5. Cria outro secret: CLOUDFLARE_ACCOUNT_ID. Valor: cola o Account ID.
-6. Abre o separador Variables e carrega New repository variable.
-7. Nome: VITE_DERIV_CLIENT_ID. Valor: Client ID público da aplicação OAuth Go Trade na Deriv.
-8. Não coloques tokens Deriv dos utilizadores nos Secrets. OAuth usa PKCE e não tem client secret.
+## OAuth Deriv — configuração obrigatória
+O código calcula a Redirect URI a partir da origem que o utilizador está a visitar. Para produção, a aplicação OAuth Go Trade na Deriv deve permitir exatamente esta Redirect URI:
 
-## 5. Testar a branch sem publicar
-1. No GitHub, abre Actions → Cloudflare Workers.
-2. Abre a execução do push na branch cloudflare-migration.
-3. Confirma os testes, TypeScript, build e wrangler deploy --dry-run.
-4. O dry-run valida o bundle; não cria nem atualiza o Worker.
+`https://gotrade.ricardochimuco7.workers.dev`
 
-## 6. Ligar domínio (só depois da aprovação)
-1. Abre Cloudflare → Workers & Pages → gotrade → Settings → Domains & Routes.
-2. Escolhe Add → Custom Domain.
-3. Introduz o domínio escolhido e confirma. Se a zona já estiver na Cloudflare, os registos DNS necessários serão criados.
-4. Se o domínio ainda estiver noutro fornecedor DNS, abre Websites → Add a site e adiciona o domínio.
-5. A Cloudflare apresenta os nameservers atribuídos. Abre o painel do registrador onde compraste o domínio e substitui os nameservers antigos pelos dois indicados.
-6. Guarda e aguarda a ativação da zona. A mudança de nameservers pode afetar e-mail e outros registos DNS; confirma-os antes da troca.
-7. Não alteres nameservers nem domínio antes de aprovares a migração.
+Mantém os âmbitos `trade` e `account_manage`. A rota `/api/deriv-token` faz a troca OAuth server-side com PKCE e valida que o pedido vem da mesma origem. Se o login Deriv falhar, confirma primeiro a Redirect URI permitida na configuração da aplicação Deriv.
 
-## 7. Atualizar OAuth na Deriv
-1. Abre o painel de programador Deriv e seleciona a aplicação Go Trade.
-2. Adiciona como Redirect URI exatamente a origem final do Worker, sem caminho.
-3. Mantém os âmbitos trade e account_manage.
-4. O Go Trade usa automaticamente a origem atual do navegador como Redirect URI.
-5. Testa o login na nova origem antes de remover a URI antiga.
+Não removas uma URI antiga da lista da Deriv antes de confirmares que o login funciona na origem nova; mas não uses a origem antiga para entrar na plataforma atual.
 
-## 8. Testes funcionais antes de produção
-- Abrir a página inicial e navegar Painel, Estratégias e Histórico.
-- Entrar na Deriv com uma conta DEMO.
-- Confirmar a troca OAuth em /api/deriv-token.
-- Confirmar ticks em tempo real no WebSocket da Deriv e alternar mercados.
-- Fazer uma operação DEMO e confirmar o resultado no histórico.
-- Confirmar que Parar interrompe novas operações.
-- Não testar com dinheiro real durante a migração.
+## Variáveis e segredos do GitHub
+- Variable `VITE_DERIV_CLIENT_ID`: Client ID público da aplicação OAuth Go Trade.
+- Secret `CLOUDFLARE_API_TOKEN`: token de deploy do Worker.
+- Secret `CLOUDFLARE_ACCOUNT_ID`: Account ID Cloudflare.
+- Não guardes tokens de acesso dos utilizadores, OTPs ou verificadores PKCE no repositório.
 
-## 9. Limites Workers Free e CPU
-O plano Free limita cada pedido HTTP dinâmico a 10 ms de CPU e a 100.000 pedidos dinâmicos por dia (confirma os limites vigentes na tua conta). O tempo de espera de rede não é CPU. A observabilidade fica ativa para recolher métricas. Ainda não foi possível medir o CPU time desta aplicação: não assumas que está abaixo de 10 ms até medir tráfego representativo e p95/p99. Se exceder ou se aproximar frequentemente de 10 ms, considera Workers Paid antes do merge.
+## Teste funcional seguro
+1. Abre apenas https://gotrade.ricardochimuco7.workers.dev.
+2. Confirma que o painel, Estratégias e Histórico carregam.
+3. Liga a Deriv numa conta DEMO e confirma o retorno OAuth para o mesmo endereço.
+4. Confirma os ticks ao vivo e a seleção de mercado.
+5. Testa uma operação DEMO e confirma o resultado no histórico.
+6. Carrega em STOP e confirma que não são enviadas novas ordens.
+7. Não uses dinheiro real para validar correções ou a migração.
 
-## 10. Variáveis
-- Build pública: VITE_DERIV_CLIENT_ID (GitHub Actions Variables).
-- Secrets do workflow: CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID (GitHub Actions Secrets).
-- Secrets de runtime do Worker: nenhum obrigatório no código atual. OAuth PKCE não requer client secret.
+## Limites e observabilidade
+A observabilidade do Worker está ativa. Mede o consumo de CPU e os pedidos reais antes de concluir que o plano Free é suficiente; não assumas limites sem consultar o painel Cloudflare da conta.

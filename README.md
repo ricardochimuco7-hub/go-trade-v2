@@ -1,28 +1,34 @@
 # Go Trade V2
 
-Terminal de negociação em português, tema escuro e mobile-first para acompanhar índices de volatilidade e operar contratos de Par ou Ímpar na Deriv. O bot só começa quando o utilizador configura Take Profit e Stop Loss e carrega explicitamente em Iniciar bot. A conta demo é selecionada por padrão.
+Terminal de negociação em português, tema escuro e mobile-first para acompanhar índices de volatilidade e operar contratos de Par ou Ímpar na Deriv.
 
-## Desenvolvimento local
-Use Node.js 24 e pnpm.
-- Instalação: pnpm install
-- Desenvolvimento: pnpm dev
-- Build: pnpm run build (vite build)
-- Deploy: pnpm exec wrangler deploy
+## Endereço oficial
+**Produção:** https://gotrade.ricardochimuco7.workers.dev
+
+Este é o endereço oficial do Go Trade V2. Usa sempre este endereço para abrir e testar a plataforma. O endereço antigo da Netlify não é o endereço de produção e não deve ser usado.
 
 ## Publicação — Cloudflare Workers
-O projeto usa TanStack Start + React com SSR. O runtime é Cloudflare Workers, não Cloudflare Pages estático. O plugin Cloudflare gera a integração dos assets do build; não configurar assets manualmente.
+O projeto usa TanStack Start + React com SSR no Cloudflare Workers (não Cloudflare Pages estático). O Worker de produção chama-se `gotrade`. O workflow `.github/workflows/deploy-cloudflare.yml` publica automaticamente quando há um push aprovado para `main`.
 
-O workflow .github/workflows/deploy-cloudflare.yml valida e executa dry-run na branch cloudflare-migration; publica apenas em push para main.
+## Desenvolvimento local
+Usa Node.js 24 e pnpm.
+- Instalação: `pnpm install`
+- Desenvolvimento: `pnpm dev`
+- Build: `pnpm run build`
+- Testes: `pnpm test`
+- TypeScript: `pnpm typecheck`
+- Deploy: `pnpm exec wrangler deploy`
 
-## Variáveis
-- VITE_DERIV_CLIENT_ID: variável pública de build; configurar em GitHub Actions → Variables.
-- CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID: GitHub Actions → Secrets.
-- Secrets de runtime do Worker: nenhum obrigatório no código atual. OAuth usa PKCE e não requer client secret.
-
-Ver MIGRACAO-CLOUDFLARE.md para os passos da conta, token, GitHub Secrets, domínio e testes.
+## Variáveis e segredos
+- `VITE_DERIV_CLIENT_ID`: variável pública de build em GitHub Actions → Variables.
+- `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`: GitHub Actions → Secrets.
+- OAuth usa PKCE; não é necessário guardar client secret nem tokens Deriv dos utilizadores no repositório.
 
 ## Integração Deriv
-O Client ID é público e configurável por VITE_DERIV_CLIENT_ID. A Redirect URI é calculada pela origem atual, permitindo testar em preview e domínio próprio; regista essa mesma origem na aplicação OAuth Deriv. A rota server-side /api/deriv-token troca o código OAuth por token usando PKCE. A ligação WebSocket usa endpoints oficiais Deriv e não depende do domínio de alojamento.
+A Redirect URI é calculada pela origem atual do navegador. Na aplicação OAuth Go Trade da Deriv, a origem de produção permitida deve incluir exatamente:
+`https://gotrade.ricardochimuco7.workers.dev`
+
+Mantém os âmbitos `trade` e `account_manage`. A rota server-side `/api/deriv-token` troca o código OAuth por token usando PKCE. O WebSocket e as APIs de negociação ligam-se aos serviços oficiais da Deriv.
 
 ## Segurança e risco
-O token Deriv fica apenas em sessionStorage. O bot opera um contrato de cada vez e pausa se o estado de uma compra ficar incerto. Testa primeiro em conta DEMO. Não existe garantia de lucro ou vantagem estatística.
+A conta DEMO é o ambiente de teste. O bot opera um contrato de cada vez e deve parar de enviar novas ordens quando STOP é acionado. Não existe garantia de lucro ou vantagem estatística.
