@@ -779,7 +779,7 @@ export class TradingSession {
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0)
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
-      (result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
+      (!this.aiMode && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
     if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle(result)
     if (sequenceFinished) {
@@ -807,7 +807,7 @@ export class TradingSession {
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
-    else if (result < 0 && lossStreak >= settings.maxLosses)
+    else if (!this.aiMode && result < 0 && lossStreak >= settings.maxLosses)
       this.finish({ notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Sessão pausada.` })
     else if (this.state.mode === 'stopping')
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
