@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 import type { Tick } from './deriv'
 
 export const CONFLUENCE_WINDOWS = [2, 3, 4, 5, 6, 8] as const
