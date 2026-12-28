@@ -100,21 +100,6 @@ export function GoTradeAccessGate({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signOut() {
-    setSubmitting(true)
-    try {
-      if (session?.access_token) await authRequest('logout', {}, session.access_token)
-    } catch {
-      // Always close local access even if the remote logout request fails.
-    } finally {
-      saveSession(null)
-      setSession(null)
-      setMode('login')
-      setMessage('Sessão terminada. Entra novamente para aceder à plataforma.')
-      setSubmitting(false)
-    }
-  }
-
   if (busy) {
     return <main className="gt-auth-screen"><section className="gt-auth-card"><p className="gt-auth-feedback" role="status">A verificar a tua conta Go Trade…</p></section></main>
   }
