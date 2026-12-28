@@ -1,4 +1,4 @@
-import { userStorageKey } from '../lib/user-storage'
+import { userStorageKey } from '../lib/user-storage.ts'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
