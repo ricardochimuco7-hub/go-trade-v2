@@ -5,7 +5,7 @@ import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
-import { readLastConsumedAiEpoch, saveLastConsumedAiEpoch, selectFreshAiContract, type AiSignal } from './ai-execution.ts'
+import { getAiEpochForEntry, readLastConsumedAiEpoch, saveLastConsumedAiEpoch, selectFreshAiContract, type AiSignal } from './ai-execution.ts'
 
 import {
   SYMBOL,
@@ -530,9 +530,10 @@ export class TradingSession {
       this.cycleLosses = 0
     }
     const req = ++this.sequence
+    const aiEpoch = this.aiMode ? getAiEpochForEntry(aiSelection, recovering) : undefined
     this.order = {
       kind: 'proposal', req, type: selected.type, strategyId: selected.strategyId,
-      ...(!recovering && this.aiMode && aiSelection ? { aiEpoch: aiSelection.epoch } : {}),
+      ...(aiEpoch !== undefined ? { aiEpoch } : {}),
     }
     this.set({ notice: `Sinal confirmado: ${this.contractLabel(selected.type)}. A solicitar proposta.` })
     this.request(req, {
