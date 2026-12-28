@@ -32,6 +32,7 @@ const CONFIG_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
 const CONFLUENCE_ENABLE_MIGRATION_KEY = 'go-trade-v2.confluence-enable-migration.v1'
 
+// Operation model: one-shot normal mode or automatic Martingale recovery.
 export type RecoveryMode = 'normal' | 'recovery'
 const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
 
