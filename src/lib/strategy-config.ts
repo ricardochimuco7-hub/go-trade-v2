@@ -70,7 +70,7 @@ export function getStrategySignals(
   strategies: ParityStrategy[],
 ) {
   return strategies
-    .filter((strategy) => strategy.kind !== 'confluence' && strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
+    .filter((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h' && strategy.enabled && strategy.triggerParity === parity && strategy.sequenceLength === streak)
     .map((strategy) => ({ strategyId: strategy.id, type: strategy.contract }))
 }
 
