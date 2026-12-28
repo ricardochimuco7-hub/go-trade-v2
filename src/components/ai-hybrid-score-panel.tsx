@@ -167,14 +167,14 @@ export function AiHybridScorePanel({
         <div>
           <span className="mode-kicker">GO TRADE V2 / ANÁLISE ESTATÍSTICA</span>
           <h2 id="ai-score-heading">IA Híbrida · Confluência por Score</h2>
-          <p>Análise independente dos últimos dados de {symbol}. Atualização automática a cada 5 segundos.</p>
+          <p>{symbol} · Atualização a cada 5 segundos</p>
         </div>
         <span className={status === 'live' ? 'market-status is-live' : 'market-status'}>
           <span className="status-dot" />{status === 'live' ? 'Dados ao vivo' : status === 'retrying' ? 'A reconectar' : 'A recolher dados'}
         </span>
       </header>
 
-      {!analysis.sufficient && <p className="field-hint">A recolher histórico suficiente para estabilizar as seis janelas. As projeções preliminares podem mudar com a chegada de novos ticks.</p>}
+      {!analysis.sufficient && <p className="field-hint">A recolher histórico de mercado…</p>}
 
       <div className="ai-score-section">
         <div className="ai-score-section-heading"><h3>Top 3 dígitos</h3><span>Score de 0 a 100</span></div>
@@ -224,7 +224,7 @@ export function AiHybridScorePanel({
             </div>
           ))}
         </div>
-        <p className="field-hint">A assertividade mede se o dígito projetado em primeiro lugar apareceu no tick seguinte. Só entram no cálculo projeções já verificadas; sem amostra, aparece “—”.</p>
+        
       </div>
 
       <div className="ai-score-section">
@@ -242,7 +242,7 @@ export function AiHybridScorePanel({
       </div>
       <div className="ai-score-section ai-execution-section">
         <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>{account?.account_type === 'real' ? 'Conta REAL' : 'Conta DEMO'} · recuperação até 3 operações</span></div>
-        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Sinais moderados (score 60–64) e fortes (65 ou mais) são avaliados. A entrada só acontece quando a estratégia, a leitura PAR/ÍMPAR da IA e a confluência confirmam a mesma direção; sinais contraditórios continuam bloqueados. As projeções a partir de 60 são registadas para avaliação, mas a execução pode considerar score a partir de 60, desde que estratégia e confluência confirmem a mesma direção. O score considera a frequência recente dos últimos 20, 50 e 100 ticks. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
+        <p className="field-hint">A execução só é autorizada quando estratégia, score e confluência apontam na mesma direção.</p>
         <div className="settings-fields">
           <div className="field">
             <label htmlFor="ai-stake">Stake inicial</label>
@@ -265,7 +265,7 @@ export function AiHybridScorePanel({
             <div className="input-wrap"><input id="ai-max-losses" inputMode="numeric" value={maxLosses} onChange={event => setMaxLosses(event.target.value)} disabled={busy} /></div>
           </div>
         </div>
-        <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram apenas esse ciclo de recuperação; a IA continua a observar e aguardar um novo sinal. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. A sessão só termina automaticamente ao atingir Take Profit ou Stop Loss.</p>
+        <p className="bot-note">Até 3 operações por ciclo. Uma vitória reinicia a stake inicial; três perdas encerram o ciclo. Stake máxima calculada: {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}.</p>
         {!account && <p className="alert" role="alert">Conecte uma conta Deriv para preparar a execução.</p>}
         {account && !readyToExecute && !busy && trade?.mode !== 'review' && (
           <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>

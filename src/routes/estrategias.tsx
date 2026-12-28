@@ -76,7 +76,7 @@ function StrategiesPage() {
           <div>
             <span className="section-eyebrow">GO TRADE V2 / MOTOR DE PARIDADE</span>
             <h1>Estratégias</h1>
-            <p>Regras de sequência para identificar entradas de PAR ou ÍMPAR.</p>
+            
           </div>
           <span className="strategy-page-status"><span className="status-dot" /> {strategies.length} estratégias definidas</span>
         </header>
@@ -85,7 +85,7 @@ function StrategiesPage() {
           <div className="strategy-intro-icon"><Target size={22} aria-hidden="true" /></div>
           <div>
             <h2>Estratégia de sequência</h2>
-            <p>O robô acompanha os últimos dígitos das cotações e reconhece sequências consecutivas da mesma paridade. As quatro regras iniciais podem ser combinadas com novas sequências personalizadas, sem perder o controlo individual de cada uma.</p>
+            
           </div>
         </section>
 
@@ -95,8 +95,8 @@ function StrategiesPage() {
             <div className="panel-title"><span className="icon-box"><Target size={18} /></span><div><h2 id="confluence-heading">Confluência 2h-8h</h2><p>Leitura de ticks da Deriv · {readDefaultMarket()} · atualização incremental</p></div></div>
             <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}><span className="status-dot" />{!market.historyReady ? 'A carregar 8h de histórico' : market.status === 'live' ? 'Dados ao vivo' : 'A recolher dados'}</span>
           </div>
-          <p className="field-hint" style={{ marginBottom: '0.8rem' }}>Analisa somente as janelas de 2h, 3h, 4h, 5h, 6h e 8h. Os ticks recebidos ficam em cache local e o histórico é atualizado com novos ticks.</p>
-          <p className="field-hint" style={{ marginBottom: '1rem' }}>Modo fixo: PAR/ÍMPAR. A confluência confirma a paridade do dígito dominante e funciona como filtro adicional às estratégias de sequência.</p>
+          
+          
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
             <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= (minimumConfluence))) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : confluence.dominantDigit !== null && confluence.digitAgreement >= minimumConfluence ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
@@ -114,7 +114,7 @@ function StrategiesPage() {
               <tbody>{confluence.windows.map((window) => <tr key={window.hours}><td>{window.hours}h</td>{window.digitPercentages.map((value, digit) => <td key={digit} style={{ color: confluence.dominantDigit === digit && window.dominantDigit === digit ? 'var(--accent)' : undefined, fontWeight: confluence.dominantDigit === digit && window.dominantDigit === digit ? 800 : 400 }}>{value.toFixed(1)}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="field-hint" style={{ marginTop: '0.8rem' }}>Na configuração do robô, escolhe a força mínima: 4/6, 5/6 ou 6/6. O padrão é 4/6. A confluência é um filtro adicional e só autoriza uma entrada quando também existe uma sequência PAR/ÍMPAR ativa na mesma direção.</p>
+          
         </section>
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
@@ -126,7 +126,7 @@ function StrategiesPage() {
             <option value="normal">Modelo 1 — Normal (sem gale)</option>
             <option value="recovery">Modelo 2 — Com recuperação (Martingale)</option>
           </select>
-          <p className="field-hint" style={{ marginTop: '0.75rem' }}>{recoveryMode === 'normal' ? 'Cada sinal gera apenas uma entrada. Se perder, encerra esse ciclo sem gale e aguarda uma nova confirmação para voltar a entrar.' : 'Após uma perda, aplica automaticamente os gales no mesmo sinal, sem esperar outra confirmação. A vitória encerra o ciclo e reinicia na stake inicial; se esgotar os níveis, aguarda uma nova confirmação.'} A escolha fica guardada neste dispositivo.</p>
+          <p className="field-hint" style={{ marginTop: '0.75rem' }}>A escolha fica guardada neste dispositivo.</p>
         </section>
 
         <section className="strategy-rules" aria-label="Quatro regras de paridade">
@@ -144,7 +144,7 @@ function StrategiesPage() {
                 <ArrowRight className="sequence-arrow" size={18} aria-hidden="true" />
                 <strong className={rule.tone === 'even' ? 'entry-odd' : 'entry-even'}>{rule.entry}</strong>
               </div>
-              <p>{rule.detail}</p>
+
             </article>
           ))}
         </section>
@@ -152,7 +152,7 @@ function StrategiesPage() {
 
         <section className="panel strategy-builder" aria-labelledby="strategy-builder-heading">
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Plus size={18} /></span><div><h2 id="strategy-builder-heading">Criar estratégias</h2><p>Adiciona regras personalizadas e escolhe quais o robô pode executar.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Plus size={18} /></span><div><h2 id="strategy-builder-heading">Criar estratégias</h2></div></div>
           </div>
           <form className="strategy-builder-form" onSubmit={createStrategy}>
             <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: 5 pares → Ímpar" maxLength={48} required /></label>
@@ -176,7 +176,7 @@ function StrategiesPage() {
               )
             })}
           </div>
-          <p className="field-hint">A Confluência 2h-8h é uma estratégia adicional e pode ser ativada na lista acima, sem remover as regras existentes. Usa os mesmos níveis e multiplicador configurados no painel. Só executa em DEMO. As regras personalizadas desta versão usam sequências de paridade de 2 a 10 ticks. Podes ativar apenas uma ou combinar várias. A assertividade é calculada por ciclo completo de Martingale, separando DEMO e REAL. Se uma entrada perder e um gale recuperar, o ciclo conta como uma vitória; só conta como derrota quando o ciclo termina sem recuperação. O Histórico mantém cada contrato individual.</p>
+          
         </section>
 
         <section className="strategy-flow panel">
