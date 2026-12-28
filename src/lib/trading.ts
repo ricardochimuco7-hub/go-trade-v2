@@ -28,7 +28,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
-  recoveryMode?: RecoveryMode
+  recoveryMode?: RecoveryMode | 'confirmed' | 'automatic'
 }
 
 type Trade = {
@@ -482,7 +482,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode === 'recovery' && this.state.step > 1 &&
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
