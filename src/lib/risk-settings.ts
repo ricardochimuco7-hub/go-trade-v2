@@ -1,3 +1,4 @@
+import { userStorageKey } from './user-storage'
 export type RiskSettings = {
   initial: string
   multiplier: string
@@ -54,7 +55,7 @@ function isPreviousIncompleteDefault(values: Record<string, unknown>) {
 export function readRiskSettings(): RiskSettings {
   if (typeof localStorage === 'undefined') return { ...DEFAULT_RISK_SETTINGS }
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+    const parsed: unknown = JSON.parse(localStorage.getItem(userStorageKey(STORAGE_KEY)) ?? 'null')
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_RISK_SETTINGS }
     const values = parsed as Record<string, unknown>
     // Upgrade the previous built-in defaults without overwriting user-defined limits.
@@ -73,7 +74,7 @@ export function readRiskSettings(): RiskSettings {
 
 export function saveRiskSettings(settings: RiskSettings) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)) } catch { /* Trading remains available if browser storage is full. */ }
+  try { localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify(settings)) } catch { /* Trading remains available if browser storage is full. */ }
 }
 
 export function resetRiskSettings() {
