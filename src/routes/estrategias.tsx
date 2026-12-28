@@ -1,3 +1,4 @@
+import { userStorageKey } from '../lib/user-storage.ts'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
@@ -24,7 +25,7 @@ function StrategiesPage() {
   const confluence = analyzeConfluence(market.ticks)
   const [minimumConfluence] = useState<4 | 5 | 6>(() => {
     try {
-      const value = Number(localStorage.getItem('go-trade-v2.confluence-minimum') || 4)
+      const value = Number(localStorage.getItem(userStorageKey('go-trade-v2.confluence-minimum')) || 4)
       return value === 5 || value === 6 ? value : 4
     } catch { return 4 }
   })
