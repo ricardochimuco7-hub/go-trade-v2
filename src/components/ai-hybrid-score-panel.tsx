@@ -19,6 +19,7 @@ const bands = [
 ]
 
 function readRecords(key: string): ProjectionRecord[] {
+  if (typeof localStorage === 'undefined') return []
   try {
     const value = JSON.parse(localStorage.getItem(key) || '[]')
     return Array.isArray(value) ? value.filter((row): row is ProjectionRecord =>
@@ -31,17 +32,24 @@ function readRecords(key: string): ProjectionRecord[] {
 
 export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; symbol: string; status: string }) {
   const [clock, setClock] = useState(() => Date.now())
+  const [analysisTicks, setAnalysisTicks] = useState(ticks)
   const storageKey = STORAGE_PREFIX + symbol
   const [records, setRecords] = useState<ProjectionRecord[]>(() => readRecords(storageKey))
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(Date.now()), 30_000)
+    const timer = window.setInterval(() => {
+      setAnalysisTicks(ticks)
+      setClock(Date.now())
+    }, 30_000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [ticks])
+  useEffect(() => {
+    setAnalysisTicks(ticks)
+  }, [symbol])
   useEffect(() => {
     setRecords(readRecords(storageKey))
   }, [storageKey])
 
-  const analysis = useMemo(() => analyzeAiScore(ticks), [ticks, clock])
+  const analysis = useMemo(() => analyzeAiScore(analysisTicks), [analysisTicks, clock])
   const latestTick = ticks.at(-1)
   useEffect(() => {
     if (!latestTick || !analysis.latestEpoch || !analysis.digits.length) return
