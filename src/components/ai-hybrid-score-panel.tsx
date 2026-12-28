@@ -243,7 +243,7 @@ export function AiHybridScorePanel({
       </div>
       <div className="ai-score-section ai-execution-section">
         <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · recuperação até 3 operações</span></div>
-        <p className="field-hint">A IA só propõe PAR ou ÍMPAR quando as seis janelas estão completas, a projeção de paridade não está equilibrada e o score líder atinge 65. Cada ciclo mantém a mesma direção durante a recuperação; uma vitória reinicia a stake inicial. O score não é uma probabilidade de lucro.</p>
+        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Só executa quando a estratégia, a leitura da IA e a confluência confirmam a mesma direção. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
         <div className="settings-fields">
           <div className="field">
             <label htmlFor="ai-stake">Stake inicial</label>
@@ -266,7 +266,7 @@ export function AiHybridScorePanel({
             <div className="input-wrap"><input id="ai-max-losses" inputMode="numeric" value={maxLosses} onChange={event => setMaxLosses(event.target.value)} disabled={busy} /></div>
           </div>
         </div>
-        <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram o ciclo. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. Take Profit, Stop Loss e limite de perdas continuam ativos.</p>
+        <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram apenas esse ciclo de recuperação; a IA continua a observar e aguardar um novo sinal. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. A sessão só termina automaticamente ao atingir Take Profit ou Stop Loss.</p>
         {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
         {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
           <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < 65 ? 'Sem sinal com score mínimo de 65. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
