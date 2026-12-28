@@ -24,6 +24,7 @@ import type { AiSignal } from '../lib/ai-execution.ts'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { AiHybridScorePanel } from '../components/ai-hybrid-score-panel'
+import { TradeActivityList } from '../components/trade-activity'
 import {
   DerivHttpError,
   clearSession,
@@ -927,6 +928,7 @@ function BotPanel({
           </p>
         )}
       </form>
+      <TradeActivityList trades={trade?.trades ?? []} currency={account?.currency ?? 'USD'} title={aiMode ? 'Entradas da IA Híbrida' : 'Entradas do Robô Camila'} />
     </section>
   )
 }
