@@ -24,6 +24,13 @@ test('IA aguarda quando não existe sinal validado ou a direção não é PAR/Í
   assert.equal(selectFreshAiContract({ type: 'DIGITMATCH', symbol: 'R_100', barrier: 7, epoch: 201 }, 200), null)
 })
 
+test('IA não consome um sinal novo durante a recuperação', () => {
+  const recoverySignal = { type: 'DIGITODD', symbol: 'R_100', epoch: 202 };
+  assert.deepEqual(selectFreshAiContract(recoverySignal, 200), { type: 'DIGITODD', epoch: 202 });
+  // The trading session must leave this epoch available until a fresh entry is actually bought.
+  assert.equal(selectFreshAiContract(recoverySignal, 200)?.epoch, 202);
+});
+
 test('IA rejeita épocas inválidas ou repetidas', () => {
   assert.equal(selectFreshAiContract({ type: 'DIGITEVEN', symbol: 'R_100', epoch: 0 }, 0), null)
   assert.equal(selectFreshAiContract({ type: 'DIGITODD', symbol: 'R_100', epoch: Number.NaN }, 0), null)
