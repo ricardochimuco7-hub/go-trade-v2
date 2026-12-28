@@ -32,13 +32,14 @@ export type Settings = {
   recoveryMode?: RecoveryMode | 'confirmed' | 'automatic'
 }
 
-type Trade = {
+export type Trade = {
   id: number
   time: number
   type: ContractType
   stake: number
   profit: number
   strategyId?: string
+  step: number,
 }
 
 export type TradingState = {
@@ -761,6 +762,7 @@ export class TradingSession {
         type,
         stake: price,
         profit: result,
+        step: this.state.step,
         ...(strategyId ? { strategyId } : {}),
       },
       ...this.state.trades,
