@@ -187,8 +187,8 @@ export class TradingSession {
       this.set({ error: 'Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência funciona como filtro adicional.', notice: '' })
       return
     }
-    if (!Number.isFinite(settings.initial) || settings.initial <= 0 || !Number.isFinite(settings.maxStake) || settings.maxStake < settings.initial || !Number.isInteger(settings.maxLosses) || settings.maxLosses < 1 || !Number.isFinite(settings.multiplier) || settings.multiplier < 1) {
-      this.set({ error: 'Confira a stake inicial, stake máxima, multiplicador e limite de perdas antes de iniciar.', notice: '' })
+    if (!this.hasValidRiskSettings(settings)) {
+      this.set({ error: 'Confira a stake inicial, stake máxima, multiplicador, níveis, limite de perdas, take profit e stop loss antes de iniciar.', notice: '' })
       return
     }
     this.settings = settings
@@ -216,6 +216,10 @@ export class TradingSession {
       this.socket?.readyState !== WebSocket.OPEN
     )
       return
+    if (!this.hasValidRiskSettings(settings)) {
+      this.set({ error: 'Confira os parâmetros de risco antes de iniciar a entrada manual.', notice: '' })
+      return
+    }
     this.aiMode = false
     this.settings = settings
     this.activeStrategies = []
@@ -241,6 +245,10 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
+    if (!this.hasValidRiskSettings(settings)) {
+      this.set({ error: 'Confira os parâmetros de risco antes de autorizar a execução da IA.', notice: '' })
+      return
+    }
     this.settings = settings
     this.activeStrategies = []
     this.activeStrategyId = undefined
@@ -328,6 +336,21 @@ export class TradingSession {
   private round(value: number) {
     const units = Math.round((Math.abs(value) + Number.EPSILON) * this.scale)
     return (Math.sign(value) * units) / this.scale
+  }
+
+  private hasValidRiskSettings(settings: Settings) {
+    const money = (value: number) => {
+      const units = Math.round(value * this.scale)
+      return Number.isFinite(value) && value > 0 && Number.isSafeInteger(units) && units / this.scale === value
+    }
+    return money(settings.initial) &&
+      money(settings.maxStake) &&
+      settings.maxStake >= settings.initial &&
+      Number.isFinite(settings.multiplier) && settings.multiplier >= 1 && settings.multiplier <= 10 &&
+      Number.isInteger(settings.maxSteps) && settings.maxSteps >= 1 && settings.maxSteps <= 100 &&
+      Number.isInteger(settings.maxLosses) && settings.maxLosses >= 1 && settings.maxLosses <= 100 &&
+      money(settings.target) &&
+      money(settings.limit)
   }
 
   private async connect() {
