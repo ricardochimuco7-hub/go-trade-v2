@@ -724,7 +724,9 @@ export class TradingSession {
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const sequenceFinished = result >= 0 || step === 1
     if (sequenceFinished || (settings.recoveryMode === 'confirmed' && result < 0)) {
-      this.pendingParitySignals = []
+      // Do not discard a later threshold (for example, the 4th tick) that
+      // arrived while this contract/recovery cycle was active. A parity-run
+      // change invalidates it in observeParity(); otherwise it remains valid.
       this.activeType = undefined
       this.activeStrategyId = undefined
     }
