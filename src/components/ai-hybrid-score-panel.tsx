@@ -54,7 +54,7 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
   const analysis = useMemo(() => analyzeAiScore(analysisTicks), [analysisTicks, clock])
   const latestTick = ticks.at(-1)
   useEffect(() => {
-    if (!latestTick || !analysis.latestEpoch || !analysis.digits.length) return
+    if (status !== 'live' || !analysis.sufficient || !latestTick || !analysis.latestEpoch || !analysis.digits.length) return
     setRecords(current => {
       let next = [...current]
       const latestDigit = aiLastDigit(latestTick)
@@ -75,7 +75,7 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
       try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* History remains optional if device storage is full. */ }
       return next
     })
-  }, [analysis, latestTick, storageKey, symbol])
+  }, [analysis, latestTick, status, storageKey, symbol])
 
   const bandStats = bands.map(band => {
     const completed = records.filter(r => r.score >= band.min && r.score <= band.max && r.outcome !== null)
