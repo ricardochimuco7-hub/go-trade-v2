@@ -288,7 +288,7 @@ export class TradingSession {
   }
 
   updateAiSignal(signal: AiSignal) {
-    if (signal && (!Number.isFinite(signal.epoch) || signal.epoch <= 0 || !Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9)) return
+    if (signal && (signal.symbol !== this.symbol || !Number.isFinite(signal.epoch) || signal.epoch <= 0 || !Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9)) return
     this.aiSignal = signal
     if (this.aiMode && this.state.mode === 'running' && !this.order) this.propose()
   }
