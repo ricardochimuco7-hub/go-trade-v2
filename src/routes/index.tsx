@@ -467,42 +467,44 @@ export function Dashboard() {
           </Alert>
         )}
 
-        <section className="metrics" aria-label="Resumo da sessão">
-          <Metric
-            icon={Wallet}
-            label="Saldo da conta"
-            value={money(trade?.balance ?? account?.balance, currency)}
-            suffix={currency}
-            description={
-              account
-                ? account.account_type === 'demo'
-                  ? 'Conta demonstração'
-                  : 'Conta real'
-                : 'Conta Deriv desconectada'
-            }
-          />
-          <Metric
-            icon={ChartNoAxesColumnIncreasing}
-            label="Lucro da sessão"
-            value={money(profit, currency, true)}
-            suffix={currency}
-            description="Resultado acumulado"
-            tone={tone}
-          />
-          <Metric
-            icon={Layers}
-            label="Stake atual"
-            value={money(trade?.stake ?? null, currency)}
-            suffix={currency}
-            description="Valor por operação"
-          />
-          <Metric
-            icon={Activity}
-            label="Passo atual"
-            value={String(trade?.step ?? 0)}
-            description="Ciclo contínuo de 3 entradas"
-          />
-        </section>
+        {activeMode !== 'ai' && (
+          <section className="metrics" aria-label="Resumo da sessão">
+            <Metric
+              icon={Wallet}
+              label="Saldo da conta"
+              value={money(trade?.balance ?? account?.balance, currency)}
+              suffix={currency}
+              description={
+                account
+                  ? account.account_type === 'demo'
+                    ? 'Conta demonstração'
+                    : 'Conta real'
+                  : 'Conta Deriv desconectada'
+              }
+            />
+            <Metric
+              icon={ChartNoAxesColumnIncreasing}
+              label="Lucro da sessão"
+              value={money(profit, currency, true)}
+              suffix={currency}
+              description="Resultado acumulado"
+              tone={tone}
+            />
+            <Metric
+              icon={Layers}
+              label="Stake atual"
+              value={money(trade?.stake ?? null, currency)}
+              suffix={currency}
+              description="Valor por operação"
+            />
+            <Metric
+              icon={Activity}
+              label="Passo atual"
+              value={String(trade?.step ?? 0)}
+              description="Ciclo contínuo de 3 entradas"
+            />
+          </section>
+        )}
 
         <StrategyPerformancePanel ticks={market.ticks} />
 
