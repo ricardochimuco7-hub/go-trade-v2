@@ -18,6 +18,7 @@ import {
   type DerivMessage,
 } from './deriv.ts'
 
+// Legacy persisted values remain accepted while the UI exposes the two current models.
 export type Settings = {
   initial: number
   multiplier: number
