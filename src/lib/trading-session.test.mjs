@@ -522,6 +522,27 @@ test('robot: confluence cannot be selected as the only entry strategy', async ()
   }
 })
 
+
+test('robot: selected confluence blocks a sequence until a fresh matching confirmation arrives', async () => {
+  const h = await createHarness()
+  try {
+    const strategies = [
+      { id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even', sequenceLength: 2, contract: 'DIGITODD', enabled: true },
+      { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, kind: 'confluence' },
+    ]
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.session.start({ ...settings, strategies })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+    h.confirmConfluence('odd', 2)
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('robot: maximum consecutive losses stops the session before another entry', async () => {
   const h = await createHarness()
   try {
