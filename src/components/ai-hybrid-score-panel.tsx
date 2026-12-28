@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tick } from '../lib/deriv'
 import { analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 
@@ -33,15 +33,17 @@ function readRecords(key: string): ProjectionRecord[] {
 export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; symbol: string; status: string }) {
   const [clock, setClock] = useState(() => Date.now())
   const [analysisTicks, setAnalysisTicks] = useState(ticks)
+  const latestTicksRef = useRef(ticks)
   const storageKey = STORAGE_PREFIX + symbol
   const [records, setRecords] = useState<ProjectionRecord[]>(() => readRecords(storageKey))
+  useEffect(() => { latestTicksRef.current = ticks }, [ticks])
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setAnalysisTicks(ticks)
+      setAnalysisTicks(latestTicksRef.current)
       setClock(Date.now())
     }, 30_000)
     return () => window.clearInterval(timer)
-  }, [ticks])
+  }, [])
   useEffect(() => {
     setAnalysisTicks(ticks)
   }, [symbol])
