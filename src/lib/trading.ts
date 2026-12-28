@@ -180,7 +180,15 @@ export class TradingSession {
     this.aiMode = false
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     if (this.account.account_type !== 'demo') {
-      this.set({ error: 'A estratégia automática com confluência obrigatória deve ser testada numa conta DEMO.', notice: '' })
+      this.set({ error: 'A execução automática está limitada à conta DEMO durante a fase de testes.', notice: '' })
+      return
+    }
+    if (!selectedStrategies.some((strategy) => strategy.kind !== 'confluence')) {
+      this.set({ error: 'Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência funciona como filtro adicional.', notice: '' })
+      return
+    }
+    if (!Number.isFinite(settings.initial) || settings.initial <= 0 || !Number.isFinite(settings.maxStake) || settings.maxStake < settings.initial || !Number.isInteger(settings.maxLosses) || settings.maxLosses < 1 || !Number.isFinite(settings.multiplier) || settings.multiplier < 1) {
+      this.set({ error: 'Confira a stake inicial, stake máxima, multiplicador e limite de perdas antes de iniciar.', notice: '' })
       return
     }
     this.settings = settings
@@ -255,7 +263,7 @@ export class TradingSession {
   }
 
   updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode, minimumStrength: 4 | 5 | 6 = 4) {
-    // Confluence is a mandatory confirmation filter for every automated parity entry.
+    // Confluence is an optional additional filter, applied only when selected.
     this.confluenceSignal = getConfluenceTradeSignal(analysis, mode, minimumStrength)
     if (this.state.mode === 'running' && !this.order) this.propose()
   }
@@ -446,7 +454,7 @@ export class TradingSession {
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
           : this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
-            ? 'Força mínima de confluência ainda não atingida. Aguardar confirmação nas seis janelas.'
+            ? 'Aguardar a força mínima selecionada da confluência e a confirmação da sequência PAR/ÍMPAR.'
             : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
       return
@@ -524,15 +532,11 @@ export class TradingSession {
   }
 
   private selectSignal(): { strategyId: string; type: ContractType } | null {
-    // A parity sequence is only a candidate. It must be confirmed by the
-    // 2h/3h/4h/5h/6h/8h parity confluence before any proposal is sent.
     const candidate = this.pendingParitySignals[0]
-    if (!candidate || !this.confluenceSignal) return null
-    if (
-      this.confluenceSignal.type !== candidate.type ||
-      this.confluenceSignal.epoch <= this.lastConfluenceEpoch
-    ) return null
-
+    if (!candidate) return null
+    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
+    if (!confluenceEnabled) return this.pendingParitySignals.shift() ?? null
+    if (!this.confluenceSignal || this.confluenceSignal.type !== candidate.type || this.confluenceSignal.epoch <= this.lastConfluenceEpoch) return null
     this.lastConfluenceEpoch = this.confluenceSignal.epoch
     return this.pendingParitySignals.shift() ?? null
   }
@@ -720,12 +724,16 @@ export class TradingSession {
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
+    else if (result < 0 && lossStreak >= settings.maxLosses)
+      this.finish({ notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Sessão pausada.` })
     else if (this.state.mode === 'stopping')
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
     else if (!Number.isSafeInteger(Math.round(stake * this.scale)))
       this.finish({
         error: 'A stake calculada excede o valor aceito pelo painel.',
       })
+    else if (stake > settings.maxStake)
+      this.finish({ notice: 'A próxima stake ultrapassa a stake máxima definida. O bot foi parado para proteger a conta.' })
     else if (stake > this.state.balance)
       this.finish({
         notice: 'A próxima stake ultrapassa o saldo disponível. O bot foi parado para proteger a conta.',
