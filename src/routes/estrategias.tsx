@@ -99,7 +99,7 @@ function StrategiesPage() {
           <p className="field-hint" style={{ marginBottom: '1rem' }}>Modo fixo: PAR/ÍMPAR. A confluência confirma a paridade do dígito dominante e funciona como filtro adicional às estratégias de sequência.</p>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
-            <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= (minimumConfluence))) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : (confluenceMode === 'parity' ? confluence.dominantParity !== null : confluence.dominantDigit !== null) ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
+            <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= (minimumConfluence))) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : confluence.dominantDigit !== null && confluence.digitAgreement >= minimumConfluence ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
           </div>
           <div className="trade-table">
             <table>
