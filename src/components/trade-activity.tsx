@@ -38,7 +38,7 @@ export function TradeActivityList({ trades, currency, title: _title }: { trades:
           <tbody>
             {trades.length === 0 ? (
               <tr><td colSpan={4}><div className="history-empty"><p>Nenhuma operação nesta sessão</p></div></td></tr>
-            ) : trades.slice().reverse().map((item) => (
+            ) : trades.map((item) => (
               <tr key={item.id}>
                 <td>{formatTime(item.time)}</td>
                 <td>{contractLabel(item.type)}</td>
