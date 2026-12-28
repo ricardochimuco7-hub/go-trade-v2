@@ -863,7 +863,7 @@ function BotPanel({
             <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; a entrada também exige uma sequência ativa na mesma direção.' : `Aguardar pelo menos ${minimumConfluence}/6.`}</span>
           </div>}
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional, disponível em DEMO. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
-          {!aiMode && accountType !== 'demo' && <Alert>O robô automático está limitado à conta DEMO durante a fase de testes. Selecione Demonstração para iniciar; nenhuma ordem será enviada nesta conta REAL.</Alert>)}
+          {!aiMode && accountType !== 'demo' && <Alert>O robô automático está limitado à conta DEMO durante a fase de testes. Selecione Demonstração para iniciar; nenhuma ordem será enviada nesta conta REAL.</Alert>}
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
