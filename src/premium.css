@@ -212,3 +212,68 @@ body {
 .dashboard-strategy-disclaimer { padding: .8rem 1.2rem 1rem; color: #8e99ad; font-size: .7rem; line-height: 1.55; }
 @media (max-width: 48rem) { .dashboard-strategy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: .8rem; } }
 @media (max-width: 22rem) { .dashboard-strategy-grid { grid-template-columns: 1fr; } }
+
+
+/* GO TRADER — branded first-load screen */
+.go-trader-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgb(71 164 36 / 24%), transparent 38rem),
+    radial-gradient(ellipse at 50% 100%, rgb(17 65 27 / 12%), transparent 34rem),
+    #030604;
+  animation: go-trader-splash-exit 2.35s cubic-bezier(.7, 0, .2, 1) forwards;
+  pointer-events: none;
+}
+.go-trader-splash-brand {
+  display: grid;
+  justify-items: center;
+  gap: 1.1rem;
+  width: min(82vw, 34rem);
+  animation: go-trader-splash-brand 2.35s ease both;
+}
+.go-trader-splash-mark {
+  width: clamp(4.4rem, 12vw, 6.2rem);
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: #f7faf7;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 18px rgb(107 255 66 / 12%));
+}
+.go-trader-splash-mark .go-trader-splash-arrow {
+  stroke: #65e52e;
+  stroke-width: 6.5;
+}
+.go-trader-splash-wordmark {
+  display: flex;
+  align-items: center;
+  gap: .2em;
+  color: #fff;
+  font: 800 clamp(2.7rem, 8.8vw, 4.8rem)/.95 Arial, Helvetica, sans-serif;
+  letter-spacing: -.065em;
+  white-space: nowrap;
+}
+.go-trader-splash-wordmark strong {
+  color: #58d52d;
+  font: inherit;
+}
+@keyframes go-trader-splash-exit {
+  0%, 68% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes go-trader-splash-brand {
+  0% { opacity: 0; transform: translateY(9px) scale(.985); }
+  14%, 68% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-5px) scale(1.01); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .go-trader-splash { animation-duration: 1.1s; }
+  .go-trader-splash-brand { animation-duration: 1.1s; }
+}

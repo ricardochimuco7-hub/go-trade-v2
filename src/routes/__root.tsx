@@ -22,7 +22,7 @@ export const Route = createRootRoute({
       { property: 'og:type', content: 'website' },
       { name: 'twitter:card', content: 'summary' },
       { name: 'referrer', content: 'no-referrer' },
-      { name: 'theme-color', content: '#111311' },
+      { name: 'theme-color', content: '#080d0b' },
     ],
   }),
   shellComponent: RootDocument,
@@ -32,7 +32,21 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
       <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <body>
+        <div className="go-trader-splash" role="img" aria-label="GO TRADER">
+          <div className="go-trader-splash-brand">
+            <svg className="go-trader-splash-mark" viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M43 8H26C15.5 8 8 15.5 8 26V38C8 48.5 15.5 56 26 56H38C48.5 56 56 48.5 56 38V31" />
+              <path className="go-trader-splash-arrow" d="M28 36L55 9M37 9H55V27" />
+            </svg>
+            <div className="go-trader-splash-wordmark">
+              <span>GO</span><strong>TRADER</strong>
+            </div>
+          </div>
+        </div>
+        {children}
+        <Scripts />
+      </body>
     </html>
   )
 }
