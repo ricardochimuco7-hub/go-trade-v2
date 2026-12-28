@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 import type { StrategyPerformance } from './strategy-config.ts'
 
 type StoredCyclePerformance = {
