@@ -1,4 +1,5 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { BrandMark } from '../components/brand-mark'
 
 import '../styles.css'
 import '../redesign.css'
@@ -35,10 +36,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <div className="go-trader-splash" role="img" aria-label="GO TRADER">
           <div className="go-trader-splash-brand">
-            <svg className="go-trader-splash-mark" viewBox="0 0 64 64" aria-hidden="true">
-              <path d="M43 8H26C15.5 8 8 15.5 8 26V38C8 48.5 15.5 56 26 56H38C48.5 56 56 48.5 56 38V31" />
-              <path className="go-trader-splash-arrow" d="M28 36L55 9M37 9H55V27" />
-            </svg>
+            <BrandMark className="go-trader-splash-mark" width={64} height={64} />
             <div className="go-trader-splash-wordmark">
               <span>GO</span><strong>TRADER</strong>
             </div>
