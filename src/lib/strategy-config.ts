@@ -25,11 +25,12 @@ export const DEFAULT_STRATEGIES: ParityStrategy[] = [
   { id: 'odd-3', name: '3 ímpares → Par', triggerParity: 'odd', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, builtIn: true },
   { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true, builtIn: true },
   { id: 'odd-4', name: '4 ímpares → Par', triggerParity: 'odd', sequenceLength: 4, contract: 'DIGITEVEN', enabled: true, builtIn: true },
-  { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: false, builtIn: true, kind: 'confluence' },
+  { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, builtIn: true, kind: 'confluence' },
 ]
 
 const CONFIG_KEY = 'go-trade-v2.strategies.v1'
 const PERFORMANCE_KEY = 'go-trade-v2.strategy-performance.v1'
+const CONFLUENCE_ENABLE_MIGRATION_KEY = 'go-trade-v2.confluence-enable-migration.v1'
 
 export type RecoveryMode = 'confirmed' | 'automatic'
 const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
@@ -95,13 +96,36 @@ export function ensureAtLeastOneParityStrategy(strategies: ParityStrategy[]): Pa
   return next
 }
 
+function enableConfluenceForThisRelease(strategies: ParityStrategy[]): ParityStrategy[] {
+  if (typeof localStorage === 'undefined') return strategies
+  try {
+    if (localStorage.getItem(CONFLUENCE_ENABLE_MIGRATION_KEY) === 'done') return strategies
+    const enabled = strategies.map((item) =>
+      item.id === 'confluence-2h-8h' || item.kind === 'confluence'
+        ? { ...item, enabled: true }
+        : item,
+    )
+    // Persist the explicit activation once, then respect the user's future
+    // checkbox choice instead of re-enabling it on every page load.
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(enabled))
+    localStorage.setItem(CONFLUENCE_ENABLE_MIGRATION_KEY, 'done')
+    return enabled
+  } catch {
+    return strategies.map((item) =>
+      item.id === 'confluence-2h-8h' || item.kind === 'confluence'
+        ? { ...item, enabled: true }
+        : item,
+    )
+  }
+}
+
 export function readStrategies(): ParityStrategy[] {
   if (typeof localStorage === 'undefined') return DEFAULT_STRATEGIES
   try {
     const raw = localStorage.getItem(CONFIG_KEY)
-    if (!raw) return DEFAULT_STRATEGIES
+    if (!raw) return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return DEFAULT_STRATEGIES
+    if (!Array.isArray(parsed)) return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
     const valid = parsed.filter((item): item is ParityStrategy =>
       item && typeof item.id === 'string' && typeof item.name === 'string' &&
       (item.triggerParity === 'even' || item.triggerParity === 'odd') &&
@@ -110,15 +134,16 @@ export function readStrategies(): ParityStrategy[] {
       typeof item.enabled === 'boolean' &&
       (item.kind === undefined || item.kind === 'parity' || item.kind === 'confluence'),
     )
-    if (!valid.length) return DEFAULT_STRATEGIES
+    if (!valid.length) return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
     if (!valid.some((item) => item.id === 'confluence-2h-8h')) {
       valid.push(DEFAULT_STRATEGIES.find((item) => item.id === 'confluence-2h-8h')!)
     }
-    const safe = ensureAtLeastOneParityStrategy(valid)
+    const migrated = enableConfluenceForThisRelease(valid)
+    const safe = ensureAtLeastOneParityStrategy(migrated)
     if (JSON.stringify(safe) !== JSON.stringify(valid)) saveStrategies(safe)
     return safe
   } catch {
-    return DEFAULT_STRATEGIES
+    return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
   }
 }
 

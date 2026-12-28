@@ -7,6 +7,8 @@ import {
   calculatePerformance,
   getStrategySignals,
   validateStrategy,
+  readStrategies,
+  saveStrategies,
 } from './strategy-config.ts'
 
 test('built-in parity strategies can be selected independently or together', () => {
@@ -50,4 +52,34 @@ test('confluence alone is supplemented with an active parity sequence strategy',
   assert.ok(confluence)
   const safe = ensureAtLeastOneParityStrategy([confluence])
   assert.equal(safe.some((item) => item.enabled && item.kind !== 'confluence' && item.id !== 'confluence-2h-8h'), true)
+})
+
+
+test('confluence is enabled by default and existing saved settings are migrated once', () => {
+  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const values = new Map()
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null },
+    setItem(key, value) { values.set(key, String(value)) },
+    removeItem(key) { values.delete(key) },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  try {
+    const saved = DEFAULT_STRATEGIES.map((item) =>
+      item.id === 'confluence-2h-8h' ? { ...item, enabled: false } : item,
+    )
+    storage.setItem('go-trade-v2.strategies.v1', JSON.stringify(saved))
+    const migrated = readStrategies()
+    assert.equal(migrated.find((item) => item.id === 'confluence-2h-8h')?.enabled, true)
+    assert.equal(storage.getItem('go-trade-v2.confluence-enable-migration.v1'), 'done')
+
+    const userChoice = migrated.map((item) =>
+      item.id === 'confluence-2h-8h' ? { ...item, enabled: false } : item,
+    )
+    saveStrategies(userChoice)
+    assert.equal(readStrategies().find((item) => item.id === 'confluence-2h-8h')?.enabled, false)
+  } finally {
+    if (originalDescriptor) Object.defineProperty(globalThis, 'localStorage', originalDescriptor)
+    else delete globalThis.localStorage
+  }
 })
