@@ -771,6 +771,7 @@ export class TradingSession {
       type,
       stake: price,
       profit: result,
+      mode: this.aiMode ? 'ai' : this.manualType ? 'manual' : 'robot',
       accountType: this.account.account_type,
       currency: this.account.currency,
       symbol: this.symbol,
