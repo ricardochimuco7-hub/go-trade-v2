@@ -67,13 +67,15 @@ test('confluence is enabled by default and existing saved settings are migrated 
   }
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
   try {
+    storage.setItem('go-trade-v2.supabase-session', JSON.stringify({ user: { id: 'test-user' } }))
+    const key = (name) => `go-trade-v2.user.test-user.${name}`
     const saved = DEFAULT_STRATEGIES.map((item) =>
       item.id === 'confluence-2h-8h' ? { ...item, enabled: false } : item,
     )
-    storage.setItem('go-trade-v2.strategies.v1', JSON.stringify(saved))
+    storage.setItem(key('go-trade-v2.strategies.v1'), JSON.stringify(saved))
     const migrated = readStrategies()
     assert.equal(migrated.find((item) => item.id === 'confluence-2h-8h')?.enabled, true)
-    assert.equal(storage.getItem('go-trade-v2.confluence-enable-migration.v1'), 'done')
+    assert.equal(storage.getItem(key('go-trade-v2.confluence-enable-migration.v1')), 'done')
 
     const userChoice = migrated.map((item) =>
       item.id === 'confluence-2h-8h' ? { ...item, enabled: false } : item,
