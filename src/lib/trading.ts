@@ -5,7 +5,7 @@ import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
-import { selectFreshAiContract, type AiSignal } from './ai-execution.ts'
+import { readLastConsumedAiEpoch, saveLastConsumedAiEpoch, selectFreshAiContract, type AiSignal } from './ai-execution.ts'
 
 import {
   SYMBOL,
@@ -157,6 +157,7 @@ export class TradingSession {
     this.token = token
     this.update = update
     this.symbol = symbol
+    this.lastAiEpoch = readLastConsumedAiEpoch(symbol)
     this.scale = 10 ** currencyDecimals(account.currency)
     this.state = {
       connection: 'connecting',
@@ -521,7 +522,10 @@ export class TradingSession {
       this.finish({ error: 'O robô Par/Ímpar bloqueou um contrato incompatível. Nenhuma ordem foi enviada.', notice: '' })
       return
     }
-    if (this.aiMode && aiSelection) this.lastAiEpoch = aiSelection.epoch
+    if (this.aiMode && aiSelection) {
+      this.lastAiEpoch = aiSelection.epoch
+      saveLastConsumedAiEpoch(this.symbol, this.lastAiEpoch)
+    }
     this.activeType = selected.type
     this.activeStrategyId = selected.strategyId
     if (!this.manualType && !this.aiMode && selected.strategyId && !this.cycleStrategyId) {
