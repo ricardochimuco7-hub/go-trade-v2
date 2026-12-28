@@ -71,3 +71,82 @@ body {
 }
 .market-summary { border-top-color: #293a47; }
 .history-panel { border-color: #2b3b49; }
+
+
+/* Identidade premium: preto, dourado e branco. O BrandMark mantém as cores originais. */
+:root {
+  color-scheme: dark;
+  --background: #070707;
+  --panel: #101010;
+  --inset: #090909;
+  --border: #3a2e19;
+  --border-soft: #241d12;
+  --text: #fffdf8;
+  --muted: rgb(255 253 248 / 72%);
+  --dim: rgb(255 253 248 / 54%);
+  --accent: #d6ad55;
+  --accent-soft: #241b0d;
+  --odd: #e4c477;
+}
+body {
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% -18%, rgb(214 173 85 / 10%), transparent 36rem), #070707;
+}
+.site-header { background: rgb(7 7 7 / 97%); border-bottom: 1px solid #342817; }
+.brand-icon {
+  background: #080808;
+  border: 1px solid #5a4522;
+  box-shadow: 0 0 0 1px rgb(214 173 85 / 8%);
+}
+.brand-accent, .brand-robot-name { color: #e4c477; }
+.header-row nav a:hover, .header-row nav .nav-current {
+  color: #fff8e8; background: #21190d;
+}
+.panel {
+  border-color: #382b17;
+  background: linear-gradient(145deg, #12110e, #090909);
+}
+.market-status { background: #1d170c; border-color: #5a4522; color: #e4c477; }
+.market-status.is-live { background: #17140c; border-color: #92702f; color: #f0d58e; }
+.mode-switcher { border-color: #3a2e19; background: linear-gradient(110deg, #15120d, #090909); }
+.mode-option { border-color: #332817; background: #0b0a08; }
+.mode-option:nth-child(1) .mode-kicker,
+.mode-option:nth-child(2) .mode-kicker,
+.mode-option:nth-child(3) .mode-kicker { color: #d6ad55; }
+.mode-option.is-selected {
+  border-color: #b48b3f; color: #fffdf8;
+  background: linear-gradient(145deg, #2a2112, #11100d);
+  box-shadow: inset 0 0 0 1px rgb(214 173 85 / 14%), 0 8px 24px rgb(0 0 0 / 24%);
+}
+.mode-option.is-selected .mode-kicker { color: #f0d58e; }
+.metric-icon, .icon-box { color: #e4c477; border-color: #5a4522; background: #21190d; }
+.metric:nth-child(2) .metric-icon { color: #e4c477; border-color: #5a4522; background: #21190d; }
+.last-tick .digit-type.odd, .odd-bar { color: #e4c477; }
+.strategy-selector { border-color: #49381d !important; background: linear-gradient(140deg, #17130c, #0b0a08); }
+.strategy-select-item { border-color: #382b17; background: #0c0b09; }
+.strategy-select-item:has(input:checked) { border-color: #a98237; background: #21190d; }
+.strategy-select-item input, .strategy-card-actions input { accent-color: #d6ad55; }
+.strategy-builder-link { color: #e4c477; }
+.button-primary {
+  color: #100c05; background: linear-gradient(135deg, #f0d58e, #c99b43);
+  border-color: #d6ad55; box-shadow: 0 6px 18px rgb(214 173 85 / 14%);
+}
+.button-primary:disabled { color: #a18b5e; background: #2a2112; border-color: #5b4725; }
+.button-stop { color: #fff; background: #381719; border-color: #a94449; }
+.trade-table thead { background: #21190d; }
+.trade-table tbody tr:hover { background: rgb(214 173 85 / 5%); }
+.dashboard-strategy-card { border-color: #49381d; background: #0c0b09; }
+.dashboard-strategy-track { background: #382b17; }
+.dashboard-strategy-track span { background: linear-gradient(90deg, #a98237, #f0d58e); }
+.account-row { background: linear-gradient(110deg, #15120d, #0b0a08); }
+.chart-plot {
+  background-color: #090909;
+  background-image: linear-gradient(to right, #21190d 1px, transparent 1px), linear-gradient(to bottom, #21190d 1px, transparent 1px);
+}
+.market-summary { border-top-color: #382b17; }
+.history-panel { border-color: #49381d; }
+.go-trader-splash {
+  background: radial-gradient(ellipse at 50% 42%, rgb(214 173 85 / 10%), transparent 34%), #050505;
+}
+.go-trader-splash-mark { width: 64px; height: 64px; }
+.go-trader-splash-wordmark strong { color: #d6ad55; }
