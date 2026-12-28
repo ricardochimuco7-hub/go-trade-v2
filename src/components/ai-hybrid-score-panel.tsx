@@ -4,6 +4,7 @@ import { AI_MIN_EXECUTION_SCORE, analyzeAiScore, aiLastDigit } from '../lib/ai-s
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
 import type { AiSignal } from '../lib/ai-execution.ts'
 import { readRiskSettings } from '../lib/risk-settings'
+import { TradeActivityList } from './trade-activity'
 
 type ProjectionRecord = {
   id: string
@@ -280,6 +281,7 @@ export function AiHybridScorePanel({
           <button className="button button-primary bot-action" type="button" onClick={() => onStart(executionSettings)} disabled={!canStart}>Autorizar e iniciar IA</button>
         )}
       </div>
+      <TradeActivityList trades={trade?.trades ?? []} currency={account?.currency ?? 'USD'} title="Entradas da IA Híbrida" />
       <p className="ai-score-disclaimer">A análise e a execução da IA são independentes do Robô Camila. A execução permanece limitada à DEMO durante a validação; não existe garantia de lucro.</p>
     </section>
   )
