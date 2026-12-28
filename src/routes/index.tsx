@@ -108,8 +108,11 @@ export function Dashboard() {
   const anyLocked = anyBusy || trade?.mode === 'review' || aiTrade?.mode === 'review'
 
   useEffect(() => {
-    if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
-  }, [confluenceAnalysis, market.historyReady, market.status, minimumConfluence])
+    if (market.historyReady && market.status === 'live') {
+      session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+      aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+    }
+  }, [confluenceAnalysis, market.historyReady, market.status, minimumConfluence, aiTrade?.connection])
 
   useEffect(() => {
     let current = true
@@ -193,6 +196,9 @@ export function Dashboard() {
     const connection = new TradingSession(account, token, setAiTrade, selectedSymbol)
     aiSession.current = connection
     connection.updateAiSignal(latestAiSignal.current)
+    if (market.historyReady && market.status === 'live') {
+      connection.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+    }
     return () => {
       connection.dispose()
       if (aiSession.current === connection) aiSession.current = null
