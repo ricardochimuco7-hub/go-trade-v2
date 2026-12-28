@@ -1,6 +1,6 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
-import { getStrategySignals, readStrategies, type ParityStrategy } from './strategy-config.ts'
+import { getStrategySignals, readStrategies, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
 import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
@@ -28,7 +28,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
-  recoveryMode?: 'confirmed' | 'automatic'
+  recoveryMode?: RecoveryMode
 }
 
 type Trade = {
