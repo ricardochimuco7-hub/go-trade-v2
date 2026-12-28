@@ -1,4 +1,4 @@
-import { userStorageKey } from './user-storage'
+import { userStorageKey } from './user-storage.ts'
 import type { ContractType } from './deriv'
 
 export type StoredTrade = {
