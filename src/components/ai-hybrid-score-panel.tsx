@@ -63,8 +63,7 @@ export function AiHybridScorePanel({ ticks, symbol, status }: { ticks: Tick[]; s
         : record)
       const best = analysis.digits[0]
       if (best.score >= 65) {
-        const bucket = Math.floor(Date.now() / 30_000)
-        const id = `${symbol}:${analysis.latestEpoch}:${bucket}`
+        const id = `${symbol}:${analysis.latestEpoch}`
         if (!next.some(record => record.id === id)) {
           next.push({
             id, epoch: analysis.latestEpoch, digit: best.digit, score: best.score,
