@@ -534,7 +534,7 @@ export class TradingSession {
   private selectSignal(): { strategyId: string; type: ContractType } | null {
     const candidate = this.pendingParitySignals[0]
     if (!candidate) return null
-    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
+    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
     if (!confluenceEnabled) return this.pendingParitySignals.shift() ?? null
     if (!this.confluenceSignal || this.confluenceSignal.type !== candidate.type || this.confluenceSignal.epoch <= this.lastConfluenceEpoch) return null
     this.lastConfluenceEpoch = this.confluenceSignal.epoch
