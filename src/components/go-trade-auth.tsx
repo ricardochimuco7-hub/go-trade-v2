@@ -47,6 +47,32 @@ export function GoTradeAccessGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
+
+    // Supabase email confirmation returns the verified session in the URL hash.
+    // Exchange it for the user, persist it, then clean the URL.
+    void (async () => {
+      const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+      const accessToken = params.get('access_token')
+      const refreshToken = params.get('refresh_token')
+      if (!accessToken || !refreshToken || params.get('type') !== 'signup') return
+      try {
+        const user = await authRequest('user', undefined, accessToken)
+        if (!active) return
+        const next: AuthSession = {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          expires_at: Number(params.get('expires_at') || 0) || undefined,
+          user,
+        }
+        saveSession(next)
+        setSession(next)
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.search)
+        setMessage('E-mail confirmado. A tua conta Go Trade está ativa.')
+      } catch {
+        if (active) setError('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entra com os teus dados.')
+      }
+    })()
+
     try {
       const stored = localStorage.getItem(SESSION_KEY)
       if (stored) {
@@ -80,7 +106,8 @@ export function GoTradeAccessGate({ children }: { children: ReactNode }) {
     setSubmitting(true)
     try {
       const endpoint = mode === 'signup' ? 'signup' : 'token?grant_type=password'
-      const result = await authRequest(endpoint, { email: email.trim(), password })
+      const signupPath = `signup?redirect_to=${encodeURIComponent(window.location.origin)}`
+      const result = await authRequest(mode === 'signup' ? signupPath : endpoint, { email: email.trim(), password })
       if (result.access_token && result.refresh_token && result.user) {
         const next = result as AuthSession
         saveSession(next)
