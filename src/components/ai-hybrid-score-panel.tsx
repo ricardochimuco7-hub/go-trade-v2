@@ -103,7 +103,7 @@ export function AiHybridScorePanel({
     : null
   useEffect(() => { onSignalChange(signal) }, [signal, onSignalChange])
 
-  const amount = (value: string) => /^\\d+(?:[.,]\\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
+  const amount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
   const stakeValue = amount(stake)
   const targetValue = amount(target)
   const limitValue = amount(limit)
@@ -116,7 +116,7 @@ export function AiHybridScorePanel({
   const balance = trade?.balance ?? account?.balance ?? 0
   const validRisk = validMoney(stakeValue) && stakeValue <= balance &&
     validMoney(targetValue) && validMoney(limitValue) &&
-    /^\\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
+    /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
   const readyToExecute = account?.account_type === 'demo' && trade?.connection === 'ready' &&
     trade.mode === 'idle' && status === 'live' && analysis.sufficient && Boolean(best && best.score >= 65)
   const canStart = readyToExecute && validRisk && authorized && !busy
