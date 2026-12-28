@@ -16,6 +16,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { title: siteName },
       { name: 'description', content: siteDescription },
+      { name: 'deriv-site-verification', content: '0aa5a533509f23b1ad340fe3afb3462bc079cfe1c90846442c59ec86a3fb05ba' },
       { property: 'og:title', content: siteName },
       { property: 'og:description', content: siteDescription },
       { property: 'og:type', content: 'website' },
