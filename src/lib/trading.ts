@@ -183,7 +183,7 @@ export class TradingSession {
       this.set({ error: 'A execução automática está limitada à conta DEMO durante a fase de testes.', notice: '' })
       return
     }
-    if (!selectedStrategies.some((strategy) => strategy.kind !== 'confluence')) {
+    if (!selectedStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')) {
       this.set({ error: 'Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência funciona como filtro adicional.', notice: '' })
       return
     }
@@ -453,7 +453,7 @@ export class TradingSession {
       this.set({
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
-          : this.activeStrategies.some((strategy) => strategy.kind === 'confluence')
+          : this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
             ? 'Aguardar a força mínima selecionada da confluência e a confirmação da sequência PAR/ÍMPAR.'
             : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
       })
