@@ -266,7 +266,8 @@ export class TradingSession {
     this.manualType = undefined
     this.manualSessionActive = false
     this.aiMode = true
-    this.lastAiEpoch = this.aiSignal?.epoch ?? 0
+    // Keep the last consumed epoch across restarts; on the first run the
+    // current validated signal can be used immediately after authorization.
     this.stopRequested = false
     this.set({
       mode: 'running',
