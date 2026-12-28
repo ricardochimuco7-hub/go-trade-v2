@@ -635,11 +635,15 @@ export class TradingSession {
   private watch(id: number, price: number, type: ContractType = this.activeType ?? 'CALL', strategyId = this.activeStrategyId) {
     const req = ++this.sequence
     this.order = { kind: 'contract', id, req, price, type, strategyId }
+    // Digit contracts normally settle on the next tick. Keep a finite watchdog
+    // even though this is a subscription: if Deriv stops sending contract
+    // updates while the socket stays open, force a reconnect so STOP cannot
+    // remain stuck forever without rechecking the live contract.
     this.request(req, {
       proposal_open_contract: 1,
       contract_id: id,
       subscribe: 1,
-    }, 0)
+    }, 25_000)
   }
 
   private request(req: number, message: Record<string, unknown>, timeoutMs = 20_000) {
