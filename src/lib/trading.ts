@@ -483,7 +483,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.state.step > 1 &&
+    const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const selected: { type: ContractType; strategyId?: string; barrier?: number } | null = this.manualType
       ? { type: this.manualType }
@@ -764,7 +764,7 @@ export class TradingSession {
       ? 1
       : nextMartingaleStep(this.state.step, settings.maxSteps, result)
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const sequenceFinished = result >= 0 || step === 1
+    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0)
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
       (result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
