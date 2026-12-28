@@ -786,6 +786,7 @@ function BotPanel({
     (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo' && confluenceReady)) &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
+    (aiMode || accountType === 'demo') &&
     (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
     target.trim() !== '' &&
     limit.trim() !== '' &&
@@ -862,6 +863,7 @@ function BotPanel({
             <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; a entrada também exige uma sequência ativa na mesma direção.' : `Aguardar pelo menos ${minimumConfluence}/6.`}</span>
           </div>}
           {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional, disponível em DEMO. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
+          {!aiMode && accountType !== 'demo' && <Alert>O robô automático está limitado à conta DEMO durante a fase de testes. Selecione Demonstração para iniciar; nenhuma ordem será enviada nesta conta REAL.</Alert>)}
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
@@ -953,8 +955,10 @@ function BotPanel({
               ? 'Conecte sua conta Deriv para iniciar.'
               : !target || !limit
                 ? 'Preencha o take profit e o stop loss para iniciar.'
-                : aiMode && !aiAuthorized
-                  ? 'Ative a autorização explícita da IA antes de iniciar.'
+                : !aiMode && accountType !== 'demo'
+                  ? 'O robô automático só pode ser testado numa conta DEMO.'
+                  : aiMode && !aiAuthorized
+                    ? 'Ative a autorização explícita da IA antes de iniciar.'
                   : !aiMode && enabledStrategies.length === 0
                     ? 'Ative pelo menos uma estratégia para iniciar.'
                     : ' '}
