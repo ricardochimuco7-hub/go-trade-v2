@@ -131,6 +131,29 @@ async function createHarness() {
   return { session, socket, states, confirmProposal, confirmBuy, confirmConfluence, cleanup }
 }
 
+
+test('simulated demo: stop during an unanswered proposal prevents a late buy', async () => {
+  const h = await createHarness()
+  try {
+    h.session.startManual(settings, 'DIGITEVEN')
+    const proposal = [...h.socket.sent].reverse().find((message) => 'proposal' in message)
+    assert.ok(proposal, 'proposal request should have been sent')
+
+    h.session.stop()
+    assert.equal(h.states.at(-1).mode, 'idle')
+    h.socket.emit({
+      req_id: proposal.req_id,
+      proposal: { id: 'late-proposal-after-stop' },
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(h.socket.sent.filter((message) => 'buy' in message).length, 0)
+    assert.equal(h.states.at(-1).mode, 'idle')
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('simulated demo: confirmed buy is tracked to settlement after operator stops', async () => {
   const h = await createHarness()
   try {
