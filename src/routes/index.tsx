@@ -641,7 +641,7 @@ function StrategyPerformancePanel({ ticks }: { ticks: Parameters<typeof backtest
           )
         })}
       </div>
-      <p className="dashboard-strategy-disclaimer">Assertividade = ciclos em que pelo menos uma entrada acertou ÷ ciclos completos avaliados. Um ciclo só conta como perda quando todas as entradas dos níveis escolhidos falham. A análise usa até 100 sinais históricos; ciclos incompletos são excluídos. É uma simulação, não lucro real nem garantia de resultados.</p>
+      <p className="dashboard-strategy-disclaimer">Assertividade = ciclos em que pelo menos uma entrada acertou ÷ ciclos completos avaliados. Um ciclo só conta como perda quando todas as entradas dos níveis escolhidos falham. A análise considera até 100 ciclos completos; ciclos incompletos são excluídos. É uma simulação, não lucro real nem garantia de resultados.</p>
     </section>
   )
 }
