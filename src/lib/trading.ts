@@ -5,7 +5,7 @@ import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
-import { selectFreshAiContract, type AiBias } from './ai-execution.ts'
+import { selectFreshAiContract, type AiSignal } from './ai-execution.ts'
 
 import {
   SYMBOL,
@@ -139,7 +139,7 @@ export class TradingSession {
   private manualType?: ContractType
   private manualSessionActive = false
   private aiMode = false
-  private aiSignal: { bias: AiBias; epoch: number } = { bias: 'AGUARDAR', epoch: 0 }
+  private aiSignal: AiSignal = null
   private lastAiEpoch = 0
   private stopRequested = false
   private readonly account: Account
@@ -252,6 +252,10 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
+    if (this.account.account_type !== 'demo') {
+      this.set({ error: 'A execução da IA Híbrida está limitada à conta DEMO durante a fase de validação.', notice: '' })
+      return
+    }
     if (!this.hasValidRiskSettings(settings)) {
       this.set({ error: 'Confira os parâmetros de risco antes de autorizar a execução da IA.', notice: '' })
       return
@@ -262,7 +266,7 @@ export class TradingSession {
     this.manualType = undefined
     this.manualSessionActive = false
     this.aiMode = true
-    this.lastAiEpoch = this.aiSignal.epoch
+    this.lastAiEpoch = this.aiSignal?.epoch ?? 0
     this.stopRequested = false
     this.set({
       mode: 'running',
@@ -283,9 +287,9 @@ export class TradingSession {
     if (this.state.mode === 'running' && !this.order) this.propose()
   }
 
-  updateAiSignal(bias: AiBias, epoch: number) {
-    if (!Number.isFinite(epoch) || epoch <= 0) return
-    this.aiSignal = { bias, epoch }
+  updateAiSignal(signal: AiSignal) {
+    if (signal && (!Number.isFinite(signal.epoch) || signal.epoch <= 0 || !Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9)) return
+    this.aiSignal = signal
     if (this.aiMode && this.state.mode === 'running' && !this.order) this.propose()
   }
 
@@ -481,7 +485,7 @@ export class TradingSession {
     )
       return
     const aiSelection = this.aiMode
-      ? selectFreshAiContract(this.aiSignal.bias, this.aiSignal.epoch, this.lastAiEpoch)
+      ? selectFreshAiContract(this.aiSignal, this.lastAiEpoch)
       : null
     const recovering = !this.manualType && !this.aiMode && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
@@ -505,7 +509,7 @@ export class TradingSession {
           : `Sequência atual: ${parityLabel}, ${this.parityStreak} tick(s). A aguardar uma nova sequência válida.`
       this.set({
         notice: this.aiMode
-          ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
+          ? 'IA a observar o mercado. Aguarda uma nova projeção validada com score mínimo de 65; nenhuma ordem foi enviada.'
           : this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
             ? `${sequenceNotice} A confluência também precisa de atingir a força mínima selecionada.`
             : sequenceNotice,
