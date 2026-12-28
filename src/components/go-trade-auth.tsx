@@ -103,7 +103,7 @@ export function GoTradeAuth() {
   async function signOut() {
     setSubmitting(true)
     try {
-      if (session?.access_token) await authRequest('logout', undefined, session.access_token)
+      if (session?.access_token) await authRequest('logout', {}, session.access_token)
     } catch {
       // Clear the local session even if the remote logout request fails.
     } finally {
