@@ -1,4 +1,4 @@
-import { userStorageKey } from '../lib/user-storage'
+import { userStorageKey } from '../lib/user-storage.ts'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute } from '@tanstack/react-router'
 import {
