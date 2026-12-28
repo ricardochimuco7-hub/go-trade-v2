@@ -380,8 +380,8 @@ export class TradingSession {
           subscribe: 1,
         })
         if (this.order?.kind === 'contract') {
-          clearTimeout(this.recovery)
-          this.recovery = undefined
+          // Keep the original recovery deadline across reconnects. Clearing it
+          // on every successful handshake could leave STOP waiting forever.
           this.watch(this.order.id, this.order.price, this.order.type, this.order.strategyId)
         }
         this.heartbeat = setInterval(() => {
@@ -471,12 +471,22 @@ export class TradingSession {
           ? { type: this.activeType!, strategyId: this.activeStrategyId }
           : this.selectSignal()
     if (!selected) {
+      const thresholds = this.activeStrategies
+        .filter((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')
+        .map((strategy) => strategy.sequenceLength)
+      const nextThreshold = thresholds.filter((length) => length > this.parityStreak).sort((a, b) => a - b)[0]
+      const parityLabel = this.lastParity === 'even' ? 'PAR' : this.lastParity === 'odd' ? 'ÍMPAR' : 'ainda não identificada'
+      const sequenceNotice = !this.sequenceInitialized || this.pipSize === null
+        ? 'A aguardar a primeira cotação válida do mercado para identificar o último dígito.'
+        : nextThreshold
+          ? `A aguardar sinal: ${parityLabel} ${this.parityStreak}/${nextThreshold} ticks consecutivos.`
+          : `Sequência atual: ${parityLabel}, ${this.parityStreak} tick(s). A aguardar uma nova sequência válida.`
       this.set({
         notice: this.aiMode
           ? 'IA a observar o mercado. Aguarda novo tick e alinhamento dos indicadores; nenhuma ordem foi enviada.'
           : this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
-            ? 'Aguardar a força mínima selecionada da confluência e a confirmação da sequência PAR/ÍMPAR.'
-            : 'A aguardar uma sequência de 3 ou 4 dígitos consecutivos da mesma paridade.',
+            ? `${sequenceNotice} A confluência também precisa de atingir a força mínima selecionada.`
+            : sequenceNotice,
       })
       return
     }
@@ -570,18 +580,21 @@ export class TradingSession {
       proposal_open_contract: 1,
       contract_id: id,
       subscribe: 1,
-    })
+    }, 0)
   }
 
-  private request(req: number, message: Record<string, unknown>) {
+  private request(req: number, message: Record<string, unknown>, timeoutMs = 20_000) {
     clearTimeout(this.timeout)
+    this.timeout = undefined
     const socket = this.socket
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       if (this.order?.kind !== 'contract') this.finish({ notice: NETWORK_STOP })
       return
     }
     send(socket, { ...message, req_id: req })
-    this.timeout = setTimeout(() => socket.close(), 20_000)
+    // A contract subscription is a stream, not a one-shot response. Do not
+    // close a healthy socket just because the contract has not settled yet.
+    if (timeoutMs > 0) this.timeout = setTimeout(() => socket.close(), timeoutMs)
   }
 
   private receive(message: DerivMessage) {
