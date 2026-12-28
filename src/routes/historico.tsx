@@ -1,8 +1,8 @@
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, History, TrendingDown, TrendingUp } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { readTradeHistory, type StoredTrade } from '../lib/trade-history'
+import { useEffect, useMemo, useState } from 'react'
+import { readTradeHistory, TRADE_HISTORY_UPDATED_EVENT, type StoredTrade } from '../lib/trade-history'
 
 export const Route = createFileRoute('/historico')({ component: HistoryPage })
 
@@ -12,7 +12,18 @@ function amount(value: number, currency: string) {
 
 function HistoryPage() {
   const [filter, setFilter] = useState<'all' | 'demo' | 'real'>('all')
-  const [rows] = useState<StoredTrade[]>(() => readTradeHistory())
+  const [rows, setRows] = useState<StoredTrade[]>(() => readTradeHistory())
+  useEffect(() => {
+    const refresh = () => setRows(readTradeHistory())
+    window.addEventListener(TRADE_HISTORY_UPDATED_EVENT, refresh)
+    window.addEventListener('storage', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener(TRADE_HISTORY_UPDATED_EVENT, refresh)
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
   const visible = useMemo(() => rows.filter((row) => filter === 'all' || row.accountType === filter), [rows, filter])
   const wins = visible.filter((row) => row.profit > 0).length
   const losses = visible.filter((row) => row.profit < 0).length
