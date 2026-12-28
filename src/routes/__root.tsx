@@ -23,7 +23,7 @@ export const Route = createRootRoute({
       { property: 'og:type', content: 'website' },
       { name: 'twitter:card', content: 'summary' },
       { name: 'referrer', content: 'no-referrer' },
-      { name: 'theme-color', content: '#080d0b' },
+      { name: 'theme-color', content: '#070707' },
     ],
   }),
   shellComponent: RootDocument,
