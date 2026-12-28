@@ -150,3 +150,247 @@ body {
 }
 .go-trader-splash-mark { width: 64px; height: 64px; }
 .go-trader-splash-wordmark strong { color: #d6ad55; }
+
+
+/* Final consistency pass: all workspaces share the black / gold / ivory identity. */
+:root {
+  --background: #070707;
+  --panel: #101010;
+  --inset: #090909;
+  --border: #3a2e19;
+  --border-soft: #241d12;
+  --text: #fffdf8;
+  --muted: #d0c8b8;
+  --dim: #a99e89;
+  --accent: #d6ad55;
+  --accent-soft: #241b0d;
+  --odd: #e4c477;
+  --loss: #e16a6a;
+}
+.site-header .header-row nav a {
+  color: #d8d0c1;
+  border: 1px solid transparent;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.site-header .header-row nav a:hover,
+.site-header .header-row nav a.nav-current {
+  color: #fff8e8;
+  border-color: #5a4522;
+  background: #21190d;
+}
+.market-status.is-live,
+.bot-status.is-live,
+.save-confirmation { color: #e4c477; }
+.market-status.is-live { background: #21190d; border-color: #92702f; }
+.market-status.is-live .status-dot,
+.bot-status.is-live .status-dot { background: #d6ad55; box-shadow: 0 0 0 4px rgb(214 173 85 / 12%); }
+.dashboard-heading .section-eyebrow,
+.section-page .section-eyebrow { color: #e4c477; }
+.panel, .strategy-rule, .settings-overview article, .history-summary article {
+  box-shadow: 0 14px 34px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 2%);
+}
+.field input:focus, .field select:focus,
+.strategy-builder-form input:focus, .strategy-builder-form select:focus,
+.input-wrap input:focus, .input-wrap select:focus {
+  outline: 2px solid rgb(214 173 85 / 28%);
+  border-color: #b48b3f;
+}
+
+/* Strategies workspace */
+.strategies-page .strategy-page-status {
+  color: #f0d58e;
+  border-color: #5a4522;
+  background: #17120a;
+  box-shadow: none;
+}
+.strategies-page .strategy-intro {
+  border-color: #5a4522;
+  background: radial-gradient(ellipse at 100% 0%, rgb(214 173 85 / 10%), transparent 54%), linear-gradient(130deg, #1b160d, #0d0c09 72%);
+}
+.strategies-page .strategy-intro-icon {
+  color: #e4c477;
+  border-color: #6b5126;
+  background: #241b0d;
+  box-shadow: none;
+}
+.strategies-page .strategy-rule {
+  border-color: #49381d;
+  background: linear-gradient(150deg, #17130d, #0c0b09);
+}
+.strategies-page .strategy-rule::before {
+  background: linear-gradient(180deg, #f0d58e, #a98237);
+}
+.strategies-page .strategy-rule:hover {
+  border-color: #a98237;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 24%);
+}
+.strategies-page .strategy-defined { color: #e4c477; }
+.strategies-page .strategy-sequence-visual {
+  border-color: #49381d;
+  background: #090909;
+}
+.strategies-page .parity-chip,
+.strategies-page .entry-odd,
+.strategies-page .entry-even {
+  border: 1px solid #5a4522;
+  background: #21190d;
+  color: #f0d58e;
+}
+.strategies-page .strategy-builder,
+.strategies-page .strategy-flow,
+.strategies-page .confluence-panel,
+.strategies-page .recovery-mode-panel {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #12110e, #090909);
+}
+.strategies-page .strategy-builder > .panel-heading,
+.strategies-page .strategy-flow > .panel-heading {
+  border-bottom-color: #382b17;
+}
+.strategies-page .strategy-builder-form {
+  border-color: #49381d;
+  background: #0b0a08;
+}
+.strategies-page .strategy-builder-form label { color: #e0d5c0; }
+.strategies-page .strategy-builder-form input,
+.strategies-page .strategy-builder-form select {
+  border-color: #49381d;
+  background: #090909;
+  color: #fffdf8;
+}
+.strategies-page .strategy-builder-result {
+  background: #21190d;
+  color: #e0d5c0;
+}
+.strategies-page .strategy-builder-result strong,
+.strategies-page .strategy-flow-steps span { color: #f0d58e; }
+.strategies-page .strategy-custom-item {
+  border-color: #49381d;
+  background: linear-gradient(110deg, #17130d, #0b0a08);
+}
+.strategies-page .strategy-custom-item > span {
+  background: #21190d;
+  color: #e0d5c0;
+}
+.strategies-page .strategy-flow-steps > div {
+  border-color: #49381d;
+  background: #0b0a08;
+}
+.strategies-page .strategy-flow-steps span {
+  background: #2a2112;
+}
+.strategies-page .strategy-safety {
+  border-color: #5a4522;
+  background: #17120a;
+  color: #e0d5c0;
+}
+.strategies-page .strategy-safety svg { color: #e4c477; }
+.strategies-page .strategy-page-actions .button-outline { border-color: #5a4522; }
+
+/* Confluence tables and compact data surfaces */
+.confluence-panel .trade-table,
+.history-panel .trade-table { overflow-x: auto; }
+.confluence-panel table { min-width: 650px; }
+.confluence-panel h3 { color: #f0d58e; }
+.confluence-panel .panel-heading > strong { color: #e4c477 !important; }
+
+/* Risk and settings pages */
+.section-page .risk-warning {
+  border-color: #6b5126;
+  background: linear-gradient(120deg, #21190d, #100e09);
+  color: #f0d58e;
+}
+.section-page .risk-warning p { color: #d0c8b8; }
+.section-page .section-card,
+.section-page .history-panel,
+.section-page .history-totals {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #12110e, #090909);
+}
+.section-page .risk-fields .field > span,
+.section-page .field > span { color: #f0e6d2; }
+.section-page .input-wrap input,
+.section-page .input-wrap select {
+  border-color: #49381d;
+  background: #090909;
+  color: #fffdf8;
+}
+.section-page .settings-overview article {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #15120d, #0b0a08);
+}
+.section-page .settings-overview article .icon-box {
+  color: #e4c477;
+  border-color: #5a4522;
+  background: #21190d;
+}
+.section-page .settings-overview article a { color: #e4c477; }
+.section-page .history-filters .filter-chip {
+  border-color: #49381d;
+  background: #0b0a08;
+  color: #d0c8b8;
+}
+.section-page .history-filters .filter-chip.is-active {
+  border-color: #d6ad55;
+  background: linear-gradient(135deg, #f0d58e, #c99b43);
+  color: #100c05;
+}
+.section-page .history-summary article {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #15120d, #0b0a08);
+}
+.section-page .history-summary article > span,
+.section-page .history-summary article > small { color: #c7bda9; }
+.section-page .history-summary article > strong { color: #fff8e8; }
+.section-page .history-totals { color: #fff8e8; }
+.section-page .history-totals p { border-bottom: 1px solid #241d12; }
+.history-empty { color: #c7bda9; }
+
+/* AI Hybrid and trading cards */
+.ai-analysis-panel,
+.ai-score-panel,
+.ai-analysis-details,
+.ai-score-section,
+.ai-score-projection,
+.ai-score-window,
+.ai-score-accuracy-row,
+.ai-score-history-row,
+.ai-score-disclaimer,
+.ai-execution-authorization {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #15120d, #0b0a08);
+}
+.ai-analysis-panel .panel-heading p,
+.ai-analysis-details ul,
+.ai-score-window span,
+.ai-score-window small,
+.ai-score-copy small { color: #d0c8b8; }
+.ai-score-number,
+.ai-score-meter-label strong,
+.ai-score-projection strong,
+.ai-score-window strong,
+.ai-score-accuracy-row strong,
+.ai-score-history-row > span { color: #e4c477; }
+.ai-score-meter { background: #382b17; }
+.ai-score-meter > span { background: linear-gradient(90deg, #a98237, #f0d58e); }
+.ai-execution-authorization { border-color: #6b5126; }
+.ai-execution-authorization strong { color: #f0d58e; }
+.ai-execution-authorization input { accent-color: #d6ad55; }
+
+/* Mobile: keep navigation and data readable without changing page behavior. */
+@media (max-width: 56.99rem) {
+  .site-header .header-row nav {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .site-header .header-row nav::-webkit-scrollbar { display: none; }
+  .site-header .header-row nav a { flex: 0 0 auto; white-space: nowrap; }
+  .strategies-page .strategy-page-status { align-self: flex-start; }
+}
+@media (max-width: 36rem) {
+  .strategies-page .strategy-custom-item > span { max-width: 100%; }
+  .section-page .history-panel .panel-heading { align-items: flex-start; }
+  .history-summary { gap: .6rem; }
+}
