@@ -3,6 +3,7 @@ import type { Tick, Account } from '../lib/deriv'
 import { analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
 import type { AiSignal } from '../lib/ai-execution.ts'
+import { readRiskSettings } from '../lib/risk-settings'
 
 type ProjectionRecord = {
   id: string
@@ -55,6 +56,7 @@ export function AiHybridScorePanel({
   const [target, setTarget] = useState('2.00')
   const [limit, setLimit] = useState('2.00')
   const [maxLosses, setMaxLosses] = useState('3')
+  const [multiplier, setMultiplier] = useState(() => readRiskSettings().multiplier)
   const [authorized, setAuthorized] = useState(false)
   useEffect(() => { latestTicksRef.current = ticks }, [ticks])
   useEffect(() => {
@@ -103,9 +105,9 @@ export function AiHybridScorePanel({
   }, [analysis, latestTick, ticks, status, storageKey, symbol])
 
   const best = analysis.digits[0]
-  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65
-    ? { type: 'DIGITMATCH', barrier: best.digit, epoch: analysis.latestEpoch, symbol }
-    : null, [status, analysis])
+  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65 && analysis.parityProjection !== 'EQUILIBRADO'
+    ? { type: analysis.parityProjection === 'PAR' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch, symbol }
+    : null, [status, analysis, best, symbol])
   const signalCallback = useRef(onSignalChange)
   useEffect(() => { signalCallback.current = onSignalChange }, [onSignalChange])
   useEffect(() => { signalCallback.current(signal) }, [signal])
@@ -115,28 +117,32 @@ export function AiHybridScorePanel({
   const targetValue = amount(target)
   const limitValue = amount(limit)
   const lossLimit = Number(maxLosses)
+  const multiplierValue = amount(multiplier)
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const validMoney = (value: number) => {
     const units = Math.round(value * 10 ** decimals)
     return Number.isFinite(value) && value > 0 && Number.isSafeInteger(units) && units / 10 ** decimals === value
   }
   const balance = trade?.balance ?? account?.balance ?? 0
+  const recoveryMaxStake = Math.round(stakeValue * multiplierValue ** 2 * 10 ** decimals) / 10 ** decimals
   const validRisk = validMoney(stakeValue) && stakeValue <= balance &&
+    Number.isFinite(multiplierValue) && multiplierValue >= 1 && multiplierValue <= 10 &&
+    validMoney(recoveryMaxStake) && recoveryMaxStake <= balance &&
     validMoney(targetValue) && validMoney(limitValue) &&
     /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
   const readyToExecute = account?.account_type === 'demo' && trade?.connection === 'ready' &&
-    trade.mode === 'idle' && status === 'live' && analysis.sufficient && Boolean(best && best.score >= 65)
+    trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= 65)
   const canStart = readyToExecute && validRisk && authorized && !busy
   const executionSettings: Settings = {
     initial: stakeValue,
-    multiplier: 1,
-    maxSteps: 1,
-    maxStake: stakeValue,
+    multiplier: multiplierValue,
+    maxSteps: 3,
+    maxStake: recoveryMaxStake,
     maxLosses: lossLimit,
     target: targetValue,
     limit: limitValue,
-    type: 'DIGITMATCH',
-    recoveryMode: 'normal',
+    type: analysis.parityProjection === 'PAR' ? 'DIGITEVEN' : 'DIGITODD',
+    recoveryMode: 'automatic',
   }
   const formatMoney = (value: number) => value.toLocaleString('pt-PT', {
     minimumFractionDigits: Math.min(decimals, 2), maximumFractionDigits: decimals,
@@ -236,12 +242,16 @@ export function AiHybridScorePanel({
         </div>
       </div>
       <div className="ai-score-section ai-execution-section">
-        <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · sem Martingale</span></div>
-        <p className="field-hint">A IA só propõe uma operação quando a análise das seis janelas está completa e o melhor dígito atinge score 65 ou superior. O contrato será DIGITMATCH, com barreira igual ao dígito líder e duração de 1 tick. O score é um indicador interno, não uma probabilidade de lucro.</p>
+        <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · recuperação até 3 operações</span></div>
+        <p className="field-hint">A IA só propõe PAR ou ÍMPAR quando as seis janelas estão completas, a projeção de paridade não está equilibrada e o score líder atinge 65. Cada ciclo mantém a mesma direção durante a recuperação; uma vitória reinicia a stake inicial. O score não é uma probabilidade de lucro.</p>
         <div className="settings-fields">
           <div className="field">
-            <label htmlFor="ai-stake">Stake fixa por operação</label>
+            <label htmlFor="ai-stake">Stake inicial</label>
             <div className="input-wrap"><input id="ai-stake" inputMode="decimal" value={stake} onChange={event => setStake(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
+          </div>
+          <div className="field">
+            <label htmlFor="ai-multiplier">Multiplicador de recuperação</label>
+            <div className="input-wrap"><input id="ai-multiplier" inputMode="decimal" value={multiplier} onChange={event => setMultiplier(event.target.value)} disabled={busy} /></div>
           </div>
           <div className="field">
             <label htmlFor="ai-target">Take Profit da sessão</label>
@@ -256,7 +266,7 @@ export function AiHybridScorePanel({
             <div className="input-wrap"><input id="ai-max-losses" inputMode="numeric" value={maxLosses} onChange={event => setMaxLosses(event.target.value)} disabled={busy} /></div>
           </div>
         </div>
-        <p className="bot-note">A IA usa stake fixa, sem gales nem Martingale. Para após atingir o Take Profit, o Stop Loss ou o limite de perdas consecutivas.</p>
+        <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram o ciclo. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. Take Profit, Stop Loss e limite de perdas continuam ativos.</p>
         {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
         {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
           <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < 65 ? 'Sem sinal com score mínimo de 65. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
@@ -283,14 +293,14 @@ export function AiHybridScorePanel({
           <article className="ai-score-projection">
             <span>STAKE ATUAL DA IA</span>
             <strong>{trade?.stake == null ? '—' : formatMoney(trade.stake) + ' ' + (account?.currency ?? '')}</strong>
-            <small>Valor fixo por entrada · sem Martingale</small>
+            <small>Stake variável conforme o nível de recuperação (1/3)</small>
           </article>
         </div>
         <div className="ai-score-history">
           <div className="ai-score-section-heading"><h3>Operações da IA nesta sessão</h3><span>{trade?.trades.length ?? 0}</span></div>
           {(trade?.trades ?? []).slice(0, 5).map(row => (
             <div className="ai-score-history-row" key={row.id}>
-              <strong>{new Date(row.time).toLocaleTimeString('pt-PT')} · Dígito {row.type === 'DIGITMATCH' ? 'MATCH' : row.type}</strong>
+              <strong>{new Date(row.time).toLocaleTimeString('pt-PT')} · {row.type === 'DIGITEVEN' ? 'PAR' : row.type === 'DIGITODD' ? 'ÍMPAR' : 'Contrato incompatível'}</strong>
               <span>Stake {formatMoney(row.stake)} {account?.currency ?? ''}</span>
               <small>{row.profit >= 0 ? '+' : '−'}{formatMoney(Math.abs(row.profit))} {account?.currency ?? ''}</small>
             </div>

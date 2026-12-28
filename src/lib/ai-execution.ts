@@ -1,15 +1,15 @@
-export type AiSignal = { type: 'DIGITMATCH'; barrier: number; epoch: number; symbol: string } | null
+export type AiSignal = { type: 'DIGITEVEN' | 'DIGITODD'; epoch: number; symbol: string } | null
 
 export function selectFreshAiContract(
   signal: AiSignal,
   lastConsumedEpoch: number,
-): { type: 'DIGITMATCH'; barrier: number; epoch: number } | null {
+): { type: 'DIGITEVEN' | 'DIGITODD'; epoch: number } | null {
   if (!signal || !Number.isFinite(signal.epoch) || signal.epoch <= lastConsumedEpoch) return null
-  if (!Number.isInteger(signal.barrier) || signal.barrier < 0 || signal.barrier > 9) return null
-  return { type: 'DIGITMATCH', barrier: signal.barrier, epoch: signal.epoch }
+  if (signal.type !== 'DIGITEVEN' && signal.type !== 'DIGITODD') return null
+  return { type: signal.type, epoch: signal.epoch }
 }
 
-const LAST_CONSUMED_PREFIX = 'go-trade-v2.ai-hybrid-last-consumed.v1.'
+const LAST_CONSUMED_PREFIX = 'go-trade-v2.ai-hybrid-last-consumed.v2.'
 
 export function readLastConsumedAiEpoch(symbol: string): number {
   if (typeof localStorage === 'undefined') return 0
