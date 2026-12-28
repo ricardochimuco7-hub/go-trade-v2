@@ -489,6 +489,91 @@ test('robot: automatic Martingale recovery keeps one confirmation through the ga
   }
 })
 
+
+test('robot: parity sequence works without confluence when the confluence filter is disabled', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-3', name: '3 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 3, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.session.start({ ...settings, strategies: [parityStrategy] })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: confluence cannot be selected as the only entry strategy', async () => {
+  const h = await createHarness()
+  try {
+    h.session.start({
+      ...settings,
+      strategies: [{ id: 'confluence-2h-8h', name: 'Confluência', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, kind: 'confluence' }],
+    })
+    assert.equal(h.states.at(-1).mode, 'idle')
+    assert.match(h.states.at(-1).error, /pelo menos uma estratégia de sequência/)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: maximum consecutive losses stops the session before another entry', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.session.start({ ...settings, maxLosses: 1, strategies: [parityStrategy] })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+    const buy = h.confirmProposal()
+    const watch = h.confirmBuy(buy, 7654991)
+    h.socket.emit({
+      req_id: watch.req_id,
+      subscription: { id: 'loss-limit-test' },
+      proposal_open_contract: { contract_id: 7654991, is_sold: 1, profit: -1, sell_time: 1_700_800_000 },
+    })
+    assert.equal(h.states.at(-1).mode, 'idle')
+    assert.match(h.states.at(-1).notice, /limite de 1 perdas consecutivas/)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+  } finally {
+    h.cleanup()
+  }
+})
+
+test('robot: maximum stake blocks a gale that exceeds the configured cap', async () => {
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.session.start({ ...settings, maxStake: 1.5, strategies: [parityStrategy] })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+    const buy = h.confirmProposal()
+    const watch = h.confirmBuy(buy, 7654992)
+    h.socket.emit({
+      req_id: watch.req_id,
+      subscription: { id: 'stake-cap-test' },
+      proposal_open_contract: { contract_id: 7654992, is_sold: 1, profit: -1, sell_time: 1_700_800_001 },
+    })
+    assert.equal(h.states.at(-1).mode, 'idle')
+    assert.match(h.states.at(-1).notice, /stake máxima/)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
+  } finally {
+    h.cleanup()
+  }
+})
+
 function lastRequestType(socket, key) {
   return [...socket.sent].reverse().find((message) => key in message)?.contract_type
 }
