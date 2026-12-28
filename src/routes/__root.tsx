@@ -1,5 +1,6 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { BrandMark } from '../components/brand-mark'
+import { GoTradeAccessGate } from '../components/go-trade-auth'
 
 import '../styles.css'
 import '../redesign.css'
@@ -42,7 +43,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
-        {children}
+        <GoTradeAccessGate>{children}</GoTradeAccessGate>
         <Scripts />
       </body>
     </html>
