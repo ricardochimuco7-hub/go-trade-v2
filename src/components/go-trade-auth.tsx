@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { BrandMark } from './brand-mark'
 
 const SUPABASE_URL = 'https://rqcqcdlwudvbjhbtyory.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_R_Y4bkboQImatlhtRe6buQ_gOEnAh4F'
@@ -34,7 +35,7 @@ function saveSession(session: AuthSession | null) {
   else localStorage.removeItem(SESSION_KEY)
 }
 
-export function GoTradeAuth() {
+export function GoTradeAccessGate({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'login' | 'signup'>('signup')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -85,9 +86,8 @@ export function GoTradeAuth() {
         saveSession(next)
         setSession(next)
         setPassword('')
-        setMessage(mode === 'signup' ? 'Cadastro concluído. A tua conta Go Trade está ativa.' : 'Entrada efetuada com sucesso.')
       } else if (mode === 'signup') {
-        setMessage('Cadastro recebido. Confirma o teu e-mail através do link enviado para concluir a ativação.')
+        setMessage('Cadastro recebido. Confirma o teu e-mail através do link enviado. Depois volta aqui e entra com os teus dados.')
         setMode('login')
         setPassword('')
       } else {
@@ -105,39 +105,47 @@ export function GoTradeAuth() {
     try {
       if (session?.access_token) await authRequest('logout', {}, session.access_token)
     } catch {
-      // Clear the local session even if the remote logout request fails.
+      // Always close local access even if the remote logout request fails.
     } finally {
       saveSession(null)
       setSession(null)
+      setMode('login')
+      setMessage('Sessão terminada. Entra novamente para aceder à plataforma.')
       setSubmitting(false)
-      setMessage('Sessão Go Trade terminada.')
     }
   }
 
-  return (
-    <section className="panel gt-auth-panel" aria-label="Conta Go Trade">
-      <div className="gt-auth-copy">
-        <span className="gt-auth-kicker">CONTA GO TRADE</span>
-        <h2>{session ? 'Conta ligada' : mode === 'signup' ? 'Cria a tua conta' : 'Bem-vindo de volta'}</h2>
-        <p>{session ? 'A tua sessão Go Trade está ativa. A ligação à Deriv continua separada.' : 'Regista-te com e-mail e palavra-passe para aceder à tua conta Go Trade.'}</p>
-        {session && <strong className="gt-auth-email">{session.user.email}</strong>}
-      </div>
-      {busy ? <p className="gt-auth-feedback" role="status">A verificar sessão…</p> : session ? (
-        <button className="button button-outline" type="button" onClick={() => void signOut()} disabled={submitting}>Terminar sessão</button>
-      ) : (
-        <form className="gt-auth-form" onSubmit={(event) => void submit(event)}>
-          <div className="gt-auth-fields">
-            <label>E-mail<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="teuemail@exemplo.com" /></label>
-            <label>Palavra-passe<input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" /></label>
+  if (busy) {
+    return <main className="gt-auth-screen"><section className="gt-auth-card"><p className="gt-auth-feedback" role="status">A verificar a tua conta Go Trade…</p></section></main>
+  }
+
+  if (!session) {
+    return (
+      <main className="gt-auth-screen">
+        <section className="gt-auth-card panel" aria-label="Acesso à Go Trade">
+          <div className="gt-auth-brand"><span className="brand-icon"><BrandMark /></span><span>GO <strong>TRADE</strong></span><small>Camila</small></div>
+          <div className="gt-auth-copy">
+            <span className="gt-auth-kicker">CONTA GO TRADE · ACESSO SEGURO</span>
+            <h1>{mode === 'signup' ? 'Cria a tua conta' : 'Bem-vindo de volta'}</h1>
+            <p>{mode === 'signup' ? 'Cria a tua conta para desbloquear o painel, as estratégias e todas as ferramentas Go Trade.' : 'Entra na tua conta Go Trade para continuares.'}</p>
           </div>
-          <div className="gt-auth-actions">
-            <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? 'A processar…' : mode === 'signup' ? 'Criar conta' : 'Entrar'}</button>
-            <button className="gt-auth-switch" type="button" onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setMessage(''); setError('') }}>{mode === 'signup' ? 'Já tenho conta' : 'Criar nova conta'}</button>
-          </div>
-          {message && <p className="gt-auth-feedback" role="status">{message}</p>}
-          {error && <p className="gt-auth-error" role="alert">{error}</p>}
-        </form>
-      )}
-    </section>
-  )
+          <form className="gt-auth-form" onSubmit={(event) => void submit(event)}>
+            <div className="gt-auth-fields">
+              <label>E-mail<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="teuemail@exemplo.com" /></label>
+              <label>Palavra-passe<input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" /></label>
+            </div>
+            <div className="gt-auth-actions">
+              <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? 'A processar…' : mode === 'signup' ? 'Criar conta e continuar' : 'Entrar na plataforma'}</button>
+              <button className="gt-auth-switch" type="button" onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setMessage(''); setError('') }}>{mode === 'signup' ? 'Já tenho conta? Entrar' : 'Ainda não tenho conta? Criar conta'}</button>
+            </div>
+            {message && <p className="gt-auth-feedback" role="status">{message}</p>}
+            {error && <p className="gt-auth-error" role="alert">{error}</p>}
+          </form>
+          <p className="gt-auth-footnote">A tua conta Go Trade é independente da conta Deriv. Primeiro entra na Go Trade; depois poderás ligar a Deriv.</p>
+        </section>
+      </main>
+    )
+  }
+
+  return <>{children}</>
 }
