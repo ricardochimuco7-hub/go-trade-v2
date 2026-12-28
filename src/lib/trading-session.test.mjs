@@ -541,7 +541,7 @@ test('robot: maximum consecutive losses stops the session before another entry',
       proposal_open_contract: { contract_id: 7654991, is_sold: 1, profit: -1, sell_time: 1_700_800_000 },
     })
     assert.equal(h.states.at(-1).mode, 'idle')
-    assert.match(h.states.at(-1).notice, /limite de 1 perdas consecutivas/)
+    assert.match(h.states.at(-1).notice, /Limite de 1 perdas consecutivas/)
     assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1)
   } finally {
     h.cleanup()
