@@ -589,6 +589,18 @@ export class TradingSession {
     }
   }
 
+  private resetParityAfterLossLimit() {
+    const latestQuote = this.prices.at(-1)
+    const parity = latestQuote === undefined ? null : this.digitParity(latestQuote)
+    this.lastParity = parity
+    this.parityStreak = parity ? 1 : 0
+    this.pendingParitySignals = []
+    this.sequenceInitialized = this.pipSize !== null
+    // Require a new confluence analysis; never reuse the signal that preceded
+    // the completed recovery cycle.
+    this.lastConfluenceEpoch = Math.max(this.lastConfluenceEpoch, this.confluenceSignal?.epoch ?? 0)
+  }
+
   private resetParitySequence() {
     this.lastParity = null
     this.parityStreak = 0
@@ -775,13 +787,20 @@ export class TradingSession {
     if (result < 0 && this.cycleStrategyId) this.cycleLosses += 1
     // Martingale advances only after a loss. A win or the final configured
     // loss resets the next entry to the operator's initial stake.
-    const step = settings.recoveryMode === 'normal' && result < 0
+    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
+    const confluenceLossLimitReached = !this.aiMode && confluenceEnabled &&
+      result < 0 && lossStreak >= settings.maxLosses
+    const nextStep = settings.recoveryMode === 'normal' && result < 0
       ? 1
       : nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    // With confluence enabled, the consecutive-loss limit closes only this
+    // recovery cycle. The session stays active and waits for a fresh parity
+    // sequence plus a newer confluence confirmation before another entry.
+    const step = confluenceLossLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0)
+    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0) || confluenceLossLimitReached
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
-      (!this.aiMode && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
+      (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
     if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle(result)
     if (sequenceFinished) {
@@ -791,7 +810,13 @@ export class TradingSession {
       this.activeType = undefined
       this.activeStrategyId = undefined
     }
-    this.set({ profit, trades, stake, step, lossStreak })
+    this.set({
+      profit,
+      trades,
+      stake,
+      step,
+      lossStreak: confluenceLossLimitReached ? 0 : lossStreak,
+    })
 
     if (this.stopRequested) {
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
@@ -809,7 +834,12 @@ export class TradingSession {
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
-    else if (!this.aiMode && result < 0 && lossStreak >= settings.maxLosses)
+    else if (confluenceLossLimitReached) {
+      this.resetParityAfterLossLimit()
+      this.set({
+        notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Ciclo de recuperação encerrado; a aguardar nova sequência e confirmação de confluência.`,
+      })
+    } else if (!this.aiMode && result < 0 && lossStreak >= settings.maxLosses)
       this.finish({ notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Sessão pausada.` })
     else if (this.state.mode === 'stopping')
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
