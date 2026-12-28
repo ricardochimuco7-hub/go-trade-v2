@@ -1,3 +1,4 @@
+import { userStorageKey } from './user-storage'
 export type StrategyParity = 'even' | 'odd'
 export type StrategyContract = 'DIGITEVEN' | 'DIGITODD'
 
@@ -39,7 +40,7 @@ const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
 export function readRecoveryMode(): RecoveryMode {
   if (typeof localStorage === 'undefined') return 'recovery'
   try {
-    return localStorage.getItem(RECOVERY_MODE_KEY) === 'normal' ? 'normal' : 'recovery'
+    return localStorage.getItem(userStorageKey(RECOVERY_MODE_KEY)) === 'normal' ? 'normal' : 'recovery'
   } catch {
     return 'recovery'
   }
@@ -47,7 +48,7 @@ export function readRecoveryMode(): RecoveryMode {
 
 export function saveRecoveryMode(mode: RecoveryMode) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(RECOVERY_MODE_KEY, mode) } catch { /* Keep the current selection if storage is unavailable. */ }
+  try { localStorage.setItem(userStorageKey(RECOVERY_MODE_KEY), mode) } catch { /* Keep the current selection if storage is unavailable. */ }
 }
 
 type StoredPerformance = Record<string, Record<string, { wins: number; losses: number; neutral?: number }>>
@@ -100,7 +101,7 @@ export function ensureAtLeastOneParityStrategy(strategies: ParityStrategy[]): Pa
 function enableConfluenceForThisRelease(strategies: ParityStrategy[]): ParityStrategy[] {
   if (typeof localStorage === 'undefined') return strategies
   try {
-    if (localStorage.getItem(CONFLUENCE_ENABLE_MIGRATION_KEY) === 'done') return strategies
+    if (localStorage.getItem(userStorageKey(CONFLUENCE_ENABLE_MIGRATION_KEY)) === 'done') return strategies
     const enabled = strategies.map((item) =>
       item.id === 'confluence-2h-8h' || item.kind === 'confluence'
         ? { ...item, enabled: true }
@@ -108,8 +109,8 @@ function enableConfluenceForThisRelease(strategies: ParityStrategy[]): ParityStr
     )
     // Persist the explicit activation once, then respect the user's future
     // checkbox choice instead of re-enabling it on every page load.
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(enabled))
-    localStorage.setItem(CONFLUENCE_ENABLE_MIGRATION_KEY, 'done')
+    localStorage.setItem(userStorageKey(CONFIG_KEY), JSON.stringify(enabled))
+    localStorage.setItem(userStorageKey(CONFLUENCE_ENABLE_MIGRATION_KEY), 'done')
     return enabled
   } catch {
     return strategies.map((item) =>
@@ -123,7 +124,7 @@ function enableConfluenceForThisRelease(strategies: ParityStrategy[]): ParityStr
 export function readStrategies(): ParityStrategy[] {
   if (typeof localStorage === 'undefined') return DEFAULT_STRATEGIES
   try {
-    const raw = localStorage.getItem(CONFIG_KEY)
+    const raw = localStorage.getItem(userStorageKey(CONFIG_KEY))
     if (!raw) return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return enableConfluenceForThisRelease(DEFAULT_STRATEGIES)
@@ -150,13 +151,13 @@ export function readStrategies(): ParityStrategy[] {
 
 export function saveStrategies(strategies: ParityStrategy[]) {
   if (typeof localStorage === 'undefined') return
-  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(strategies)) } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
+  try { localStorage.setItem(userStorageKey(CONFIG_KEY), JSON.stringify(strategies)) } catch { /* Strategy changes remain in the current view if storage is unavailable. */ }
 }
 
 export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: string, profit: number) {
   if (typeof localStorage === 'undefined') return
   const all: StoredPerformance = (() => {
-    try { return JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance }
+    try { return JSON.parse(localStorage.getItem(userStorageKey(PERFORMANCE_KEY)) ?? '{}') as StoredPerformance }
     catch { return {} }
   })()
   const account = all[accountType] ?? (all[accountType] = {})
@@ -164,13 +165,13 @@ export function recordStrategyResult(accountType: 'demo' | 'real', strategyId: s
   if (profit > 0) result.wins += 1
   else if (profit < 0) result.losses += 1
   else result.neutral = (result.neutral ?? 0) + 1
-  try { localStorage.setItem(PERFORMANCE_KEY, JSON.stringify(all)) } catch { /* Keep trading independent from browser storage availability. */ }
+  try { localStorage.setItem(userStorageKey(PERFORMANCE_KEY), JSON.stringify(all)) } catch { /* Keep trading independent from browser storage availability. */ }
 }
 
 export function readStrategyPerformance(accountType: 'demo' | 'real', strategyId: string): StrategyPerformance {
   if (typeof localStorage === 'undefined') return calculatePerformance(0, 0)
   try {
-    const all = JSON.parse(localStorage.getItem(PERFORMANCE_KEY) ?? '{}') as StoredPerformance
+    const all = JSON.parse(localStorage.getItem(userStorageKey(PERFORMANCE_KEY)) ?? '{}') as StoredPerformance
     const result = all[accountType]?.[strategyId]
     return calculatePerformance(result?.wins ?? 0, result?.losses ?? 0, result?.neutral ?? 0)
   } catch {
