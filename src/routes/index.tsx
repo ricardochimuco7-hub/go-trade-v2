@@ -504,7 +504,6 @@ export function Dashboard() {
           ) : (
             <AiHybridScorePanel ticks={market.ticks} symbol={selectedSymbol} status={market.status} />
           )}
-          )}
         </div>
 
         <TradeHistory trade={trade} currency={currency} />
