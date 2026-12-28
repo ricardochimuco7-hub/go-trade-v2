@@ -126,7 +126,6 @@ export async function syncUserData(session: SyncSession) {
   )
 
   const localHistory = readJson<StoredTrade[]>(prefix + HISTORY_KEY, [])
-  const localHistoryKeys = new Set(localHistory.map((item) => [item.id, item.accountType, item.mode ?? 'robot'].join(':')))
   const historyMap = new Map<string, StoredTrade>()
   for (const item of cloudHistory.map(historyFromRow)) {
     const key = [item.id, item.accountType, item.mode ?? 'robot'].join(':')
@@ -138,13 +137,12 @@ export async function syncUserData(session: SyncSession) {
   const historyRows = mergedHistory.map((item) => historyToRow(userId, item))
 
   await Promise.all([
-    upsert('go_trade_user_settings', session.access_token, localSettingRows.map((row) => ({ user_id: userId, ...row }))),
+    upsert('go_trade_user_settings', session.access_token, localSettingRows),
     upsert('go_trade_strategies', session.access_token, strategyRows),
     upsert('go_trade_strategy_performance', session.access_token, performanceRows),
     upsert('go_trade_trade_history', session.access_token, historyRows),
   ])
   if (mergedHistory.length !== localHistory.length || cloudHistory.length) window.dispatchEvent(new Event('go-trade-history-updated'))
-  void localHistoryKeys
 }
 
 /** Best-effort sync; network failures never block the trading interface. */
