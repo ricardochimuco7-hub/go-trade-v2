@@ -9,6 +9,8 @@ import {
   validateStrategy,
   readStrategies,
   saveStrategies,
+  readRecoveryMode,
+  saveRecoveryMode,
 } from './strategy-config.ts'
 
 test('built-in parity strategies can be selected independently or together', () => {
@@ -78,6 +80,30 @@ test('confluence is enabled by default and existing saved settings are migrated 
     )
     saveStrategies(userChoice)
     assert.equal(readStrategies().find((item) => item.id === 'confluence-2h-8h')?.enabled, false)
+  } finally {
+    if (originalDescriptor) Object.defineProperty(globalThis, 'localStorage', originalDescriptor)
+    else delete globalThis.localStorage
+  }
+})
+
+
+test('normal and recovery operation models are stored and legacy gale settings migrate to recovery', () => {
+  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const values = new Map()
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null },
+    setItem(key, value) { values.set(key, String(value)) },
+    removeItem(key) { values.delete(key) },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  try {
+    assert.equal(readRecoveryMode(), 'recovery')
+    storage.setItem('go-trade-v2.recovery-mode.v1', 'confirmed')
+    assert.equal(readRecoveryMode(), 'recovery')
+    saveRecoveryMode('normal')
+    assert.equal(readRecoveryMode(), 'normal')
+    saveRecoveryMode('recovery')
+    assert.equal(readRecoveryMode(), 'recovery')
   } finally {
     if (originalDescriptor) Object.defineProperty(globalThis, 'localStorage', originalDescriptor)
     else delete globalThis.localStorage
