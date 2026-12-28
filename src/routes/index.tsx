@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import type { AiSignal } from '../lib/ai-execution.ts'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { AiHybridScorePanel } from '../components/ai-hybrid-score-panel'
@@ -99,6 +100,7 @@ export function Dashboard() {
   const [aiTrade, setAiTrade] = useState<TradingState | null>(null)
   const session = useRef<TradingSession | null>(null)
   const aiSession = useRef<TradingSession | null>(null)
+  const latestAiSignal = useRef<AiSignal>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
   const aiBusy = aiTrade?.mode === 'running' || aiTrade?.mode === 'stopping'
@@ -189,6 +191,7 @@ export function Dashboard() {
     }
     const connection = new TradingSession(account, token, setAiTrade, selectedSymbol)
     aiSession.current = connection
+    connection.updateAiSignal(latestAiSignal.current)
     return () => {
       connection.dispose()
       if (aiSession.current === connection) aiSession.current = null
@@ -533,7 +536,7 @@ export function Dashboard() {
               account={account}
               trade={aiTrade}
               busy={aiBusy}
-              onSignalChange={(signal) => aiSession.current?.updateAiSignal(signal)}
+              onSignalChange={(signal) => { latestAiSignal.current = signal; aiSession.current?.updateAiSignal(signal) }}
               onStart={(settings) => aiSession.current?.startAI(settings)}
               onStop={() => aiSession.current?.stop()}
               onReview={() => aiSession.current?.acknowledgeReview()}
