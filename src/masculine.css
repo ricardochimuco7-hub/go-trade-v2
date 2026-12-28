@@ -394,3 +394,233 @@ body {
   .section-page .history-panel .panel-heading { align-items: flex-start; }
   .history-summary { gap: .6rem; }
 }
+
+
+/* Final polish: semantic colors, secondary controls and dense data views. */
+.positive,
+.metric-value.positive,
+.dashboard-strategy-stats .positive,
+.history-summary .positive { color: #e4c477 !important; }
+.negative,
+.metric-value.negative,
+.history-summary .negative { color: #e16a6a !important; }
+
+/* Keep parity indicators within the gold / ivory palette. */
+.parity-even,
+.entry-even,
+.digit-type.even {
+  color: #f0d58e !important;
+  border-color: #6b5126;
+  background: #21190d;
+}
+.parity-odd,
+.entry-odd,
+.digit-type.odd {
+  color: #fff8e8 !important;
+  border-color: #6a5a3b;
+  background: #211e17;
+}
+.even-bar { background: #d6ad55 !important; }
+.odd-bar { background: #eee2c4 !important; }
+.ratio-bar { background: #30291d; }
+
+/* Strategy page: make the data tables and controls feel like one workspace. */
+.strategies-page .confluence-panel,
+.strategies-page .recovery-mode-panel {
+  border-color: #49381d;
+  background: linear-gradient(145deg, #12110e, #090909);
+}
+.strategies-page .confluence-panel > .panel-heading {
+  align-items: center;
+  gap: .8rem;
+}
+.strategies-page .confluence-panel h3 { color: #f0d58e; }
+.strategies-page .confluence-panel .trade-table {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid #382b17;
+  border-radius: 10px;
+}
+.strategies-page .confluence-panel table {
+  min-width: 650px;
+  margin: 0;
+}
+.strategies-page .confluence-panel th,
+.strategies-page .confluence-panel td { white-space: nowrap; }
+.strategies-page .confluence-panel thead { background: #21190d; }
+.strategies-page .confluence-panel tbody tr:nth-child(even) { background: rgb(214 173 85 / 3%); }
+.strategies-page .recovery-mode-panel .field-label {
+  display: block;
+  margin: .8rem 0 .35rem;
+  color: #f0e6d2;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.strategies-page .recovery-mode-panel select {
+  width: 100%;
+  min-height: 46px;
+  padding: .55rem .8rem;
+  border: 1px solid #49381d;
+  border-radius: 9px;
+  color: #fffdf8;
+  background: #090909;
+}
+.strategies-page .strategy-rule-number {
+  color: #f0d58e;
+  border-color: #6b5126;
+  background: #21190d;
+}
+.strategies-page .strategy-defined { color: #e4c477; }
+.strategies-page .strategy-safety {
+  border-color: #5a4522;
+  color: #e0d5c0;
+  background: #17120a;
+}
+.strategies-page .strategy-safety strong { color: #fff8e8; }
+.strategies-page .strategy-builder-error { color: #e16a6a; }
+.strategies-page .strategy-custom-item input,
+.strategies-page .strategy-builder-form input[type="checkbox"] {
+  accent-color: #d6ad55;
+}
+.strategies-page .strategy-delete { color: #e6a0a0; }
+.strategies-page .strategy-flow-steps > div {
+  border-color: #49381d;
+  background: #0b0a08;
+}
+.strategies-page .strategy-flow-steps p { color: #c7bda9; }
+
+/* History and settings: clear hierarchy, predictable mobile overflow. */
+.section-page .history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0 0 1rem;
+}
+.section-page .history-filters .filter-chip {
+  min-height: 38px;
+  padding: .45rem .85rem;
+  border-radius: 999px;
+  font-weight: 750;
+}
+.section-page .history-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .8rem;
+  margin-bottom: 1rem;
+}
+.section-page .history-summary article {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #49381d;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #15120d, #0b0a08);
+}
+.section-page .history-summary article > span {
+  color: #d0c8b8;
+  font-size: .76rem;
+}
+.section-page .history-summary article > strong {
+  display: block;
+  margin-top: .45rem;
+  font-size: clamp(1.25rem, 2.2vw, 1.8rem);
+}
+.section-page .history-summary article > small {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  margin-top: .35rem;
+  color: #bfb39c;
+  font-size: .68rem;
+}
+.section-page .history-panel { overflow: hidden; }
+.section-page .history-panel .trade-table {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.section-page .history-panel table { min-width: 720px; }
+.section-page .history-panel th,
+.section-page .history-panel td { white-space: nowrap; }
+.section-page .history-panel tbody tr:nth-child(even) { background: rgb(214 173 85 / 3%); }
+.section-page .history-empty {
+  display: grid;
+  justify-items: center;
+  gap: .5rem;
+  min-height: 150px;
+  align-content: center;
+  color: #c7bda9;
+  white-space: normal;
+  text-align: center;
+}
+.section-page .history-totals { margin-top: 1rem; padding: 1rem 1.2rem; }
+.section-page .history-totals h2 { font-size: 1rem; color: #f0e6d2; }
+.section-page .history-totals p {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .7rem 0;
+}
+.section-page .risk-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem 1rem;
+}
+.section-page .risk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .7rem;
+  margin-top: 1.1rem;
+}
+.section-page .settings-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .8rem;
+  margin-top: 1rem;
+}
+.section-page .settings-overview article {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #49381d;
+  border-radius: 13px;
+}
+.section-page .settings-overview article h2 {
+  margin-top: .75rem;
+  color: #fff8e8;
+  font-size: 1rem;
+}
+.section-page .settings-overview article p {
+  margin-top: .45rem;
+  color: #d0c8b8;
+  font-size: .8rem;
+  line-height: 1.55;
+}
+.section-page .settings-overview article small {
+  display: block;
+  margin-top: .6rem;
+  color: #bfb39c;
+  font-size: .7rem;
+  line-height: 1.45;
+}
+
+/* Small-screen refinements: preserve readable tap targets and swipeable tables. */
+@media (max-width: 48rem) {
+  .section-page .history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .section-page .settings-overview { grid-template-columns: 1fr; }
+  .section-page .risk-fields { grid-template-columns: 1fr; }
+  .strategies-page .confluence-panel > .panel-heading { align-items: flex-start; }
+}
+@media (max-width: 36rem) {
+  .section-page .history-summary article { padding: .8rem; }
+  .section-page .history-summary article > small { font-size: .63rem; }
+  .section-page .risk-actions .button { width: 100%; }
+  .strategies-page .strategy-page-actions { flex-direction: column; }
+  .strategies-page .strategy-page-actions .button { width: 100%; }
+}
+
+/* Ensure the splash and browser chrome use the same premium base. */
+.go-trader-splash {
+  background: radial-gradient(ellipse at 50% 42%, rgb(214 173 85 / 9%), transparent 34%), #050505 !important;
+}
+.go-trader-splash-wordmark strong { color: #d6ad55 !important; }
