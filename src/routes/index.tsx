@@ -260,15 +260,26 @@ export function Dashboard() {
               <LogOut size={16} aria-hidden="true" /> Sair
             </button>
           ) : (
-            <button
-              className="button button-primary auth-button"
-              type="button"
-              onClick={() => void enter()}
-              disabled={checkingLogin}
-            >
-              <LogIn size={16} aria-hidden="true" />{' '}
-              {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
-            </button>
+            <>
+              <button
+                className="button button-primary auth-button"
+                type="button"
+                onClick={() => void enter()}
+                disabled={checkingLogin}
+              >
+                <LogIn size={16} aria-hidden="true" />{' '}
+                {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
+              </button>
+              <a
+                className="button button-outline auth-button"
+                href="https://t.deriv.link?t=P3BMF3QLJMML"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Criar uma nova conta na Deriv através do link de parceiro"
+              >
+                Criar conta na Deriv
+              </a>
+            </>
           )}
         </div>
       </header>
