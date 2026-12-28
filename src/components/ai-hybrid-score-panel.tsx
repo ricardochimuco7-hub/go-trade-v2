@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tick, Account } from '../lib/deriv'
-import { analyzeAiScore, aiLastDigit } from '../lib/ai-score'
+import { AI_MIN_EXECUTION_SCORE, analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
 import type { AiSignal } from '../lib/ai-execution.ts'
 import { readRiskSettings } from '../lib/risk-settings'
@@ -16,6 +16,7 @@ type ProjectionRecord = {
 }
 const STORAGE_PREFIX = 'go-trade-v2.ai-hybrid-projections.v1.'
 const bands = [
+  { label: '60–64', min: 60, max: 64 },
   { label: '65–74', min: 65, max: 74 },
   { label: '75–84', min: 75, max: 84 },
   { label: '85–100', min: 85, max: 100 },
@@ -63,7 +64,7 @@ export function AiHybridScorePanel({
     const timer = window.setInterval(() => {
       setAnalysisTicks(latestTicksRef.current)
       setClock(Date.now())
-    }, 30_000)
+    }, 5_000)
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => {
@@ -89,7 +90,7 @@ export function AiHybridScorePanel({
           : record
       })
       const best = analysis.digits[0]
-      if (best.score >= 65) {
+      if (best.score >= AI_MIN_EXECUTION_SCORE) {
         const id = `${symbol}:${analysis.latestEpoch}`
         if (!next.some(record => record.id === id)) {
           next.push({
@@ -105,7 +106,7 @@ export function AiHybridScorePanel({
   }, [analysis, latestTick, ticks, status, storageKey, symbol])
 
   const best = analysis.digits[0]
-  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65 && analysis.parityProjection !== 'EQUILIBRADO'
+  const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= AI_MIN_EXECUTION_SCORE && analysis.parityProjection !== 'EQUILIBRADO'
     ? { type: analysis.parityProjection === 'PAR' ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch, symbol }
     : null, [status, analysis, best, symbol])
   const signalCallback = useRef(onSignalChange)
@@ -131,7 +132,7 @@ export function AiHybridScorePanel({
     validMoney(targetValue) && validMoney(limitValue) &&
     /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
   const readyToExecute = account?.account_type === 'demo' && trade?.connection === 'ready' &&
-    trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= 65)
+    trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= AI_MIN_EXECUTION_SCORE)
   const canStart = readyToExecute && validRisk && authorized && !busy
   const executionSettings: Settings = {
     initial: stakeValue,
@@ -163,7 +164,7 @@ export function AiHybridScorePanel({
         <div>
           <span className="mode-kicker">GO TRADE V2 / ANÁLISE ESTATÍSTICA</span>
           <h2 id="ai-score-heading">IA Híbrida · Confluência por Score</h2>
-          <p>Análise independente dos últimos dados de {symbol}. Atualização automática a cada 30 segundos.</p>
+          <p>Análise independente dos últimos dados de {symbol}. Atualização automática a cada 5 segundos.</p>
         </div>
         <span className={status === 'live' ? 'market-status is-live' : 'market-status'}>
           <span className="status-dot" />{status === 'live' ? 'Dados ao vivo' : status === 'retrying' ? 'A reconectar' : 'A recolher dados'}
@@ -238,12 +239,12 @@ export function AiHybridScorePanel({
               <small>{record.outcome === null ? 'A aguardar validação' : record.outcome ? 'Acertou' : 'Não confirmou'}</small>
             </div>
           ))}
-          {records.length === 0 && <p className="field-hint">As projeções com score igual ou superior a 65 serão registadas aqui.</p>}
+          {records.length === 0 && <p className="field-hint">As projeções com score igual ou superior a 60 serão registadas aqui.</p>}
         </div>
       </div>
       <div className="ai-score-section ai-execution-section">
         <div className="ai-score-section-heading"><h3>Execução autónoma da IA</h3><span>Conta DEMO · recuperação até 3 operações</span></div>
-        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Só executa quando a estratégia, a leitura da IA e a confluência confirmam a mesma direção. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
+        <p className="field-hint">A IA combina as regras de sequência (3 pares → ÍMPAR, 3 ímpares → PAR, 4 pares → ÍMPAR e 4 ímpares → PAR) com a análise de score e a confluência mínima configurada. Sinais moderados (score 60–64) e fortes (65 ou mais) são avaliados. A entrada só acontece quando a estratégia, a leitura da IA e a confluência confirmam a mesma direção; sinais contraditórios continuam bloqueados. O score também considera a frequência recente dos últimos 20, 50 e 100 ticks. Cada ciclo mantém a direção durante até três operações; uma vitória reinicia a stake inicial.</p>
         <div className="settings-fields">
           <div className="field">
             <label htmlFor="ai-stake">Stake inicial</label>
@@ -269,7 +270,7 @@ export function AiHybridScorePanel({
         <p className="bot-note">Recuperação independente da IA: 1.ª operação com a stake inicial; após perda, multiplica a stake para a 2.ª e, se necessário, para a 3.ª. Uma vitória em qualquer nível regressa à stake inicial. Três perdas encerram apenas esse ciclo de recuperação; a IA continua a observar e aguardar um novo sinal. O valor máximo calculado é {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}. A sessão só termina automaticamente ao atingir Take Profit ou Stop Loss.</p>
         {account?.account_type !== 'demo' && <p className="alert" role="alert">A execução da IA está bloqueada fora da conta DEMO nesta fase de validação. Selecione Demonstração na conta Deriv.</p>}
         {account?.account_type === 'demo' && !readyToExecute && !busy && trade?.mode !== 'review' && (
-          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < 65 ? 'Sem sinal com score mínimo de 65. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
+          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
         )}
         <label className="strategy-select-item">
           <input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} disabled={busy} />
