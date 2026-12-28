@@ -104,7 +104,7 @@ export function AiHybridScorePanel({
 
   const best = analysis.digits[0]
   const signal = useMemo<AiSignal>(() => status === 'live' && analysis.sufficient && best && best.score >= 65
-    ? { type: 'DIGITMATCH', barrier: best.digit, epoch: analysis.latestEpoch }
+    ? { type: 'DIGITMATCH', barrier: best.digit, epoch: analysis.latestEpoch, symbol }
     : null, [status, analysis])
   const signalCallback = useRef(onSignalChange)
   useEffect(() => { signalCallback.current = onSignalChange }, [onSignalChange])
