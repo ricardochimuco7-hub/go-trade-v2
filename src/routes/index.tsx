@@ -728,21 +728,23 @@ function BotPanel({
   const [savedRisk] = useState(() => readRiskSettings())
   const [initial, setInitial] = useState(savedRisk.initial)
   const [maxSteps, setMaxSteps] = useState(savedRisk.maxSteps)
-  const multiplier = '2,2'
+  const [multiplier, setMultiplier] = useState(savedRisk.multiplier)
+  const [maxStake, setMaxStake] = useState(savedRisk.maxStake)
+  const [maxLosses, setMaxLosses] = useState(savedRisk.maxLosses)
   const [target, setTarget] = useState(savedRisk.target)
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
-    saveRiskSettings({ ...savedRisk, initial, maxSteps, target, limit })
-  }, [initial, maxSteps, target, limit])
+    saveRiskSettings({ ...savedRisk, initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
+  }, [initial, multiplier, maxSteps, maxStake, maxLosses, target, limit])
   const settings = {
     initial: parseNumber(initial),
     multiplier: parseNumber(multiplier),
     maxSteps: Number.parseInt(maxSteps, 10),
-    maxStake: Number.MAX_SAFE_INTEGER,
-    maxLosses: Number.MAX_SAFE_INTEGER,
+    maxStake: parseNumber(maxStake),
+    maxLosses: Number.parseInt(maxLosses, 10),
     target: parseNumber(target),
     limit: parseNumber(limit),
     type: 'AUTO' as const,
@@ -766,6 +768,9 @@ function BotPanel({
       !/^\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 100
         ? 'Escolha um número inteiro de níveis entre 1 e 100.'
         : '',
+    multiplier: !Number.isFinite(settings.multiplier) || settings.multiplier < 1 || settings.multiplier > 10 ? 'O multiplicador deve estar entre 1 e 10.' : '',
+    maxStake: !allowedMoney(settings.maxStake) || settings.maxStake < settings.initial ? 'A stake máxima deve ser válida e igual ou superior à stake inicial.' : '',
+    maxLosses: !/^\d+$/.test(maxLosses) || settings.maxLosses < 1 || settings.maxLosses > 100 ? 'Escolha um limite de perdas consecutivas entre 1 e 100.' : '',
     target:
       target !== '' && !allowedMoney(settings.target)
         ? 'Informe uma meta positiva com precisão válida para a moeda.'
@@ -776,8 +781,9 @@ function BotPanel({
         : '',
   }
   const confluenceSelected = enabledStrategies.some((strategy) => strategy.kind === 'confluence')
+  const hasSequenceStrategy = enabledStrategies.some((strategy) => strategy.kind !== 'confluence')
   const canStart =
-    (!confluenceSelected || (accountType === 'demo' && confluenceReady)) &&
+    (!confluenceSelected || (hasSequenceStrategy && accountType === 'demo' && confluenceReady)) &&
     trade?.connection === 'ready' &&
     trade.mode === 'idle' &&
     (aiMode ? aiAuthorized : enabledStrategies.length > 0) &&
@@ -853,9 +859,10 @@ function BotPanel({
               <option value={5}>5/6 — forte</option>
               <option value={6}>6/6 — máxima</option>
             </select>
-            <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; aguardar também a sequência da estratégia.' : `Aguardar ${minimumConfluence}/6.`}</span>
+            <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; a entrada também exige uma sequência ativa na mesma direção.' : `Aguardar pelo menos ${minimumConfluence}/6.`}</span>
           </div>}
-          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: execução restrita à conta DEMO. Usa o mesmo ciclo de até {settings.maxSteps} entradas e multiplicador 2,2 das restantes estratégias.</p>}
+          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional, disponível em DEMO. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
+          {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {confluenceSelected && accountType !== 'demo' && <Alert>A Confluência 2h-8h está disponível apenas em DEMO. Selecione a conta de demonstração para testar.</Alert>}
           {confluenceSelected && accountType === 'demo' && !confluenceReady && <p className="field-hint">A aguardar o carregamento completo das últimas 8 horas de ticks da Deriv antes de permitir entradas.</p>}
           <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
