@@ -1,0 +1,52 @@
+import type { StrategyPerformance } from './strategy-config.ts'
+
+type StoredCyclePerformance = {
+  wins: number
+  losses: number
+  neutral: number
+  cycleIds: string[]
+}
+type StoredCycleData = Record<string, Record<string, StoredCyclePerformance>>
+
+const STORAGE_KEY = 'go-trade-v2.strategy-cycle-performance.v1'
+const MAX_CYCLE_IDS = 2000
+
+function readAll(): StoredCycleData {
+  if (typeof localStorage === 'undefined') return {}
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? parsed as StoredCycleData : {}
+  } catch {
+    return {}
+  }
+}
+
+export function recordStrategyCycleResult(
+  accountType: 'demo' | 'real',
+  strategyId: string,
+  cycleId: string,
+  profit: number,
+) {
+  if (typeof localStorage === 'undefined' || !cycleId || !Number.isFinite(profit)) return
+  const all = readAll()
+  const account = all[accountType] ?? (all[accountType] = {})
+  const result = account[strategyId] ?? (account[strategyId] = { wins: 0, losses: 0, neutral: 0, cycleIds: [] })
+  if (result.cycleIds.includes(cycleId)) return
+  if (profit > 0) result.wins += 1
+  else if (profit < 0) result.losses += 1
+  else result.neutral += 1
+  result.cycleIds = [...result.cycleIds, cycleId].slice(-MAX_CYCLE_IDS)
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch { /* Statistics must never interrupt trading. */ }
+}
+
+export function readStrategyCyclePerformance(
+  accountType: 'demo' | 'real',
+  strategyId: string,
+): StrategyPerformance {
+  const result = readAll()[accountType]?.[strategyId]
+  const wins = result?.wins ?? 0
+  const losses = result?.losses ?? 0
+  const neutral = result?.neutral ?? 0
+  const completed = wins + losses + neutral
+  return { wins, losses, neutral, completed, accuracy: completed ? (wins / completed) * 100 : null }
+}
