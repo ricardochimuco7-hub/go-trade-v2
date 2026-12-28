@@ -1382,3 +1382,23 @@ figure {
 .gt-auth-feedback { color: var(--muted); font-size: .76rem; line-height: 1.45; }
 .gt-auth-error { color: #ffaaa3; font-size: .76rem; line-height: 1.45; }
 @media (max-width: 680px) { .gt-auth-panel { grid-template-columns: 1fr; } .gt-auth-fields { grid-template-columns: 1fr; } }
+
+
+/* Mandatory Go Trade account gate */
+.gt-auth-screen { min-height: 100svh; display: grid; place-items: center; padding: 1.25rem; background: radial-gradient(ellipse at 50% 0%, #302512 0%, #0b0b0b 58%); }
+.gt-auth-card { width: min(100%, 31rem); display: grid; gap: 1.35rem; padding: clamp(1.25rem, 5vw, 2.25rem); border-color: #66502b; background: linear-gradient(155deg, #1a1711, #101010 70%); box-shadow: 0 24px 80px rgb(0 0 0 / 45%); }
+.gt-auth-brand { display: flex; align-items: center; gap: .7rem; color: #e6c27a; font: 800 1.2rem/1 var(--display); letter-spacing: .06em; }
+.gt-auth-brand strong { color: #f8f2e6; }
+.gt-auth-brand small { margin-left: auto; color: #d7b66e; font-size: .72rem; letter-spacing: .08em; }
+.gt-auth-kicker { color: #d8b66d; font: 700 .66rem/1.2 var(--mono); letter-spacing: .12em; }
+.gt-auth-copy h1 { margin: .5rem 0; color: #f6f1e8; font: 700 clamp(1.8rem, 7vw, 2.45rem)/1.1 var(--display); letter-spacing: -.04em; }
+.gt-auth-copy p, .gt-auth-footnote { color: #b9b1a3; font-size: .86rem; line-height: 1.6; }
+.gt-auth-fields { grid-template-columns: 1fr; gap: .9rem; }
+.gt-auth-fields label { color: #e4dccd; font-size: .82rem; }
+.gt-auth-fields input { min-height: 48px; border-color: #594a32; background: #11100e; font-size: .92rem; }
+.gt-auth-actions { display: grid; gap: .65rem; }
+.gt-auth-actions .button { width: 100%; min-height: 48px; background: linear-gradient(110deg, #c9a45c, #f0d99e); border-color: #d9b970; color: #17130b; }
+.gt-auth-switch { color: #e2c47f; }
+.gt-auth-feedback { color: #d6c69f; font-size: .82rem; }
+.gt-auth-error { color: #ffaaa3; font-size: .82rem; }
+.gt-auth-footnote { padding-top: .85rem; border-top: 1px solid #403727; font-size: .75rem; }
