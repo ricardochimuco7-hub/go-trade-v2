@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { TradingSession } from './trading.ts'
+import { readStrategyCyclePerformance } from './strategy-cycle-performance.ts'
 
 class FakeWebSocket {
   static OPEN = 1
@@ -775,5 +776,63 @@ test('IA Híbrida: confluence that disagrees with the sequence blocks the propos
     assert.equal(h.socket.sent.filter(message => 'proposal' in message).length, 0)
   } finally {
     h.cleanup()
+  }
+})
+
+
+test('robot: strategy accuracy uses the net result of the full Martingale cycle', async () => {
+  const previousStorage = globalThis.localStorage
+  const values = new Map()
+  globalThis.localStorage = {
+    get length() { return values.size },
+    key(index) { return [...values.keys()][index] ?? null },
+    getItem(key) { return values.has(key) ? values.get(key) : null },
+    setItem(key, value) { values.set(key, String(value)) },
+    removeItem(key) { values.delete(key) },
+  }
+  const h = await createHarness()
+  try {
+    const parityStrategy = {
+      id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even',
+      sequenceLength: 2, contract: 'DIGITODD', enabled: true,
+    }
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.session.start({
+      ...settings, maxSteps: 2, maxStake: 10, recoveryMode: 'automatic',
+      strategies: [parityStrategy],
+    })
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
+
+    const firstBuy = h.confirmProposal()
+    const firstWatch = h.confirmBuy(firstBuy, 7655200)
+    h.socket.emit({
+      req_id: firstWatch.req_id,
+      subscription: { id: 'accuracy-cycle-initial-loss' },
+      proposal_open_contract: {
+        contract_id: 7655200, is_sold: 1, profit: -1, sell_time: 1_700_820_000,
+      },
+    })
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
+
+    const galeBuy = h.confirmProposal()
+    const galeWatch = h.confirmBuy(galeBuy, 7655201)
+    h.socket.emit({
+      req_id: galeWatch.req_id,
+      subscription: { id: 'accuracy-cycle-gale-win' },
+      proposal_open_contract: {
+        contract_id: 7655201, is_sold: 1, profit: 0.5, sell_time: 1_700_820_001,
+      },
+    })
+
+    const performance = readStrategyCyclePerformance('demo', 'even-2')
+    assert.equal(performance.completed, 1)
+    assert.equal(performance.wins, 0, 'a partial Gale recovery must not be counted as a cycle win')
+    assert.equal(performance.losses, 1, 'the full cycle net is -0.50')
+    assert.equal(performance.accuracy, 0)
+  } finally {
+    h.cleanup()
+    if (previousStorage === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = previousStorage
   }
 })
