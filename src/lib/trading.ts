@@ -419,7 +419,7 @@ export class TradingSession {
         send(socket, { balance: 1, subscribe: 1, req_id: this.balanceRequest })
         send(socket, {
           ticks_history: this.symbol,
-          count: 100,
+          count: 1000,
           end: 'latest',
           style: 'ticks',
           subscribe: 1,
