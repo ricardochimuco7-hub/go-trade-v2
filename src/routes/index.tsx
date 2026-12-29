@@ -109,7 +109,7 @@ export function Dashboard() {
       session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
       aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
     }
-  }, [confluenceAnalysis, market.historyReady, market.status, minimumConfluence, aiTrade?.connection])
+  }, [confluenceAnalysis, market.historyReady, market.status, aiTrade?.connection])
 
   useEffect(() => {
     let current = true
