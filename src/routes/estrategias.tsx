@@ -1,11 +1,10 @@
-import { userStorageKey } from '../lib/user-storage.ts'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
-import { analyzeConfluence } from '../lib/confluence-strategy'
+import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
 
@@ -23,12 +22,7 @@ function StrategiesPage() {
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
-  const [minimumConfluence] = useState<4 | 5 | 6>(() => {
-    try {
-      const value = Number(localStorage.getItem(userStorageKey('go-trade-v2.confluence-minimum')) || 4)
-      return value === 5 || value === 6 ? value : 4
-    } catch { return 4 }
-  })
+  const [minimumConfluence, setMinimumConfluence] = useState<ConfluenceMinimumStrength>(() => readConfluenceMinimumStrength())
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -98,6 +92,22 @@ function StrategiesPage() {
           </div>
           
           
+          <div className="field" style={{ maxWidth: '18rem', margin: '0.75rem 0 1rem' }}>
+            <label htmlFor="confluence-minimum">Força mínima da Confluência</label>
+            <select id="confluence-minimum" value={minimumConfluence} onChange={(event) => {
+              const value = Number(event.target.value)
+              if (value === 4 || value === 5 || value === 6) {
+                const next = value as ConfluenceMinimumStrength
+                setMinimumConfluence(next)
+                saveConfluenceMinimumStrength(next)
+              }
+            }}>
+              <option value={4}>4/6 — Padrão (mais permissivo)</option>
+              <option value={5}>5/6 — Confirmação reforçada</option>
+              <option value={6}>6/6 — Confirmação máxima</option>
+            </select>
+            <p className="field-hint">A definição é guardada neste dispositivo e aplicada ao motor do robô.</p>
+          </div>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
             <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= (minimumConfluence))) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : confluence.dominantDigit !== null && confluence.digitAgreement >= minimumConfluence ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
@@ -120,12 +130,12 @@ function StrategiesPage() {
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre operar sem gale ou usar recuperação automática.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre aguardar nova confirmação antes de cada Gale ou avançar automaticamente.</p></div></div>
           </div>
           <label className="field-label" htmlFor="recovery-mode-select">Modelo de operação</label>
           <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
-            <option value="normal">Modelo 1 — Normal (sem gale)</option>
-            <option value="recovery">Modelo 2 — Com recuperação (Martingale)</option>
+            <option value="normal">Modelo 1 — Normal (confirma antes de cada Gale)</option>
+            <option value="recovery">Modelo 2 — Recuperação automática (até 2 Gales)</option>
           </select>
           <p className="field-hint" style={{ marginTop: '0.75rem' }}>A escolha fica guardada neste dispositivo.</p>
         </section>

@@ -5,6 +5,20 @@ import type { Tick } from './deriv'
 export const CONFLUENCE_WINDOWS = [2, 3, 4, 5, 6, 8] as const
 export type ConfluenceMode = 'matches' | 'differs' | 'parity'
 export type ConfluenceParity = 'even' | 'odd'
+export type ConfluenceMinimumStrength = 4 | 5 | 6
+
+const MINIMUM_STRENGTH_KEY = 'go-trade-v2.confluence-minimum'
+export function readConfluenceMinimumStrength(): ConfluenceMinimumStrength {
+  if (typeof localStorage === 'undefined') return 4
+  try {
+    const value = Number(localStorage.getItem(userStorageKey(MINIMUM_STRENGTH_KEY)) ?? 4)
+    return value === 5 || value === 6 ? value : 4
+  } catch { return 4 }
+}
+export function saveConfluenceMinimumStrength(value: ConfluenceMinimumStrength) {
+  if (typeof localStorage === 'undefined') return
+  try { localStorage.setItem(userStorageKey(MINIMUM_STRENGTH_KEY), String(value)); notifyUserDataChanged() } catch { /* Keep the in-memory selection if storage is unavailable. */ }
+}
 
 export type ConfluenceWindow = {
   hours: number
