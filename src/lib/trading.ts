@@ -1,6 +1,6 @@
 import { isParityRunChange } from './parity-strategy.ts'
 import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
-import { DEFAULT_STRATEGIES, getStrategySignals, readStrategies, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
+import { DEFAULT_STRATEGIES, getStrategySignals, readStrategies, type ConfluenceRecoveryModes, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
 import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
@@ -31,6 +31,7 @@ export type Settings = {
   type: ContractType | 'AUTO'
   strategies?: ParityStrategy[]
   recoveryMode?: RecoveryMode | 'confirmed' | 'automatic'
+  confluenceRecoveryModes?: ConfluenceRecoveryModes
 }
 
 export type Trade = {
@@ -331,6 +332,18 @@ export class TradingSession {
     this.socket?.close()
   }
 
+  private getRecoveryMode(): RecoveryMode {
+    const oldEnabled = this.activeStrategies.some((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h')
+    const ticksEnabled = this.parityConfluenceEnabled
+    if (oldEnabled || ticksEnabled) {
+      const modes = this.settings?.confluenceRecoveryModes
+      const activeModes = [oldEnabled ? modes?.legacy : undefined, ticksEnabled ? modes?.ticks : undefined].filter(Boolean)
+      // When both filters are active, the safer normal model wins if either requires confirmation.
+      return activeModes.includes('normal') ? 'normal' : 'recovery'
+    }
+    return this.settings?.recoveryMode === 'normal' || this.settings?.recoveryMode === 'confirmed' ? 'normal' : 'recovery'
+  }
+
   private set(next: Partial<TradingState>) {
     this.state = { ...this.state, ...next }
     this.update(this.state)
@@ -352,7 +365,6 @@ export class TradingSession {
     this.cycleProfit = 0
     this.manualType = undefined
     this.aiMode = false
-    this.aiLostRecoveryCycles = 0
     this.set({ mode: 'idle', ...next })
   }
 
@@ -515,7 +527,7 @@ export class TradingSession {
     const aiSelection = this.aiMode
       ? selectFreshAiContract(this.aiSignal, this.lastAiEpoch)
       : null
-    const recovering = !this.manualType && this.settings?.recoveryMode !== 'normal' && this.settings?.recoveryMode !== 'confirmed' && this.state.step > 1 &&
+    const recovering = !this.manualType && this.getRecoveryMode() !== 'normal' && this.state.step > 1 &&
       (this.activeType === 'DIGITEVEN' || this.activeType === 'DIGITODD')
     const aiStrategySelection = this.aiMode && !recovering && aiSelection &&
       this.pendingParitySignals[0]?.type === aiSelection.type
@@ -847,7 +859,7 @@ export class TradingSession {
     const recoveryCycleLimitReached = result < 0 && lossStreak >= settings.maxLosses
     const step = recoveryCycleLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const confirmationMode = settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed'
+    const confirmationMode = this.getRecoveryMode() === 'normal'
     const sequenceFinished = result >= 0 || step === 1 ||
       (confirmationMode && result < 0) || recoveryCycleLimitReached
     // Confirmation mode refreshes after every loss. Automatic mode refreshes
