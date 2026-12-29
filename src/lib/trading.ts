@@ -135,6 +135,7 @@ export class TradingSession {
   private cycleId?: string
   private cycleNumber = 0
   private cycleLosses = 0
+  private cycleProfit = 0
   private sequenceInitialized = false
   private activeType?: ContractType
   private manualType?: ContractType
@@ -187,6 +188,7 @@ export class TradingSession {
     this.cycleStrategyId = undefined
     this.cycleId = undefined
     this.cycleLosses = 0
+    this.cycleProfit = 0
     const selectedStrategies = (settings.strategies ?? readStrategies()).filter((strategy) => strategy.enabled)
     if (!selectedStrategies.some((strategy) => strategy.kind !== 'confluence' && strategy.id !== 'confluence-2h-8h')) {
       this.set({ error: 'Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência funciona como filtro adicional.', notice: '' })
@@ -295,7 +297,7 @@ export class TradingSession {
     if (this.state.mode !== 'running') return
     this.stopRequested = true
     if (stopDisposition(this.order?.kind) === 'stop-now') {
-      if (this.cycleStrategyId && this.cycleLosses > 0) this.completeStrategyCycle(-1)
+      this.discardStrategyCycle()
       this.finish({ notice: 'Bot parado manualmente.' })
       return
     }
@@ -337,18 +339,24 @@ export class TradingSession {
     this.cycleStrategyId = undefined
     this.cycleId = undefined
     this.cycleLosses = 0
+    this.cycleProfit = 0
     this.manualType = undefined
     this.aiMode = false
     this.set({ mode: 'idle', ...next })
   }
 
-  private completeStrategyCycle(result: number) {
+  private completeStrategyCycle() {
     if (this.cycleStrategyId && this.cycleId) {
-      recordStrategyCycleResult(this.account.account_type, this.cycleStrategyId, this.cycleId, result)
+      recordStrategyCycleResult(this.account.account_type, this.cycleStrategyId, this.cycleId, this.cycleProfit)
     }
+    this.discardStrategyCycle()
+  }
+
+  private discardStrategyCycle() {
     this.cycleStrategyId = undefined
     this.cycleId = undefined
     this.cycleLosses = 0
+    this.cycleProfit = 0
   }
 
   private review(error: string) {
@@ -539,6 +547,7 @@ export class TradingSession {
       this.cycleStrategyId = selected.strategyId
       this.cycleId = `${this.account.account_type}:${this.symbol}:${Date.now()}:${++this.cycleNumber}`
       this.cycleLosses = 0
+      this.cycleProfit = 0
     }
     const req = ++this.sequence
     const aiEpoch = this.aiMode ? getAiEpochForEntry(aiSelection, recovering) : undefined
@@ -812,7 +821,10 @@ export class TradingSession {
       ...(strategyId ? { strategyId } : {}),
     })
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
-    if (result < 0 && this.cycleStrategyId) this.cycleLosses += 1
+    if (this.cycleStrategyId) {
+      this.cycleProfit = this.round(this.cycleProfit + result)
+      if (result < 0) this.cycleLosses += 1
+    }
     // Martingale advances only after a loss. A win or the final configured
     // loss resets the next entry to the operator's initial stake.
     const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
@@ -835,7 +847,7 @@ export class TradingSession {
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
       (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
-    if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle(result)
+    if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle()
     if (sequenceFinished) {
       // Do not discard a later threshold (for example, the 4th tick) that
       // arrived while this contract/recovery cycle was active. A parity-run
