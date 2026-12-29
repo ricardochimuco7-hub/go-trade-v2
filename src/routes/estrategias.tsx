@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
-import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, type ConfluenceRecoveryModes, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
 import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
 
@@ -21,6 +21,7 @@ const rules = [
 function StrategiesPage() {
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
+  const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
   const [minimumConfluence, setMinimumConfluence] = useState<ConfluenceMinimumStrength>(() => readConfluenceMinimumStrength())
@@ -157,14 +158,14 @@ function StrategiesPage() {
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre aguardar nova confirmação antes de cada Gale ou avançar automaticamente.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Recuperação por Confluência</h2><p>Cada filtro guarda o seu próprio modelo. As opções também aparecem no painel principal.</p></div></div>
           </div>
-          <label className="field-label" htmlFor="recovery-mode-select">Modelo de operação</label>
-          <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
-            <option value="normal">Modelo 1 — Normal (confirma antes de cada Gale)</option>
-            <option value="recovery">Modelo 2 — Recuperação automática (até 2 Gales)</option>
-          </select>
-          <p className="field-hint" style={{ marginTop: '0.75rem' }}>A escolha fica guardada neste dispositivo.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.7rem' }}>
+            <label className="field"><span>Confluência 2h–8h</span><select value={confluenceRecoveryModes.legacy} onChange={(event) => { const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}><option value="normal">Normal — confirmar cada Gale</option><option value="recovery">Automático — recuperar após a perda</option></select></label>
+            <label className="field"><span>Confluência por ticks</span><select value={confluenceRecoveryModes.ticks} onChange={(event) => { const next = { ...confluenceRecoveryModes, ticks: event.target.value as ConfluenceRecoveryModes['ticks'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}><option value="normal">Normal — confirmar cada Gale</option><option value="recovery">Automático — recuperar após a perda</option></select></label>
+          </div>
+          <div className="field" style={{ marginTop: '0.7rem' }}><label htmlFor="recovery-mode-select">Modo padrão das restantes estratégias</label><select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}><option value="normal">Normal — aguardar nova confirmação</option><option value="recovery">Automático — avançar após perda</option></select></div>
+          <p className="field-hint" style={{ marginTop: '0.75rem' }}>No modo normal, cada Gale exige um novo sinal confirmado. No automático, após uma perda, a próxima tentativa de recuperação avança sem esperar por outro sinal. Os dois modelos respeitam os dois Gales e o reinício da stake inicial.</p>
         </section>
 
         <section className="strategy-rules" aria-label="Quatro regras de paridade">
