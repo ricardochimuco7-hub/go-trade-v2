@@ -37,13 +37,11 @@ test('parity mode only signals when one parity dominates in at least four window
 })
 
 
-test('minimum confluence strength is enforced at 4/6, 5/6 and 6/6', () => {
+test('confluence always requires at least four of the six windows', () => {
+  const threeOfSix = { ...analyzeConfluence(ticks, now), digitAgreement: 3 }
   const fourOfSix = { ...analyzeConfluence(ticks, now), digitAgreement: 4 }
-  assert.ok(getConfluenceTradeSignal(fourOfSix, 'parity', 4))
-  assert.equal(getConfluenceTradeSignal(fourOfSix, 'parity', 5), null)
-  assert.equal(getConfluenceTradeSignal(fourOfSix, 'parity', 6), null)
-  const sixOfSix = analyzeConfluence(ticks, now)
-  assert.ok(getConfluenceTradeSignal(sixOfSix, 'parity', 6))
+  assert.equal(getConfluenceTradeSignal(threeOfSix, 'parity'), null)
+  assert.ok(getConfluenceTradeSignal(fourOfSix, 'parity'))
 })
 
 test('empty or tied data never creates a confluence signal', () => {
