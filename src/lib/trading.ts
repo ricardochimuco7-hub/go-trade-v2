@@ -252,8 +252,14 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
-    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 2 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
-      this.set({ error: 'A IA exige PAR/ÍMPAR e um ciclo de recuperação com exatamente três operações.', notice: '' })
+    if (
+      this.account.currency !== 'USD' ||
+      !this.hasValidRiskSettings(settings) ||
+      settings.initial !== 0.35 || settings.multiplier !== 2.2 ||
+      settings.maxSteps !== 2 || settings.maxStake !== 1.69 || settings.maxLosses !== 3 ||
+      (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')
+    ) {
+      this.set({ error: 'A IA exige conta USD, contrato PAR/ÍMPAR e exatamente três operações: 0,35 / 0,77 / 1,69 USD.', notice: '' })
       return
     }
     this.settings = settings
