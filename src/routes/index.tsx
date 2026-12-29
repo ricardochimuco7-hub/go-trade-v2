@@ -46,9 +46,10 @@ import {
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, readRecoveryMode, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readStrategyPerformance, readRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, saveStrategies, type ConfluenceRecoveryModes, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode, readConfluenceMinimumStrength } from '../lib/confluence-strategy'
+import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -721,6 +722,8 @@ function BotPanel({
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
+  const [parityConfluenceEnabled, setParityConfluenceEnabled] = useState(() => readParityConfluenceSettings().enabled)
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
     saveRiskSettings({ ...savedRisk, initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
@@ -736,6 +739,7 @@ function BotPanel({
     type: 'AUTO' as const,
     strategies: enabledStrategies,
     recoveryMode: readRecoveryMode(),
+    confluenceRecoveryModes,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -812,10 +816,36 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
+        <fieldset className="strategy confluence-mode-controls" disabled={locked} style={{ marginBottom: '0.75rem', padding: '0.65rem 0.8rem', borderRadius: '12px' }}>
+          <legend>Recuperação das Confluências</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.55rem' }}>
+            <label className="field">
+              <span>Confluência 2h–8h</span>
+              <select value={confluenceRecoveryModes.legacy} onChange={(event) => { const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
+                <option value="normal">Normal — confirmar cada Gale</option>
+                <option value="recovery">Automático — recuperar após perda</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Confluência por ticks</span>
+              <select value={confluenceRecoveryModes.ticks} onChange={(event) => { const next = { ...confluenceRecoveryModes, ticks: event.target.value as ConfluenceRecoveryModes['ticks'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
+                <option value="normal">Normal — confirmar cada Gale</option>
+                <option value="recovery">Automático — recuperar após perda</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
         {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
           <legend>Estratégias ativas no robô</legend>
           <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
           <div className="strategy-select-list">
+            <label className="strategy-select-item">
+              <input type="checkbox" checked={parityConfluenceEnabled} onChange={(event) => { setParityConfluenceEnabled(event.target.checked); saveParityConfluenceSettings({ enabled: event.target.checked }) }} />
+              <span className="strategy-select-copy">
+                <strong>Nova Confluência por ticks</strong>
+                <small>Filtro independente de seis critérios · 3 e 4 ticks</small>
+              </span>
+            </label>
             {strategies.map((strategy) => {
               const performance = readStrategyPerformance(accountType, strategy.id)
               return (
