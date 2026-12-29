@@ -200,7 +200,7 @@ export function Dashboard() {
       connection.dispose()
       if (aiSession.current === connection) aiSession.current = null
     }
-  }, [activeMode, account, token, selectedSymbol])
+  }, [activeMode, account, token, selectedSymbol, minimumConfluence])
 
   async function enter() {
     setAuthError('')
