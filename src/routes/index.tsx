@@ -49,6 +49,7 @@ import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, readRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, saveStrategies, type ConfluenceRecoveryModes, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode, readConfluenceMinimumStrength } from '../lib/confluence-strategy'
+import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -722,6 +723,7 @@ function BotPanel({
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
   const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
+  const [parityConfluenceEnabled, setParityConfluenceEnabled] = useState(() => readParityConfluenceSettings().enabled)
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
     saveRiskSettings({ ...savedRisk, initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
@@ -837,6 +839,13 @@ function BotPanel({
           <legend>Estratégias ativas no robô</legend>
           <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
           <div className="strategy-select-list">
+            <label className="strategy-select-item">
+              <input type="checkbox" checked={parityConfluenceEnabled} onChange={(event) => { setParityConfluenceEnabled(event.target.checked); saveParityConfluenceSettings({ enabled: event.target.checked }) }} />
+              <span className="strategy-select-copy">
+                <strong>Nova Confluência por ticks</strong>
+                <small>Filtro independente de seis critérios · 3 e 4 ticks</small>
+              </span>
+            </label>
             {strategies.map((strategy) => {
               const performance = readStrategyPerformance(accountType, strategy.id)
               return (
