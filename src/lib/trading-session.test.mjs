@@ -620,6 +620,25 @@ test('robot: selected confluence must confirm on the trigger tick', async () => 
   }
 })
 
+test('robot: fresh confluence does not lock a parity sequence to its opposite historical bias', async () => {
+  const h = await createHarness()
+  try {
+    const strategies = [
+      { id: 'even-2', name: '2 pares → Ímpar', triggerParity: 'even', sequenceLength: 2, contract: 'DIGITODD', enabled: true },
+      { id: 'confluence-2h-8h', name: 'Confluência 2h-8h', triggerParity: 'even', sequenceLength: 3, contract: 'DIGITEVEN', enabled: true, kind: 'confluence' },
+    ]
+    h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
+    h.session.start({ ...settings, strategies })
+    // The market confluence reports EVEN, while the active run rule signals ODD.
+    h.confirmConfluence('even', 2)
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
+    await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
+    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
+  } finally {
+    h.cleanup()
+  }
+})
+
 test('robot: without confluence, maximum consecutive losses still pauses the session', async () => {
   const h = await createHarness()
   try {
