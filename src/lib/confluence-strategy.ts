@@ -116,6 +116,17 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
   }
 }
 
+// A confluence confirmation validates market strength and freshness. The
+// active parity sequence remains responsible for choosing PAR or ÍMPAR;
+// coupling this filter to its historical majority would suppress the opposite
+// sequence direction on markets with a persistent parity bias.
+export function hasFreshConfluenceConfirmation(
+  signal: { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; epoch: number } | null,
+  lastConsumedEpoch: number,
+) {
+  return Boolean(signal && Number.isFinite(signal.epoch) && signal.epoch > lastConsumedEpoch)
+}
+
 export function getConfluenceTradeSignal(
   analysis: ConfluenceAnalysis,
   mode: ConfluenceMode,
