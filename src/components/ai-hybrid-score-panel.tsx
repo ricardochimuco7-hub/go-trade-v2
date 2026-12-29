@@ -118,18 +118,16 @@ export function AiHybridScorePanel({
   const limitValue = amount(limit)
   const lossLimit = 3
   const multiplierValue = 2.2
-  const decimals = currencyDecimals(account?.currency ?? 'USD')
+  const decimals = currencyDecimals('USD')
   const validMoney = (value: number) => {
     const units = Math.round(value * 10 ** decimals)
     return Number.isFinite(value) && value > 0 && Number.isSafeInteger(units) && units / 10 ** decimals === value
   }
   const balance = trade?.balance ?? account?.balance ?? 0
-  const recoveryMaxStake = Math.round(stakeValue * multiplierValue ** 2 * 10 ** decimals) / 10 ** decimals
-  const validRisk = validMoney(stakeValue) && stakeValue <= balance &&
-    Number.isFinite(multiplierValue) && multiplierValue >= 1 && multiplierValue <= 10 &&
+  const recoveryMaxStake = 1.69
+  const validRisk = account?.currency === 'USD' && validMoney(stakeValue) && stakeValue <= balance &&
     validMoney(recoveryMaxStake) && recoveryMaxStake <= balance &&
-    validMoney(targetValue) && validMoney(limitValue) &&
-    /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
+    validMoney(targetValue) && validMoney(limitValue)
   const readyToExecute = Boolean(account) && trade?.connection === 'ready' &&
     trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= AI_MIN_EXECUTION_SCORE)
   const canStart = readyToExecute && validRisk && authorized && !busy
@@ -144,10 +142,6 @@ export function AiHybridScorePanel({
     type: analysis.parityProjection === 'PAR' ? 'DIGITEVEN' : 'DIGITODD',
     recoveryMode: 'automatic',
   }
-  const formatMoney = (value: number) => value.toLocaleString('pt-PT', {
-    minimumFractionDigits: Math.min(decimals, 2), maximumFractionDigits: decimals,
-  })
-
   const bandStats = bands.map(band => {
     const completed = records.filter(r => r.score >= band.min && r.score <= band.max && r.outcome !== null)
     const wins = completed.filter(r => r.outcome === true).length
