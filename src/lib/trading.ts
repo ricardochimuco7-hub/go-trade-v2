@@ -1,5 +1,5 @@
 import { isParityRunChange } from './parity-strategy.ts'
-import { getConfluenceTradeSignal, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
+import { getConfluenceTradeSignal, hasFreshConfluenceConfirmation, type ConfluenceAnalysis, type ConfluenceMode } from './confluence-strategy.ts'
 import { DEFAULT_STRATEGIES, getStrategySignals, readStrategies, type ConfluenceRecoveryModes, type ParityStrategy, type RecoveryMode } from './strategy-config.ts'
 import { recordStrategyCycleResult } from './strategy-cycle-performance.ts'
 import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
@@ -659,7 +659,7 @@ export class TradingSession {
     const strategy = this.activeStrategies.find((item) => item.id === candidate.strategyId)
     const sequenceLength = strategy?.sequenceLength ?? this.parityStreak
     const oldConfluenceEnabled = this.activeStrategies.some((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h')
-    if (oldConfluenceEnabled && (!this.confluenceSignal || this.confluenceSignal.type !== candidate.type || this.confluenceSignal.epoch <= this.lastConfluenceEpoch)) {
+    if (oldConfluenceEnabled && !hasFreshConfluenceConfirmation(this.confluenceSignal, this.lastConfluenceEpoch)) {
       this.pendingParitySignals = []
       return null
     }
