@@ -679,7 +679,7 @@ test('robot: confluence loss limit ends only the recovery cycle and waits for fr
     assert.equal(h.states.at(-1).mode, 'running')
     assert.equal(h.states.at(-1).step, 1)
     assert.equal(h.states.at(-1).lossStreak, 0)
-    assert.match(h.states.at(-1).notice, /Ciclo de recuperação encerrado/)
+    assert.match(h.states.at(-1).notice, /Ciclo de recuperação concluído/)
     assert.equal(proposalCount(), 3, 'must not immediately reuse the previous signal')
 
     // The fresh confluence must arrive before the new trigger tick; late
