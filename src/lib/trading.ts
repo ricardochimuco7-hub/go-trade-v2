@@ -841,12 +841,10 @@ export class TradingSession {
     }
     // Martingale advances only after a loss. A win or the final configured
     // loss resets the next entry to the operator's initial stake.
-    const recoveryCycleLimitReached = !this.aiMode && result < 0 &&
-      lossStreak >= settings.maxLosses
     const nextStep = nextMartingaleStep(this.state.step, settings.maxSteps, result)
-    // With confluence enabled, the consecutive-loss limit closes only this
-    // recovery cycle. The session stays active and waits for a fresh parity
-    // sequence plus a newer confluence confirmation before another entry.
+    // The same configured three-loss recovery limit applies to both confluence
+    // filters and IA: reset to the initial stake, never pause for this reason.
+    const recoveryCycleLimitReached = result < 0 && lossStreak >= settings.maxLosses
     const step = recoveryCycleLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const confirmationMode = settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed'
@@ -897,7 +895,7 @@ export class TradingSession {
       this.set({
         notice: `Ciclo de recuperação concluído após ${settings.maxLosses} perdas. Stake reposta ao valor inicial; a aguardar novo sinal.`,
       })
-    else if (this.state.mode === 'stopping')
+    } else if (this.state.mode === 'stopping')
       this.finish({ notice: 'Bot parado após o encerramento do contrato.' })
     else if (!Number.isSafeInteger(Math.round(stake * this.scale)))
       this.finish({
