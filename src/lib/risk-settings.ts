@@ -19,7 +19,7 @@ export function readRiskSettings(): RiskSettings {
     const values = parsed as Record<string, unknown>
     if (isPreviousBuiltInDefault(values) || isPreviousThreeGaleDefault(values) || isPreviousIncompleteDefault(values)) { saveRiskSettings(DEFAULT_RISK_SETTINGS); return { ...DEFAULT_RISK_SETTINGS } }
     const settings = Object.fromEntries(fields.map((field) => [field, typeof values[field] === 'string' ? values[field] : DEFAULT_RISK_SETTINGS[field]])) as RiskSettings
-    if (!/^\\d+$/.test(settings.maxSteps) || Number(settings.maxSteps) > 2 || Number(settings.maxSteps) < 1) settings.maxSteps = '2'
+    if (!/^\d+$/.test(settings.maxSteps) || Number(settings.maxSteps) > 2 || Number(settings.maxSteps) < 1) settings.maxSteps = '2'
     return settings
   } catch { return { ...DEFAULT_RISK_SETTINGS } }
 }
