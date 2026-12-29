@@ -748,7 +748,7 @@ function BotPanel({
       ? 'Informe uma stake positiva com precisão válida para a moeda.'
       : '',
     maxSteps:
-      !/^\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 100
+      !/^\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 2
         ? 'Escolha um número inteiro de níveis entre 1 e 100.'
         : '',
     multiplier: !Number.isFinite(settings.multiplier) || settings.multiplier < 1 || settings.multiplier > 10 ? 'O multiplicador deve estar entre 1 e 10.' : '',
@@ -891,7 +891,7 @@ function BotPanel({
           />
         </fieldset>
         <p className="bot-note">
-          Ciclo de {settings.maxSteps} nível(is): só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é {settings.multiplier}. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
+          Máximo de 2 Gales: só avança após uma perda. Uma vitória em qualquer nível ou uma perda no último nível reinicia o ciclo na stake inicial. O multiplicador entre níveis é {settings.multiplier}. O saldo disponível e os limites de Stop Loss e Take Profit continuam ativos.
         </p>
         {trade?.error && <Alert>{trade.error}</Alert>}
         {trade?.notice && (
