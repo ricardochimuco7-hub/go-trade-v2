@@ -130,12 +130,12 @@ function StrategiesPage() {
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre operar sem gale ou usar recuperação automática.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre aguardar nova confirmação antes de cada Gale ou avançar automaticamente.</p></div></div>
           </div>
           <label className="field-label" htmlFor="recovery-mode-select">Modelo de operação</label>
           <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
-            <option value="normal">Modelo 1 — Normal (sem gale)</option>
-            <option value="recovery">Modelo 2 — Com recuperação (Martingale)</option>
+            <option value="normal">Modelo 1 — Normal (confirma antes de cada Gale)</option>
+            <option value="recovery">Modelo 2 — Recuperação automática (até 2 Gales)</option>
           </select>
           <p className="field-hint" style={{ marginTop: '0.75rem' }}>A escolha fica guardada neste dispositivo.</p>
         </section>
