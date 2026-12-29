@@ -7,7 +7,7 @@ import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
-import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence'
+import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
