@@ -668,8 +668,14 @@ export class TradingSession {
         this.pendingParitySignals = []
         return null
       }
-      const analysis = analyzeParityConfluence(this.prices, this.pipSize, candidate.type as 'DIGITEVEN' | 'DIGITODD')
-      if (!passesParityConfluence(analysis, sequenceLength)) {
+      // Confluence is a market-quality filter, not a direction selector.
+      // Accept a strong parity structure on either side, then let the active
+      // 3/4-tick sequence choose the actual contract direction.
+      const evenAnalysis = analyzeParityConfluence(this.prices, this.pipSize, 'DIGITEVEN')
+      const oddAnalysis = analyzeParityConfluence(this.prices, this.pipSize, 'DIGITODD')
+      const hasStrongConfluence = passesParityConfluence(evenAnalysis, sequenceLength) ||
+        passesParityConfluence(oddAnalysis, sequenceLength)
+      if (!hasStrongConfluence) {
         this.pendingParitySignals = []
         return null
       }
