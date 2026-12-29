@@ -77,3 +77,12 @@ test('a digit repeated as the window leader in exactly four of six windows is a 
   assert.equal(result.digitAgreement, 4)
   assert.equal(getConfluenceTradeSignal(result, 'matches')?.barrier, 7)
 })
+
+test('fresh confluence confirmation does not lock the robot to one parity', async () => {
+  const { hasFreshConfluenceConfirmation } = await import('./confluence-strategy.ts')
+  const evenBias = { type: 'DIGITEVEN', epoch: 100 }
+  assert.equal(hasFreshConfluenceConfirmation(evenBias, 99), true)
+  assert.equal(hasFreshConfluenceConfirmation(evenBias, 100), false)
+  const oddBias = { type: 'DIGITODD', epoch: 101 }
+  assert.equal(hasFreshConfluenceConfirmation(oddBias, 100), true)
+})
