@@ -250,7 +250,7 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
-    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 3 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
+    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 2 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
       this.set({ error: 'A IA exige PAR/ÍMPAR e um ciclo de recuperação com exatamente três operações.', notice: '' })
       return
     }
@@ -369,7 +369,7 @@ export class TradingSession {
       money(settings.maxStake) &&
       settings.maxStake >= settings.initial &&
       Number.isFinite(settings.multiplier) && settings.multiplier >= 1 && settings.multiplier <= 10 &&
-      Number.isInteger(settings.maxSteps) && settings.maxSteps >= 1 && settings.maxSteps <= 100 &&
+      Number.isInteger(settings.maxSteps) && settings.maxSteps >= 1 && settings.maxSteps <= 2 &&
       Number.isInteger(settings.maxLosses) && settings.maxLosses >= 1 && settings.maxLosses <= 100 &&
       money(settings.target) &&
       money(settings.limit)
