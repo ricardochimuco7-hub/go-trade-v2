@@ -824,10 +824,12 @@ export class TradingSession {
     // sequence plus a newer confluence confirmation before another entry.
     const step = confluenceLossLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
+    const confirmationMode = settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed'
     const sequenceFinished = result >= 0 || step === 1 ||
-      ((settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed') && result < 0) ||
-      confluenceLossLimitReached
-    if (settings.recoveryMode === 'normal' && result < 0) {
+      (confirmationMode && result < 0) || confluenceLossLimitReached
+    // Confirmation mode refreshes after every loss. Automatic mode refreshes
+    // only after Gale 2 is lost and the cycle returns to the initial stake.
+    if (result < 0 && (confirmationMode || step === 1)) {
       this.resetParityAfterConfirmedLoss()
     }
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
