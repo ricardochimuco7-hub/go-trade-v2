@@ -857,6 +857,7 @@ export class TradingSession {
     // The same configured three-loss recovery limit applies to both confluence
     // filters and IA: reset to the initial stake, never pause for this reason.
     const recoveryCycleLimitReached = result < 0 && lossStreak >= settings.maxLosses
+    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h') || this.parityConfluenceEnabled
     const step = recoveryCycleLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
     const confirmationMode = this.getRecoveryMode() === 'normal'
@@ -868,6 +869,7 @@ export class TradingSession {
       this.resetParityAfterConfirmedLoss()
     }
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
+      (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) ||
       profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
     if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle()
@@ -902,6 +904,8 @@ export class TradingSession {
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
+    else if (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses)
+      this.finish({ notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Sessão pausada.` })
     else if (recoveryCycleLimitReached) {
       this.resetParityAfterLossLimit()
       this.set({
