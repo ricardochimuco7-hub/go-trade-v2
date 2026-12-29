@@ -814,25 +814,28 @@ function BotPanel({
       </header>
 
       <form onSubmit={submit} noValidate>
-        {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
-          <legend>Estratégias ativas no robô</legend>
-          <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
-          <div className="confluence-mode-controls" aria-label="Modo de recuperação de cada Confluência" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.55rem', margin: '0.65rem 0 0.8rem' }}>
-            <label className="field confluence-mode-item">
-              <span>Confluência 2h–8h · recuperação</span>
+        <fieldset className="strategy confluence-mode-controls" disabled={locked} style={{ marginBottom: '0.75rem', padding: '0.65rem 0.8rem', borderRadius: '12px' }}>
+          <legend>Recuperação das Confluências</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.55rem' }}>
+            <label className="field">
+              <span>Confluência 2h–8h</span>
               <select value={confluenceRecoveryModes.legacy} onChange={(event) => { const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
-                <option value="normal">Normal — aguardar cada confirmação</option>
-                <option value="recovery">Automático — avançar após perda</option>
+                <option value="normal">Normal — confirmar cada Gale</option>
+                <option value="recovery">Automático — recuperar após perda</option>
               </select>
             </label>
-            <label className="field confluence-mode-item">
-              <span>Confluência por ticks · recuperação</span>
+            <label className="field">
+              <span>Confluência por ticks</span>
               <select value={confluenceRecoveryModes.ticks} onChange={(event) => { const next = { ...confluenceRecoveryModes, ticks: event.target.value as ConfluenceRecoveryModes['ticks'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
-                <option value="normal">Normal — aguardar cada confirmação</option>
-                <option value="recovery">Automático — avançar após perda</option>
+                <option value="normal">Normal — confirmar cada Gale</option>
+                <option value="recovery">Automático — recuperar após perda</option>
               </select>
             </label>
           </div>
+        </fieldset>
+        {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
+          <legend>Estratégias ativas no robô</legend>
+          <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
           <div className="strategy-select-list">
             {strategies.map((strategy) => {
               const performance = readStrategyPerformance(accountType, strategy.id)
