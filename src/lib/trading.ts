@@ -659,7 +659,7 @@ export class TradingSession {
     const strategy = this.activeStrategies.find((item) => item.id === candidate.strategyId)
     const sequenceLength = strategy?.sequenceLength ?? this.parityStreak
     const oldConfluenceEnabled = this.activeStrategies.some((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h')
-    if (oldConfluenceEnabled && !hasFreshConfluenceConfirmation(this.confluenceSignal, this.lastConfluenceEpoch)) {
+    if (oldConfluenceEnabled && (!hasFreshConfluenceConfirmation(this.confluenceSignal, this.lastConfluenceEpoch) || (this.aiMode && this.confluenceSignal?.type !== candidate.type))) {
       this.pendingParitySignals = []
       return null
     }
