@@ -6,6 +6,7 @@ import '../styles.css'
 import '../redesign.css'
 import '../premium.css'
 import '../masculine.css'
+import '../premium-refresh.css'
 
 const siteName = 'Go Trade'
 const siteDescription =
