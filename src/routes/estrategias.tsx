@@ -1,4 +1,3 @@
-import { userStorageKey } from '../lib/user-storage.ts'
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
@@ -23,12 +22,7 @@ function StrategiesPage() {
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
-  const [minimumConfluence] = useState<4 | 5 | 6>(() => {
-    try {
-      const value = Number(localStorage.getItem(userStorageKey('go-trade-v2.confluence-minimum')) || 4)
-      return value === 5 || value === 6 ? value : 4
-    } catch { return 4 }
-  })
+  const minimumConfluence = 4
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -120,11 +114,11 @@ function StrategiesPage() {
 
         <section className="panel recovery-mode-panel" aria-labelledby="recovery-mode-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
           <div className="panel-heading">
-            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre operar sem gale ou usar recuperação automática.</p></div></div>
+            <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Modelos de operação da Camila</h2><p>Escolhe entre confirmar cada Gale ou avançar automaticamente após uma perda.</p></div></div>
           </div>
           <label className="field-label" htmlFor="recovery-mode-select">Modelo de operação</label>
           <select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}>
-            <option value="normal">Modelo 1 — Normal (sem gale)</option>
+            <option value="normal">Modelo 1 — Normal (confirmação antes de cada Gale)</option>
             <option value="recovery">Modelo 2 — Com recuperação (Martingale)</option>
           </select>
           <p className="field-hint" style={{ marginTop: '0.75rem' }}>A escolha fica guardada neste dispositivo.</p>
