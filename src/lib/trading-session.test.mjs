@@ -466,7 +466,7 @@ test('robot: normal recovery advances Gale stake but waits for a fresh confluenc
 })
 
 
-test('robot: 3- and 4-tick rules can trigger sequential cycles in one uninterrupted run without overlap', async () => {
+test('robot: 3- and 4-tick triggers cannot queue a duplicate entry from one parity run', async () => {
   const h = await createHarness()
   try {
     const strategies = [
@@ -474,14 +474,14 @@ test('robot: 3- and 4-tick rules can trigger sequential cycles in one uninterrup
       { id: 'even-4', name: '4 pares → Ímpar', triggerParity: 'even', sequenceLength: 4, contract: 'DIGITODD', enabled: true },
     ]
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
-    h.confirmConfluence('odd', 1)
     h.session.start({
       ...settings, maxSteps: 2, maxStake: 10, recoveryMode: 'automatic', strategies,
     })
     h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
     await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
 
-    // The same even run reaches four and five ticks while the first contract is open.
+    // The fourth and fifth ticks arrive while the first contract is active.
+    // Their triggers must expire instead of being queued for later execution.
     h.socket.emit({ tick: { quote: 10.08, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.10, pip_size: 2 } })
     const buy = h.confirmProposal()
@@ -493,33 +493,22 @@ test('robot: 3- and 4-tick rules can trigger sequential cycles in one uninterrup
         contract_id: 7654950, is_sold: 1, profit: 0.5, sell_time: 1_700_700_000,
       },
     })
-    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
-    assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD',
-      'the queued 4-tick rule must be proposed only after the 3-tick contract settles')
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1,
+      'the 4-tick trigger from the same run must not become a second entry')
 
-    // Further ticks in the same run cannot duplicate the already queued 4-tick signal.
     h.socket.emit({ tick: { quote: 10.12, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.14, pip_size: 2 } })
     await new Promise((resolve) => setTimeout(resolve, 40))
-    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 2)
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 1,
+      'later ticks in the same run cannot replay either trigger')
 
-    // Complete the 4-tick cycle, then a parity change permits a genuinely new run.
-    const secondBuy = h.confirmProposal()
-    const secondWatch = h.confirmBuy(secondBuy, 7654951)
-    h.socket.emit({
-      req_id: secondWatch.req_id,
-      subscription: { id: 'queued-four-tick-cycle' },
-      proposal_open_contract: {
-        contract_id: 7654951, is_sold: 1, profit: 0.5, sell_time: 1_700_700_001,
-      },
-    })
-    await new Promise((resolve) => setTimeout(resolve, 40))
-    h.confirmConfluence('odd', 2)
+    // A parity change starts a genuinely new run; its third even tick can signal.
     h.socket.emit({ tick: { quote: 10.15, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.16, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.18, pip_size: 2 } })
     h.socket.emit({ tick: { quote: 10.20, pip_size: 2 } })
-    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 3)
+    await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 2)
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
     h.cleanup()
@@ -612,7 +601,7 @@ test('robot: confluence cannot be selected as the only entry strategy', async ()
 })
 
 
-test('robot: selected confluence blocks a sequence until a fresh matching confirmation arrives', async () => {
+test('robot: selected confluence must confirm on the trigger tick', async () => {
   const h = await createHarness()
   try {
     const strategies = [
@@ -621,10 +610,9 @@ test('robot: selected confluence blocks a sequence until a fresh matching confir
     ]
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
     h.session.start({ ...settings, strategies })
-    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 0)
+    // A confluence update arriving before the trigger tick can validate it.
     h.confirmConfluence('odd', 2)
+    h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
     await waitFor(() => h.socket.sent.some((message) => 'proposal' in message))
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
@@ -694,11 +682,10 @@ test('robot: confluence loss limit ends only the recovery cycle and waits for fr
     assert.match(h.states.at(-1).notice, /Ciclo de recuperação encerrado/)
     assert.equal(proposalCount(), 3, 'must not immediately reuse the previous signal')
 
-    // A new parity sequence alone is insufficient: confluence must also refresh.
-    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
-    await new Promise((resolve) => setTimeout(resolve, 40))
-    assert.equal(proposalCount(), 3)
+    // The fresh confluence must arrive before the new trigger tick; late
+    // confirmation cannot revive an expired signal from the previous tick.
     h.confirmConfluence('odd', 2)
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
     await waitFor(() => proposalCount() === 4)
     assert.equal(lastRequestType(h.socket, 'proposal'), 'DIGITODD')
   } finally {
@@ -779,6 +766,62 @@ test('IA Híbrida: confluence that disagrees with the sequence blocks the propos
   }
 })
 
+
+test('IA Híbrida: pausa após três ciclos completos de recuperação perdidos consecutivamente', async () => {
+  const h = await createHarness()
+  try {
+    h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
+    h.confirmConfluence('odd', 1)
+    h.session.updateAiSignal({ type: 'DIGITODD', epoch: 1_800_001_000, symbol: 'R_100' })
+    h.session.startAI({
+      ...settings, initial: 0.35, multiplier: 2.2, maxSteps: 2,
+      maxStake: 1.69, maxLosses: 3, target: 100, limit: 100,
+      type: 'DIGITODD', recoveryMode: 'automatic',
+    })
+    h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
+
+    let proposalCount = 1
+    let contractId = 7655300
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      if (cycle > 0) {
+        const epoch = 1_800_001_000 + cycle
+        h.confirmConfluence('odd', epoch)
+        h.session.updateAiSignal({ type: 'DIGITODD', epoch, symbol: 'R_100' })
+        // Each completed cycle resets the streak baseline to the latest tick.
+        h.socket.emit({ tick: { quote: 10.08, pip_size: 2 } })
+        h.socket.emit({ tick: { quote: 10.10, pip_size: 2 } })
+      }
+      for (let operation = 0; operation < 3; operation += 1) {
+        await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === proposalCount)
+        const buy = h.confirmProposal()
+        const watch = h.confirmBuy(buy, contractId)
+        h.socket.emit({
+          req_id: watch.req_id,
+          subscription: { id: 'ai-recovery-' + cycle + '-' + operation },
+          proposal_open_contract: {
+            contract_id: contractId, is_sold: 1, profit: -1,
+            sell_time: 1_700_830_000 + contractId,
+          },
+        })
+        contractId += 1
+        if (operation < 2) {
+          proposalCount += 1
+          await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === proposalCount)
+        }
+      }
+      if (cycle < 2) {
+        assert.equal(h.states.at(-1).mode, 'running')
+        proposalCount += 1
+      }
+    }
+
+    assert.equal(h.socket.sent.filter((message) => 'proposal' in message).length, 9)
+    assert.equal(h.states.at(-1).mode, 'idle')
+    assert.match(h.states.at(-1).notice, /Três ciclos completos de recuperação da IA foram perdidos consecutivamente/)
+  } finally {
+    h.cleanup()
+  }
+})
 
 test('robot: strategy accuracy uses the net result of the full Martingale cycle', async () => {
   const previousStorage = globalThis.localStorage
