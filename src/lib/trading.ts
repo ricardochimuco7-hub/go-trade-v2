@@ -284,6 +284,7 @@ export class TradingSession {
   updateConfluenceSignal(analysis: ConfluenceAnalysis, mode: ConfluenceMode) {
     // Confluence is an optional additional filter, applied only when selected.
     // Its acceptance threshold is fixed at 4/6 windows.
+    this.confluenceSignal = getConfluenceTradeSignal(analysis, mode)
     if (this.state.mode === 'running' && !this.order) this.propose()
   }
 
