@@ -3,7 +3,6 @@ import type { Tick, Account } from '../lib/deriv'
 import { AI_MIN_EXECUTION_SCORE, analyzeAiScore, aiLastDigit } from '../lib/ai-score'
 import { currencyDecimals, type Settings, type TradingState } from '../lib/trading'
 import type { AiSignal } from '../lib/ai-execution.ts'
-import { readRiskSettings } from '../lib/risk-settings'
 import { TradeActivityList } from './trade-activity'
 
 type ProjectionRecord = {
@@ -53,11 +52,8 @@ export function AiHybridScorePanel({
   const latestTicksRef = useRef(ticks)
   const storageKey = STORAGE_PREFIX + symbol
   const [records, setRecords] = useState<ProjectionRecord[]>(() => readRecords(storageKey))
-  const [stake, setStake] = useState('0.35')
   const [target, setTarget] = useState('2.00')
   const [limit, setLimit] = useState('2.00')
-  const [maxLosses, setMaxLosses] = useState('3')
-  const [multiplier, setMultiplier] = useState(() => readRiskSettings().multiplier)
   const [authorized, setAuthorized] = useState(false)
   useEffect(() => { latestTicksRef.current = ticks }, [ticks])
   useEffect(() => {
@@ -117,30 +113,28 @@ export function AiHybridScorePanel({
   useEffect(() => { signalCallback.current(signal) }, [signal])
 
   const amount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
-  const stakeValue = amount(stake)
+  const stakeValue = 0.35
   const targetValue = amount(target)
   const limitValue = amount(limit)
-  const lossLimit = Number(maxLosses)
-  const multiplierValue = amount(multiplier)
-  const decimals = currencyDecimals(account?.currency ?? 'USD')
+  const lossLimit = 3
+  const multiplierValue = 2.2
+  const decimals = currencyDecimals('USD')
   const validMoney = (value: number) => {
     const units = Math.round(value * 10 ** decimals)
     return Number.isFinite(value) && value > 0 && Number.isSafeInteger(units) && units / 10 ** decimals === value
   }
   const balance = trade?.balance ?? account?.balance ?? 0
-  const recoveryMaxStake = Math.round(stakeValue * multiplierValue ** 2 * 10 ** decimals) / 10 ** decimals
-  const validRisk = validMoney(stakeValue) && stakeValue <= balance &&
-    Number.isFinite(multiplierValue) && multiplierValue >= 1 && multiplierValue <= 10 &&
+  const recoveryMaxStake = 1.69
+  const validRisk = account?.currency === 'USD' && validMoney(stakeValue) && stakeValue <= balance &&
     validMoney(recoveryMaxStake) && recoveryMaxStake <= balance &&
-    validMoney(targetValue) && validMoney(limitValue) &&
-    /^\d+$/.test(maxLosses) && Number.isInteger(lossLimit) && lossLimit >= 1 && lossLimit <= 20
+    validMoney(targetValue) && validMoney(limitValue)
   const readyToExecute = Boolean(account) && trade?.connection === 'ready' &&
     trade.mode === 'idle' && status === 'live' && analysis.sufficient && analysis.parityProjection !== 'EQUILIBRADO' && Boolean(best && best.score >= AI_MIN_EXECUTION_SCORE)
   const canStart = readyToExecute && validRisk && authorized && !busy
   const executionSettings: Settings = {
     initial: stakeValue,
     multiplier: multiplierValue,
-    maxSteps: 3,
+    maxSteps: 2,
     maxStake: recoveryMaxStake,
     maxLosses: lossLimit,
     target: targetValue,
@@ -148,10 +142,6 @@ export function AiHybridScorePanel({
     type: analysis.parityProjection === 'PAR' ? 'DIGITEVEN' : 'DIGITODD',
     recoveryMode: 'automatic',
   }
-  const formatMoney = (value: number) => value.toLocaleString('pt-PT', {
-    minimumFractionDigits: Math.min(decimals, 2), maximumFractionDigits: decimals,
-  })
-
   const bandStats = bands.map(band => {
     const completed = records.filter(r => r.score >= band.min && r.score <= band.max && r.outcome !== null)
     const wins = completed.filter(r => r.outcome === true).length
@@ -245,12 +235,16 @@ export function AiHybridScorePanel({
         <p className="field-hint">A execução só é autorizada quando estratégia, score e confluência apontam na mesma direção.</p>
         <div className="settings-fields">
           <div className="field">
-            <label htmlFor="ai-stake">Stake inicial</label>
-            <div className="input-wrap"><input id="ai-stake" inputMode="decimal" value={stake} onChange={event => setStake(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
+            <label>Operação 1 · Inicial</label>
+            <div className="input-wrap"><input value="0,35" readOnly /><span>USD</span></div>
           </div>
           <div className="field">
-            <label htmlFor="ai-multiplier">Multiplicador de recuperação</label>
-            <div className="input-wrap"><input id="ai-multiplier" inputMode="decimal" value={multiplier} onChange={event => setMultiplier(event.target.value)} disabled={busy} /></div>
+            <label>Operação 2 · Gale 1</label>
+            <div className="input-wrap"><input value="0,77" readOnly /><span>USD</span></div>
+          </div>
+          <div className="field">
+            <label>Operação 3 · Gale 2</label>
+            <div className="input-wrap"><input value="1,69" readOnly /><span>USD</span></div>
           </div>
           <div className="field">
             <label htmlFor="ai-target">Take Profit da sessão</label>
@@ -260,15 +254,12 @@ export function AiHybridScorePanel({
             <label htmlFor="ai-limit">Stop Loss da sessão</label>
             <div className="input-wrap"><input id="ai-limit" inputMode="decimal" value={limit} onChange={event => setLimit(event.target.value)} disabled={busy} /><span>{account?.currency ?? 'USD'}</span></div>
           </div>
-          <div className="field">
-            <label htmlFor="ai-max-losses">Máximo de perdas consecutivas</label>
-            <div className="input-wrap"><input id="ai-max-losses" inputMode="numeric" value={maxLosses} onChange={event => setMaxLosses(event.target.value)} disabled={busy} /></div>
-          </div>
         </div>
-        <p className="bot-note">Até 3 operações por ciclo. Uma vitória reinicia a stake inicial; três perdas encerram o ciclo. Stake máxima calculada: {formatMoney(recoveryMaxStake)} {account?.currency ?? ''}.</p>
+        <p className="bot-note">Ciclo fixo de exatamente 3 operações: 0,35 → 0,77 → 1,69 USD. Mantém PAR/ÍMPAR durante a recuperação; uma vitória reinicia em 0,35 USD. Três perdas encerram o ciclo e a IA aguarda novo sinal. A conta deve estar em USD e ter saldo suficiente para a terceira operação.</p>
         {!account && <p className="alert" role="alert">Conecte uma conta Deriv para preparar a execução.</p>}
+        {account && account.currency !== 'USD' && <p className="alert" role="alert">A recuperação fixa 0,35 / 0,77 / 1,69 exige uma conta Deriv em USD.</p>}
         {account && !readyToExecute && !busy && trade?.mode !== 'review' && (
-          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'Aguardando estado disponível para iniciar.'}</p>
+          <p className="field-hint">{!account ? 'Conecte a Deriv.' : trade?.connection !== 'ready' ? 'A aguardar ligação da conta Deriv.' : status !== 'live' ? 'A aguardar dados de mercado ao vivo.' : !analysis.sufficient ? 'A aguardar histórico suficiente nas seis janelas.' : !best || best.score < AI_MIN_EXECUTION_SCORE ? 'Sem sinal com score mínimo de 60. A IA continuará a analisar.' : 'A IA exige conta USD com saldo mínimo de 1,69 USD.'}</p>
         )}
         <label className="strategy-select-item">
           <input type="checkbox" checked={authorized} onChange={event => setAuthorized(event.target.checked)} disabled={busy} />
