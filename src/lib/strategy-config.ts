@@ -38,6 +38,29 @@ const CONFLUENCE_ENABLE_MIGRATION_KEY = 'go-trade-v2.confluence-enable-migration
 // Operation model: one-shot normal mode or automatic Martingale recovery.
 export type RecoveryMode = 'normal' | 'recovery'
 const RECOVERY_MODE_KEY = 'go-trade-v2.recovery-mode.v1'
+const CONFLUENCE_RECOVERY_MODES_KEY = 'go-trade-v2.confluence-recovery-modes.v1'
+
+export type ConfluenceRecoveryModes = { legacy: RecoveryMode; ticks: RecoveryMode }
+const DEFAULT_CONFLUENCE_RECOVERY_MODES: ConfluenceRecoveryModes = { legacy: 'recovery', ticks: 'recovery' }
+
+export function readConfluenceRecoveryModes(): ConfluenceRecoveryModes {
+  if (typeof localStorage === 'undefined') return { ...DEFAULT_CONFLUENCE_RECOVERY_MODES }
+  try {
+    const value = JSON.parse(localStorage.getItem(userStorageKey(CONFLUENCE_RECOVERY_MODES_KEY)) ?? 'null')
+    return {
+      legacy: value?.legacy === 'normal' ? 'normal' : 'recovery',
+      ticks: value?.ticks === 'normal' ? 'normal' : 'recovery',
+    }
+  } catch { return { ...DEFAULT_CONFLUENCE_RECOVERY_MODES } }
+}
+
+export function saveConfluenceRecoveryModes(modes: ConfluenceRecoveryModes) {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(userStorageKey(CONFLUENCE_RECOVERY_MODES_KEY), JSON.stringify(modes))
+    notifyUserDataChanged()
+  } catch { /* Keep current selections if local storage is unavailable. */ }
+}
 
 export function readRecoveryMode(): RecoveryMode {
   if (typeof localStorage === 'undefined') return 'recovery'
