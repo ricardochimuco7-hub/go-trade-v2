@@ -105,18 +105,17 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
 export function getConfluenceTradeSignal(
   analysis: ConfluenceAnalysis,
   mode: ConfluenceMode,
-  minimumStrength: 4 | 5 | 6 = 4,
 ): { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; barrier?: number; epoch: number } | null {
   if (!analysis.latestEpoch) return null
-  if (mode === 'matches' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
+  if (mode === 'matches' && analysis.dominantDigit !== null && analysis.digitAgreement >= 4) {
     return { type: 'DIGITMATCH', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
   }
-  if (mode === 'differs' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
+  if (mode === 'differs' && analysis.dominantDigit !== null && analysis.digitAgreement >= 4) {
     return { type: 'DIGITDIFF', barrier: analysis.dominantDigit, epoch: analysis.latestEpoch }
   }
   // The parity robot follows the parity of the same digit that dominates
-  // the selected number of 2h–8h windows (4/6, 5/6 or 6/6).
-  if (mode === 'parity' && analysis.dominantDigit !== null && analysis.digitAgreement >= minimumStrength) {
+  // at least four of the six 2h–8h windows.
+  if (mode === 'parity' && analysis.dominantDigit !== null && analysis.digitAgreement >= 4) {
     return { type: analysis.dominantDigit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD', epoch: analysis.latestEpoch }
   }
   return null
