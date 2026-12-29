@@ -107,7 +107,7 @@ export function Dashboard() {
   useEffect(() => {
     if (market.historyReady && market.status === 'live') {
       session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
-      aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
+      aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
     }
   }, [confluenceAnalysis, minimumConfluence, market.historyReady, market.status, aiTrade?.connection])
 
@@ -194,7 +194,7 @@ export function Dashboard() {
     aiSession.current = connection
     connection.updateAiSignal(latestAiSignal.current)
     if (market.historyReady && market.status === 'live') {
-      connection.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
+      connection.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
     }
     return () => {
       connection.dispose()
@@ -536,7 +536,7 @@ export function Dashboard() {
                   `CONFIRMAÇÃO DE OPERAÇÃO REAL — Robô Camila\n\nConta: ${account.account_id}\nStake inicial: ${settings.initial} ${account.currency}\nStake máxima: ${settings.maxStake} ${account.currency}\nTake Profit: ${settings.target} ${account.currency}\nStop Loss: ${settings.limit} ${account.currency}\n\nAs operações podem causar perdas reais. Confirmas iniciar esta sessão?`,
                 )) return
                 session.current?.start(settings)
-                if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
+                if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
               }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
