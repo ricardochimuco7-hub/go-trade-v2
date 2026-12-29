@@ -748,7 +748,7 @@ function BotPanel({
       : '',
     maxSteps:
       !/^\d+$/.test(maxSteps) || settings.maxSteps < 1 || settings.maxSteps > 2
-        ? 'Escolha um número inteiro de níveis entre 1 e 100.'
+        ? 'O máximo permitido é 2 Gales; a entrada inicial não conta como Gale.'
         : '',
     multiplier: !Number.isFinite(settings.multiplier) || settings.multiplier < 1 || settings.multiplier > 10 ? 'O multiplicador deve estar entre 1 e 10.' : '',
     maxStake: !allowedMoney(settings.maxStake) || settings.maxStake < settings.initial ? 'A stake máxima deve ser válida e igual ou superior à stake inicial.' : '',
@@ -862,7 +862,7 @@ function BotPanel({
           />
           <Field
             id="max-steps"
-            label="Níveis do Martingale"
+            label="Máximo de Gales"
             value={maxSteps}
             set={setMaxSteps}
             error={activeField === 'maxSteps' ? '' : errors.maxSteps}
