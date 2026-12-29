@@ -6,6 +6,7 @@ import { canProposeNextTrade, nextMartingaleStep } from './trading-guards.ts'
 import { shouldWatchConfirmedBuy, stopDisposition } from './trading-lifecycle.ts'
 import { recordTradeHistory } from './trade-history.ts'
 import { getAiEpochForEntry, readLastConsumedAiEpoch, saveLastConsumedAiEpoch, selectFreshAiContract, type AiSignal } from './ai-execution.ts'
+import { analyzeParityConfluence, passesParityConfluence, readParityConfluenceSettings } from './parity-confluence.ts'
 
 import {
   SYMBOL,
@@ -127,6 +128,8 @@ export class TradingSession {
   private lastParity: 'even' | 'odd' | null = null
   private parityStreak = 0
   private pendingParitySignals: { strategyId: string; type: ContractType }[] = []
+  private parityConfluenceEnabled = false
+  private aiLostRecoveryCycles = 0
   private confluenceSignal: { type: ContractType; barrier?: number; epoch: number } | null = null
   private lastConfluenceEpoch = 0
   private activeStrategies: ParityStrategy[] = []
@@ -200,6 +203,7 @@ export class TradingSession {
     }
     this.settings = settings
     this.activeStrategies = selectedStrategies
+    this.parityConfluenceEnabled = readParityConfluenceSettings().enabled
     this.resetParitySequence()
     this.manualSessionActive = false
     this.stopRequested = false
@@ -270,6 +274,8 @@ export class TradingSession {
     this.manualType = undefined
     this.manualSessionActive = false
     this.aiMode = true
+    this.aiLostRecoveryCycles = 0
+    this.parityConfluenceEnabled = readParityConfluenceSettings().enabled
     this.resetParitySequence()
     // Keep the last consumed epoch across restarts; on the first run the
     // current validated signal can be used immediately after authorization.
@@ -348,6 +354,7 @@ export class TradingSession {
     this.cycleProfit = 0
     this.manualType = undefined
     this.aiMode = false
+    this.aiLostRecoveryCycles = 0
     this.set({ mode: 'idle', ...next })
   }
 
@@ -589,30 +596,16 @@ export class TradingSession {
   private observeParity(quote: number) {
     const parity = this.digitParity(quote)
     if (!parity) return
-
+    // Signals are tick-scoped: ticks arriving while an order is active are discarded.
+    this.pendingParitySignals = []
     if (parity === this.lastParity) this.parityStreak += 1
     else {
-      // Signals belong to the parity run that produced them. Discard any
-      // unconsumed signal when that run ends so stale entries are never traded.
-      if (isParityRunChange(this.lastParity, parity)) {
-        // A parity change invalidates only signals that have not yet been used.
-        // Signals already sent to Deriv remain attached to their own order.
-        this.pendingParitySignals = []
-      }
+      if (isParityRunChange(this.lastParity, parity)) this.pendingParitySignals = []
       this.lastParity = parity
       this.parityStreak = 1
     }
-
-    // Evaluate every enabled rule at its exact streak length. This allows the
-    // 3-tick rule to run first and the 4-tick rule to remain queued while the
-    // first contract/recovery cycle is active. No overlapping order is sent:
-    // propose() is still guarded by this.order.
-    const signals = getStrategySignals(parity, this.parityStreak, this.activeStrategies)
-    for (const signal of signals) {
-      if (!this.pendingParitySignals.some((item) => item.strategyId === signal.strategyId)) {
-        this.pendingParitySignals.push(signal)
-      }
-    }
+    if (this.order) return
+    this.pendingParitySignals = getStrategySignals(parity, this.parityStreak, this.activeStrategies)
   }
 
   private resetParityAfterLossLimit() {
@@ -653,11 +646,28 @@ export class TradingSession {
   private selectSignal(): { strategyId: string; type: ContractType } | null {
     const candidate = this.pendingParitySignals[0]
     if (!candidate) return null
-    const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
-    if (!confluenceEnabled) return this.pendingParitySignals.shift() ?? null
-    if (!this.confluenceSignal || this.confluenceSignal.type !== candidate.type || this.confluenceSignal.epoch <= this.lastConfluenceEpoch) return null
-    this.lastConfluenceEpoch = this.confluenceSignal.epoch
-    return this.pendingParitySignals.shift() ?? null
+    const strategy = this.activeStrategies.find((item) => item.id === candidate.strategyId)
+    const sequenceLength = strategy?.sequenceLength ?? this.parityStreak
+    const oldConfluenceEnabled = this.activeStrategies.some((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h')
+    if (oldConfluenceEnabled && (!this.confluenceSignal || this.confluenceSignal.type !== candidate.type || this.confluenceSignal.epoch <= this.lastConfluenceEpoch)) {
+      this.pendingParitySignals = []
+      return null
+    }
+    if (this.parityConfluenceEnabled) {
+      if (this.pipSize === null) {
+        this.pendingParitySignals = []
+        return null
+      }
+      const analysis = analyzeParityConfluence(this.prices, this.pipSize, candidate.type as 'DIGITEVEN' | 'DIGITODD')
+      if (!passesParityConfluence(analysis, sequenceLength)) {
+        this.pendingParitySignals = []
+        return null
+      }
+    }
+    if (oldConfluenceEnabled && this.confluenceSignal) this.lastConfluenceEpoch = this.confluenceSignal.epoch
+    // One accepted sequence produces one order, even when multiple rules match.
+    this.pendingParitySignals = []
+    return candidate
   }
 
   private watch(id: number, price: number, type: ContractType = this.activeType ?? 'CALL', strategyId = this.activeStrategyId) {
@@ -693,7 +703,7 @@ export class TradingSession {
       this.pipSize = message.pip_size!
     }
     if (message.history?.prices?.length) {
-      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-1000)
       if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
@@ -703,7 +713,7 @@ export class TradingSession {
         this.pipSize = message.tick.pip_size
       }
       if (!this.sequenceInitialized && this.pipSize !== null) this.resetParitySequence()
-      this.prices = [...this.prices, quote].slice(-100)
+      this.prices = [...this.prices, quote].slice(-1000)
       this.observeParity(quote)
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
@@ -837,6 +847,10 @@ export class TradingSession {
     const confluenceLossLimitReached = !this.aiMode && confluenceEnabled &&
       result < 0 && lossStreak >= settings.maxLosses
     const nextStep = nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    if (this.aiMode && result >= 0) this.aiLostRecoveryCycles = 0
+    const completedAiRecoveryLoss = this.aiMode && result < 0 && nextStep === 1
+    if (completedAiRecoveryLoss) this.aiLostRecoveryCycles += 1
+    const aiRecoveryLossLimitReached = completedAiRecoveryLoss && this.aiLostRecoveryCycles >= 3
     // With confluence enabled, the consecutive-loss limit closes only this
     // recovery cycle. The session stays active and waits for a fresh parity
     // sequence plus a newer confluence confirmation before another entry.
@@ -851,7 +865,7 @@ export class TradingSession {
       this.resetParityAfterConfirmedLoss()
     }
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
-      (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
+      (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || aiRecoveryLossLimitReached || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
     if (cycleFinished && this.cycleStrategyId) this.completeStrategyCycle()
     if (sequenceFinished) {
@@ -885,7 +899,9 @@ export class TradingSession {
       this.finish({ notice: 'Meta de lucro atingida.' })
     else if (profit <= -settings.limit)
       this.finish({ notice: 'Limite de perda atingido.' })
-    else if (confluenceLossLimitReached) {
+    else if (aiRecoveryLossLimitReached) {
+      this.finish({ notice: 'Três ciclos completos de recuperação da IA foram perdidos consecutivamente. Sessão pausada; reinício manual obrigatório.' })
+    } else if (confluenceLossLimitReached) {
       this.resetParityAfterLossLimit()
       this.set({
         notice: `Limite de ${settings.maxLosses} perdas consecutivas atingido. Ciclo de recuperação encerrado; a aguardar nova sequência e confirmação de confluência.`,
