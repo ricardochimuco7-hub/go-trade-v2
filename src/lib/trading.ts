@@ -612,6 +612,19 @@ export class TradingSession {
     this.lastConfluenceEpoch = Math.max(this.lastConfluenceEpoch, this.confluenceSignal?.epoch ?? 0)
   }
 
+  private resetParityAfterConfirmedLoss() {
+    // In normal mode, each Gale must be authorized by a fresh sequence and
+    // a newer confluence confirmation. Discard signals queued during the
+    // previous contract so a stale trigger cannot start the next Gale.
+    const latestQuote = this.prices.at(-1)
+    const parity = latestQuote === undefined ? null : this.digitParity(latestQuote)
+    this.lastParity = parity
+    this.parityStreak = parity ? 1 : 0
+    this.pendingParitySignals = []
+    this.sequenceInitialized = this.pipSize !== null
+    this.lastConfluenceEpoch = Math.max(this.lastConfluenceEpoch, this.confluenceSignal?.epoch ?? 0)
+  }
+
   private resetParitySequence() {
     this.lastParity = null
     this.parityStreak = 0
@@ -805,15 +818,18 @@ export class TradingSession {
     const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
     const confluenceLossLimitReached = !this.aiMode && confluenceEnabled &&
       result < 0 && lossStreak >= settings.maxLosses
-    const nextStep = settings.recoveryMode === 'normal' && result < 0
-      ? 1
-      : nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    const nextStep = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     // With confluence enabled, the consecutive-loss limit closes only this
     // recovery cycle. The session stays active and waits for a fresh parity
     // sequence plus a newer confluence confirmation before another entry.
     const step = confluenceLossLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0) || confluenceLossLimitReached
+    const sequenceFinished = result >= 0 || step === 1 ||
+      ((settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed') && result < 0) ||
+      confluenceLossLimitReached
+    if (settings.recoveryMode === 'normal' && result < 0) {
+      this.resetParityAfterConfirmedLoss()
+    }
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
       (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance
