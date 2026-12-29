@@ -7,7 +7,7 @@ export type ConfluenceMode = 'matches' | 'differs' | 'parity'
 export type ConfluenceParity = 'even' | 'odd'
 export type ConfluenceMinimumStrength = 4 | 5 | 6
 
-const MINIMUM_STRENGTH_KEY = 'go-trade-v2.confluence-minimum.v1'
+const MINIMUM_STRENGTH_KEY = 'go-trade-v2.confluence-minimum'
 export function readConfluenceMinimumStrength(): ConfluenceMinimumStrength {
   if (typeof localStorage === 'undefined') return 4
   try {
