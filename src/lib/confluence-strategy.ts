@@ -121,7 +121,7 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
 // coupling this filter to its historical majority would suppress the opposite
 // sequence direction on markets with a persistent parity bias.
 export function hasFreshConfluenceConfirmation(
-  signal: { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; epoch: number } | null,
+  signal: { type: string; epoch: number } | null,
   lastConsumedEpoch: number,
 ) {
   return Boolean(signal && Number.isFinite(signal.epoch) && signal.epoch > lastConsumedEpoch)
