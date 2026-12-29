@@ -250,7 +250,7 @@ export class TradingSession {
       this.state.connection !== 'ready' ||
       this.socket?.readyState !== WebSocket.OPEN
     ) return
-    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 3 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
+    if (!this.hasValidRiskSettings(settings) || settings.maxSteps !== 2 || (settings.type !== 'DIGITEVEN' && settings.type !== 'DIGITODD')) {
       this.set({ error: 'A IA exige PAR/ÍMPAR e um ciclo de recuperação com exatamente três operações.', notice: '' })
       return
     }
@@ -369,7 +369,7 @@ export class TradingSession {
       money(settings.maxStake) &&
       settings.maxStake >= settings.initial &&
       Number.isFinite(settings.multiplier) && settings.multiplier >= 1 && settings.multiplier <= 10 &&
-      Number.isInteger(settings.maxSteps) && settings.maxSteps >= 1 && settings.maxSteps <= 100 &&
+      Number.isInteger(settings.maxSteps) && settings.maxSteps >= 1 && settings.maxSteps <= 2 &&
       Number.isInteger(settings.maxLosses) && settings.maxLosses >= 1 && settings.maxLosses <= 100 &&
       money(settings.target) &&
       money(settings.limit)
@@ -612,6 +612,19 @@ export class TradingSession {
     this.lastConfluenceEpoch = Math.max(this.lastConfluenceEpoch, this.confluenceSignal?.epoch ?? 0)
   }
 
+  private resetParityAfterConfirmedLoss() {
+    // In normal mode, each Gale must be authorized by a fresh sequence and
+    // a newer confluence confirmation. Discard signals queued during the
+    // previous contract so a stale trigger cannot start the next Gale.
+    const latestQuote = this.prices.at(-1)
+    const parity = latestQuote === undefined ? null : this.digitParity(latestQuote)
+    this.lastParity = parity
+    this.parityStreak = parity ? 1 : 0
+    this.pendingParitySignals = []
+    this.sequenceInitialized = this.pipSize !== null
+    this.lastConfluenceEpoch = Math.max(this.lastConfluenceEpoch, this.confluenceSignal?.epoch ?? 0)
+  }
+
   private resetParitySequence() {
     this.lastParity = null
     this.parityStreak = 0
@@ -805,15 +818,20 @@ export class TradingSession {
     const confluenceEnabled = this.activeStrategies.some((strategy) => strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h')
     const confluenceLossLimitReached = !this.aiMode && confluenceEnabled &&
       result < 0 && lossStreak >= settings.maxLosses
-    const nextStep = settings.recoveryMode === 'normal' && result < 0
-      ? 1
-      : nextMartingaleStep(this.state.step, settings.maxSteps, result)
+    const nextStep = nextMartingaleStep(this.state.step, settings.maxSteps, result)
     // With confluence enabled, the consecutive-loss limit closes only this
     // recovery cycle. The session stays active and waits for a fresh parity
     // sequence plus a newer confluence confirmation before another entry.
     const step = confluenceLossLimitReached ? 1 : nextStep
     const stake = this.round(settings.initial * Math.pow(settings.multiplier, step - 1))
-    const sequenceFinished = result >= 0 || step === 1 || (settings.recoveryMode === 'confirmed' && result < 0) || confluenceLossLimitReached
+    const confirmationMode = settings.recoveryMode === 'normal' || settings.recoveryMode === 'confirmed'
+    const sequenceFinished = result >= 0 || step === 1 ||
+      (confirmationMode && result < 0) || confluenceLossLimitReached
+    // Confirmation mode refreshes after every loss. Automatic mode refreshes
+    // only after Gale 2 is lost and the cycle returns to the initial stake.
+    if (result < 0 && (confirmationMode || step === 1)) {
+      this.resetParityAfterConfirmedLoss()
+    }
     const cycleFinished = sequenceFinished || this.stopRequested || this.state.mode === 'stopping' ||
       (!this.aiMode && !confluenceEnabled && result < 0 && lossStreak >= settings.maxLosses) || profit >= settings.target || profit <= -settings.limit ||
       !Number.isSafeInteger(Math.round(stake * this.scale)) || stake > settings.maxStake || stake > this.state.balance

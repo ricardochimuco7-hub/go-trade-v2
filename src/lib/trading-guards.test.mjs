@@ -22,30 +22,30 @@ test('blocks proposals without settings, stake, or running mode', () => {
 })
 
 
-test('Martingale advances only after a loss and resets after the final loss', async () => {
+test('two Gales means initial stake plus Gale 1 and Gale 2', async () => {
   const { nextMartingaleStep } = await import('./trading-guards.ts')
-  assert.equal(nextMartingaleStep(1, 3, -1), 2)
-  assert.equal(nextMartingaleStep(2, 3, -1), 3)
-  assert.equal(nextMartingaleStep(3, 3, -1), 1)
+  assert.equal(nextMartingaleStep(1, 2, -1), 2)
+  assert.equal(nextMartingaleStep(2, 2, -1), 3)
+  assert.equal(nextMartingaleStep(3, 2, -1), 1)
 })
 
 test('Martingale win or break-even resets to the initial level', async () => {
   const { nextMartingaleStep } = await import('./trading-guards.ts')
-  assert.equal(nextMartingaleStep(2, 3, 0.5), 1)
-  assert.equal(nextMartingaleStep(3, 3, 0), 1)
+  assert.equal(nextMartingaleStep(2, 2, 0.5), 1)
+  assert.equal(nextMartingaleStep(3, 2, 0), 1)
 })
 
-test('Martingale respects the operator-selected number of levels', async () => {
+test('Martingale respects the configured number of Gales', async () => {
   const { nextMartingaleStep } = await import('./trading-guards.ts')
-  assert.equal(nextMartingaleStep(1, 1, -1), 1)
+  assert.equal(nextMartingaleStep(1, 0, -1), 1)
   assert.equal(nextMartingaleStep(2, 4, -1), 3)
 })
 
 test('Martingale win resets the next entry before a later loss', async () => {
   const { nextMartingaleStep } = await import('./trading-guards.ts')
   let step = 1
-  step = nextMartingaleStep(step, 3, 0.30)
+  step = nextMartingaleStep(step, 2, 0.30)
   assert.equal(step, 1)
-  step = nextMartingaleStep(step, 3, -0.77)
+  step = nextMartingaleStep(step, 2, -0.77)
   assert.equal(step, 2)
 })
