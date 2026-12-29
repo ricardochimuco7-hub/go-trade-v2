@@ -26,10 +26,12 @@ export function canProposeNextTrade(
 
 /**
  * Select the next Martingale level after a settled trade.
- * Wins (and break-even results) reset immediately; losses advance one level,
- * and a loss at the final configured level starts a new cycle at level one.
+ * maxSteps is the number of Gales, excluding the initial stake:
+ * maxSteps=2 therefore permits initial stake, Gale 1 and Gale 2.
+ * Wins (and break-even results) reset immediately; a loss at Gale 2
+ * starts a new cycle at the initial stake.
  */
 export function nextMartingaleStep(currentStep: number, maxSteps: number, result: number) {
-  const levels = Math.max(1, Math.floor(maxSteps))
-  return result >= 0 || currentStep >= levels ? 1 : Math.max(1, currentStep) + 1
+  const maxGales = Math.max(0, Math.floor(maxSteps))
+  return result >= 0 || currentStep > maxGales ? 1 : Math.max(1, currentStep) + 1
 }
