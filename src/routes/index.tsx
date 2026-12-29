@@ -81,9 +81,6 @@ function money(
 
 export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
-  const [minimumConfluence, setMinimumConfluence] = useState<4 | 5 | 6>(() => {
-    try { const value = Number(localStorage.getItem(userStorageKey('go-trade-v2.confluence-minimum')) || 4); return value === 5 || value === 6 ? value : 4 } catch { return 4 }
-  })
   const market = useMarket(selectedSymbol)
   const confluenceAnalysis = useMemo(() => analyzeConfluence(market.ticks), [market.ticks])
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
@@ -109,8 +106,8 @@ export function Dashboard() {
 
   useEffect(() => {
     if (market.historyReady && market.status === 'live') {
-      session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
-      aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+      session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
+      aiSession.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
     }
   }, [confluenceAnalysis, market.historyReady, market.status, minimumConfluence, aiTrade?.connection])
 
@@ -197,7 +194,7 @@ export function Dashboard() {
     aiSession.current = connection
     connection.updateAiSignal(latestAiSignal.current)
     if (market.historyReady && market.status === 'live') {
-      connection.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+      connection.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
     }
     return () => {
       connection.dispose()
@@ -533,14 +530,12 @@ export function Dashboard() {
               busy={busy}
               confluenceReady={market.historyReady && market.status === 'live'}
               confluenceAnalysis={confluenceAnalysis}
-              minimumConfluence={minimumConfluence}
-              onMinimumConfluenceChange={(value) => { setMinimumConfluence(value); try { localStorage.setItem(userStorageKey('go-trade-v2.confluence-minimum'), String(value)) } catch { /* best effort */ } }}
               onStart={(settings) => {
                 if (account?.account_type === 'real' && !window.confirm(
                   `CONFIRMAÇÃO DE OPERAÇÃO REAL — Robô Camila\n\nConta: ${account.account_id}\nStake inicial: ${settings.initial} ${account.currency}\nStake máxima: ${settings.maxStake} ${account.currency}\nTake Profit: ${settings.target} ${account.currency}\nStop Loss: ${settings.limit} ${account.currency}\n\nAs operações podem causar perdas reais. Confirmas iniciar esta sessão?`,
                 )) return
                 session.current?.start(settings)
-                if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), minimumConfluence)
+                if (market.historyReady && market.status === 'live') session.current?.updateConfluenceSignal(confluenceAnalysis, readConfluenceMode(), 4)
               }}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
@@ -698,8 +693,6 @@ function BotPanel({
   aiAuthorized = false,
   confluenceReady = false,
   confluenceAnalysis,
-  minimumConfluence = 4,
-  onMinimumConfluenceChange,
 }: {
   symbol: VolatilitySymbol
   account: Account | null
@@ -713,8 +706,6 @@ function BotPanel({
   aiAuthorized?: boolean
   confluenceReady?: boolean
   confluenceAnalysis?: import('../lib/confluence-strategy').ConfluenceAnalysis
-  minimumConfluence?: 4 | 5 | 6
-  onMinimumConfluenceChange?: (value: 4 | 5 | 6) => void
 }) {
   const locked = busy || trade?.mode === 'review'
   const [savedRisk] = useState(() => readRiskSettings())
@@ -844,16 +835,12 @@ function BotPanel({
             })}
           </div>
           <p className="field-hint">{enabledStrategies.length} estratégia(s) selecionada(s). Resultados por estratégia, calculados a partir de operações concluídas.</p>
-          {confluenceSelected && <div className="field-hint" style={{ display: 'grid', gap: '8px' }}>
-            <label htmlFor="confluence-minimum"><strong>Força mínima da confluência (2h–8h)</strong></label>
-            <select id="confluence-minimum" value={minimumConfluence} disabled={locked} onChange={(event) => onMinimumConfluenceChange?.(Number(event.target.value) as 4 | 5 | 6)}>
-              <option value={4}>4/6 — padrão (mais oportunidades)</option>
-              <option value={5}>5/6 — forte</option>
-              <option value={6}>6/6 — máxima</option>
-            </select>
-            <span>Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}. {confluenceAnalysis && confluenceAnalysis.digitAgreement >= minimumConfluence ? 'Força mínima atingida; a entrada também exige uma sequência ativa na mesma direção.' : `Aguardar pelo menos ${minimumConfluence}/6.`}</span>
-          </div>}
-          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional disponível em DEMO e REAL. Usa a força mínima selecionada e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
+          {confluenceSelected && <p className="field-hint">
+            Força mínima automática: 4/6. A Camila aceita confirmações 4/6, 5/6 e 6/6; abaixo de 4/6 não entra.
+            Confluência atual: {confluenceAnalysis?.digitAgreement ?? 0}/6{confluenceAnalysis?.dominantDigit !== null && confluenceAnalysis?.dominantDigit !== undefined ? ` no dígito ${confluenceAnalysis.dominantDigit}` : ''}.
+            {confluenceAnalysis && confluenceAnalysis.digitAgreement >= 4 ? ' Força válida; a entrada também exige uma sequência ativa na mesma direção.' : ' A aguardar confirmação de pelo menos 4/6.'}
+          </p>}
+          {confluenceSelected && <p className="field-hint">Confluência 2h-8h: filtro adicional disponível em DEMO e REAL. Usa força mínima automática de 4/6 e exige uma estratégia de sequência PAR/ÍMPAR ativa.</p>}
           {accountType === 'real' && <Alert icon={ShieldAlert}>Conta REAL selecionada. O início de cada sessão exige confirmação explícita; as operações podem causar perdas reais.</Alert>}
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
