@@ -127,6 +127,15 @@ export function hasFreshConfluenceConfirmation(
   return Boolean(signal && Number.isFinite(signal.epoch) && signal.epoch > lastConsumedEpoch)
 }
 
+// Confluence confirms market strength and freshness; the selected sequence
+// remains responsible for choosing PAR or ÍMPAR.
+export function hasFreshConfluenceConfirmation(
+  signal: { type: 'DIGITMATCH' | 'DIGITDIFF' | 'DIGITEVEN' | 'DIGITODD'; epoch: number } | null,
+  lastConsumedEpoch: number,
+) {
+  return Boolean(signal && Number.isFinite(signal.epoch) && signal.epoch > lastConsumedEpoch)
+}
+
 export function getConfluenceTradeSignal(
   analysis: ConfluenceAnalysis,
   mode: ConfluenceMode,
