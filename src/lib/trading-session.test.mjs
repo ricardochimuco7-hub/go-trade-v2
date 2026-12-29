@@ -52,7 +52,7 @@ const account = {
 const settings = {
   initial: 1,
   multiplier: 2,
-  maxSteps: 3,
+  maxSteps: 2,
   maxStake: 10,
   maxLosses: 3,
   target: 10,
@@ -319,7 +319,7 @@ test('robot: automatic recovery repeats the same parity signal for three total e
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 3, maxStake: 10, maxLosses: 5, recoveryMode: 'automatic',
+      ...settings, maxSteps: 2, maxStake: 10, maxLosses: 5, recoveryMode: 'automatic',
       strategies: [parityStrategy],
     })
     h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
@@ -365,7 +365,7 @@ test('robot: confirmed recovery waits for a fresh parity signal after each loss'
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 3, maxStake: 10, maxLosses: 5, recoveryMode: 'confirmed',
+      ...settings, maxSteps: 2, maxStake: 10, maxLosses: 5, recoveryMode: 'confirmed',
       strategies: [parityStrategy],
     })
     h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
@@ -420,7 +420,7 @@ test('robot: normal recovery advances Gale stake but waits for a fresh confluenc
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 3, maxStake: 10, maxLosses: 5, recoveryMode: 'normal',
+      ...settings, maxSteps: 2, maxStake: 10, maxLosses: 5, recoveryMode: 'normal',
       strategies: [parityStrategy],
     })
     h.socket.emit({ tick: { quote: 10.02, pip_size: 2 } })
@@ -475,7 +475,7 @@ test('robot: 3- and 4-tick rules can trigger sequential cycles in one uninterrup
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic', strategies,
+      ...settings, maxSteps: 2, maxStake: 10, recoveryMode: 'automatic', strategies,
     })
     h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
     await waitFor(() => h.socket.sent.filter((message) => 'proposal' in message).length === 1)
@@ -535,7 +535,7 @@ test('robot: automatic Martingale recovery keeps one confirmation through the ga
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 3, maxStake: 10, recoveryMode: 'automatic',
+      ...settings, maxSteps: 2, maxStake: 10, recoveryMode: 'automatic',
       strategies: [parityStrategy],
     })
     h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
@@ -667,7 +667,7 @@ test('robot: confluence loss limit ends only the recovery cycle and waits for fr
     h.socket.emit({ pip_size: 2, history: { times: [1], prices: [10.02] } })
     h.confirmConfluence('odd', 1)
     h.session.start({
-      ...settings, maxSteps: 5, maxLosses: 3, recoveryMode: 'automatic', strategies,
+      ...settings, maxSteps: 2, maxLosses: 3, recoveryMode: 'automatic', strategies,
     })
     h.socket.emit({ tick: { quote: 10.04, pip_size: 2 } })
     const proposalCount = () => h.socket.sent.filter((message) => 'proposal' in message).length
@@ -753,7 +753,7 @@ test('IA Híbrida: each 3/4 parity sequence requires matching AI projection and 
       })
       h.confirmConfluence(scenario.contract === 'DIGITODD' ? 'odd' : 'even', index + 1)
       h.session.updateAiSignal({ type: scenario.contract, epoch: 1_800_000_000 + index, symbol: 'R_100' })
-      h.session.startAI({ ...settings, type: scenario.contract, maxSteps: 3, recoveryMode: 'automatic' })
+      h.session.startAI({ ...settings, type: scenario.contract, maxSteps: 2, recoveryMode: 'automatic' })
       h.socket.emit({ tick: { quote: scenario.next, pip_size: 2 } })
       await waitFor(() => h.socket.sent.some(message => 'proposal' in message), 1000)
       assert.equal(lastRequestType(h.socket, 'proposal'), scenario.contract, scenario.label)
@@ -769,7 +769,7 @@ test('IA Híbrida: confluence that disagrees with the sequence blocks the propos
     h.socket.emit({ pip_size: 2, history: { times: [1, 2], prices: [10.02, 10.04] } })
     h.confirmConfluence('even', 1)
     h.session.updateAiSignal({ type: 'DIGITODD', epoch: 1_800_000_100, symbol: 'R_100' })
-    h.session.startAI({ ...settings, type: 'DIGITODD', maxSteps: 3, recoveryMode: 'automatic' })
+    h.session.startAI({ ...settings, type: 'DIGITODD', maxSteps: 2, recoveryMode: 'automatic' })
     h.socket.emit({ tick: { quote: 10.06, pip_size: 2 } })
     await new Promise(resolve => setTimeout(resolve, 50))
     assert.equal(h.socket.sent.filter(message => 'proposal' in message).length, 0)
