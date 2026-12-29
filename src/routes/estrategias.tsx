@@ -7,6 +7,7 @@ import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
+import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
@@ -23,6 +24,8 @@ function StrategiesPage() {
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
   const [minimumConfluence, setMinimumConfluence] = useState<ConfluenceMinimumStrength>(() => readConfluenceMinimumStrength())
+  const [parityConfluenceEnabled, setParityConfluenceEnabled] = useState(() => readParityConfluenceSettings().enabled)
+  const oldConfluenceEnabled = strategies.some((strategy) => (strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h') && strategy.enabled)
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
   const [length, setLength] = useState('5')
@@ -107,6 +110,30 @@ function StrategiesPage() {
               <option value={6}>6/6 — Confirmação máxima</option>
             </select>
             <p className="field-hint">A definição é guardada neste dispositivo e aplicada ao motor do robô.</p>
+          </div>
+          <div className="confluence-independent-controls" style={{ display: 'grid', gap: '0.8rem', margin: '0.75rem 0 1rem' }}>
+            <label className="strategy-select-item">
+              <input type="checkbox" checked={oldConfluenceEnabled} onChange={(event) => {
+                const next = strategies.map((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h' ? { ...item, enabled: event.target.checked } : item)
+                setStrategies(next)
+                saveStrategies(next)
+              }} />
+              <span className="strategy-select-copy">
+                <strong>Confluência atual (2h–8h)</strong>
+                <small>Filtro baseado nas seis janelas temporais. Pode funcionar sozinha ou em conjunto com a nova.</small>
+              </span>
+            </label>
+            <label className="strategy-select-item">
+              <input type="checkbox" checked={parityConfluenceEnabled} onChange={(event) => {
+                setParityConfluenceEnabled(event.target.checked)
+                saveParityConfluenceSettings({ enabled: event.target.checked })
+              }} />
+              <span className="strategy-select-copy">
+                <strong>Nova Confluência por ticks</strong>
+                <small>Seis critérios independentes: maioria nos últimos 1000, 500, 100 e 20 ticks; alternância rigorosa nos últimos 6; sequência contrária inferior a 6.</small>
+              </span>
+            </label>
+            <p className="field-hint">Com as duas ligadas, ambas têm de confirmar. A nova exige 4/6 critérios no gatilho de 3 ticks e 5/6 no gatilho de 4 ticks. As escolhas ficam guardadas neste dispositivo.</p>
           </div>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
