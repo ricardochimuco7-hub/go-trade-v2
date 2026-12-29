@@ -71,7 +71,7 @@ export function analyzeParityConfluence(
     last100: majorityMatches(last(100), targetParity),
     last20: majorityMatches(last(20), targetParity),
     alternating6,
-    opposingRunUnder6: parities.length > 0 && opposingRun < 6,
+    opposingRunUnder6: opposingRun > 0 && opposingRun < 6,
   }
   return {
     checks,
