@@ -46,7 +46,7 @@ import {
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, readRecoveryMode, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readStrategyPerformance, readRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, saveStrategies, type ConfluenceRecoveryModes, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode, readConfluenceMinimumStrength } from '../lib/confluence-strategy'
 
@@ -721,6 +721,7 @@ function BotPanel({
   const [limit, setLimit] = useState(savedRisk.limit)
   const [activeField, setActiveField] = useState<string | null>(null)
   const [strategies, setStrategies] = useState<ParityStrategy[]>(() => readStrategies())
+  const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
   const enabledStrategies = strategies.filter((strategy) => strategy.enabled)
   useEffect(() => {
     saveRiskSettings({ ...savedRisk, initial, multiplier, maxSteps, maxStake, maxLosses, target, limit })
@@ -736,6 +737,7 @@ function BotPanel({
     type: 'AUTO' as const,
     strategies: enabledStrategies,
     recoveryMode: readRecoveryMode(),
+    confluenceRecoveryModes,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -815,6 +817,22 @@ function BotPanel({
         {!aiMode && <fieldset className="strategy strategy-selector" disabled={locked}>
           <legend>Estratégias ativas no robô</legend>
           <p className="field-hint">Escolhe uma estratégia isolada ou combina várias. O robô só executa as regras selecionadas.</p>
+          <div className="confluence-mode-controls" aria-label="Modo de recuperação de cada Confluência" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.55rem', margin: '0.65rem 0 0.8rem' }}>
+            <label className="field confluence-mode-item">
+              <span>Confluência 2h–8h · recuperação</span>
+              <select value={confluenceRecoveryModes.legacy} onChange={(event) => { const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
+                <option value="normal">Normal — aguardar cada confirmação</option>
+                <option value="recovery">Automático — avançar após perda</option>
+              </select>
+            </label>
+            <label className="field confluence-mode-item">
+              <span>Confluência por ticks · recuperação</span>
+              <select value={confluenceRecoveryModes.ticks} onChange={(event) => { const next = { ...confluenceRecoveryModes, ticks: event.target.value as ConfluenceRecoveryModes['ticks'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}>
+                <option value="normal">Normal — aguardar cada confirmação</option>
+                <option value="recovery">Automático — avançar após perda</option>
+              </select>
+            </label>
+          </div>
           <div className="strategy-select-list">
             {strategies.map((strategy) => {
               const performance = readStrategyPerformance(accountType, strategy.id)
