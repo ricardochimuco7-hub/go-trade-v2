@@ -32,7 +32,7 @@ function HistoryPage() {
   return <>
     <header className="site-header"><div className="shell header-row">
       <Link className="brand" to="/"><span className="brand-icon"><BrandMark /></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
-      <nav aria-label="Navegação principal"><a href="/#painel">Painel</a><a href="/negociar">Negociar</a><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico" className="nav-current">Histórico</Link><Link to="/configuracoes">Configurações</Link></nav>
+      <nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/negociar">Negociar</Link><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico" className="nav-current">Histórico</Link><Link to="/configuracoes">Configurações</Link></nav>
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16}/> Painel</Link>
     </div></header>
     <main className="shell dashboard section-page">
