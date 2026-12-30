@@ -1,6 +1,5 @@
 // OAuth client ID is public configuration; PKCE does not use a client secret.
-export const CLIENT_ID =
-  import.meta.env?.VITE_DERIV_CLIENT_ID || '35jYO9I2Yt0kuimOAGbC8'
+export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
 const PRODUCTION_REDIRECT_URI = 'https://gotrade.ricardochimuco7.workers.dev'
 
 export function getRedirectUri(origin?: string) {
@@ -125,6 +124,7 @@ export async function restoreSession(): Promise<Session | null> {
   const code = callbackParams('code')
   const state = callbackParams('state')
   const error = callbackParams('error')
+  const errorDescription = callbackParams('error_description')
   const isCallback = Boolean(code || state || error)
 
   if (!isCallback) {
@@ -173,7 +173,8 @@ export async function restoreSession(): Promise<Session | null> {
     throw new Error('A aplicação OAuth da Deriv precisa permitir os âmbitos trade e account_manage. Ative essas permissões no painel de programador da Deriv e tente novamente.')
   }
   if (error || !code || !attempt.verifier || !attempt.redirectUri) {
-    throw new Error('A Deriv não concluiu a autorização. Entre novamente.')
+    const detail = errorDescription?.replace(/[<>]/g, '').slice(0, 240)
+    throw new Error(detail ? `A Deriv recusou a autorização (${error}): ${detail}` : 'A Deriv não concluiu a autorização. Entre novamente.')
   }
 
   const response = await fetch('/api/deriv-token', {
@@ -190,9 +191,11 @@ export async function restoreSession(): Promise<Session | null> {
     access_token?: string
     expires_in?: number
     error?: string
+    error_description?: string
   }
   if (!response.ok || !token.access_token || !token.expires_in) {
-    throw new Error(token.error || 'Não foi possível iniciar a sessão na Deriv. Entre novamente.')
+    const detail = [token.error, token.error_description].filter(Boolean).join(': ').replace(/[<>]/g, '').slice(0, 240)
+    throw new Error(detail || 'Não foi possível iniciar a sessão na Deriv. Entre novamente.')
   }
 
   const session = {
