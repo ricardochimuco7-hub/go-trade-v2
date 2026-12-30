@@ -83,8 +83,8 @@ export function send(socket: WebSocket, message: Record<string, unknown>) {
 function randomString(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\\+/g, '-')
-    .replace(/\\//g, '_')
-    .replace(/=+$/, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
 }
 
 export async function signIn() {
