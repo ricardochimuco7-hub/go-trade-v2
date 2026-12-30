@@ -119,11 +119,15 @@ export async function signIn() {
 
 export async function restoreSession(): Promise<Session | null> {
   const url = new URL(window.location.href)
-  if (
-    !url.searchParams.has('code') &&
-    !url.searchParams.has('error') &&
-    !url.searchParams.has('state')
-  ) {
+  const query = url.searchParams
+  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
+  const callbackParams = (name: string) => query.get(name) ?? fragment.get(name)
+  const code = callbackParams('code')
+  const state = callbackParams('state')
+  const error = callbackParams('error')
+  const isCallback = Boolean(code || state || error)
+
+  if (!isCallback) {
     const stored = sessionStorage.getItem(SESSION)
     const session: Session | null = stored ? JSON.parse(stored) : null
     if (session?.access_token && session.expiresAt > Date.now()) return session
@@ -132,54 +136,43 @@ export async function restoreSession(): Promise<Session | null> {
     return null
   }
 
-  const { searchParams } = url
-  const code = searchParams.get('code')
-  const state = searchParams.get('state')
-  const error = searchParams.get('error')
-  for (const name of [
-    'code',
-    'state',
-    'error',
-    'error_description',
-    'error_uri',
-    'iss',
-  ]) {
-    searchParams.delete(name)
+  // Read the OAuth response before cleaning the URL. Some Android browser
+  // hand-offs preserve callback parameters in the fragment instead of query.
+  for (const name of ['code', 'state', 'error', 'error_description', 'error_uri', 'iss']) {
+    query.delete(name)
+    fragment.delete(name)
   }
+  const cleanHash = fragment.toString()
   window.history.replaceState(
     window.history.state,
     '',
-    url.pathname + url.search + url.hash,
+    url.pathname + (query.size ? `?${query.toString()}` : '') + (cleanHash ? `#${cleanHash}` : ''),
   )
 
   const stored = sessionStorage.getItem(PKCE) ?? localStorage.getItem(PKCE)
-  const attempt: { state: string; verifier: string; redirectUri?: string; createdAt?: number } | null = stored
-    ? JSON.parse(stored)
-    : null
-  const attemptIsFresh = !attempt?.createdAt || Date.now() - attempt.createdAt < 15 * 60 * 1000
+  let attempt: { state: string; verifier: string; redirectUri?: string; createdAt?: number } | null = null
+  try {
+    attempt = stored ? JSON.parse(stored) : null
+  } catch {
+    sessionStorage.removeItem(PKCE)
+    localStorage.removeItem(PKCE)
+  }
+  const attemptIsFresh = Boolean(attempt?.createdAt && Date.now() - attempt.createdAt < 15 * 60 * 1000)
   if (!attemptIsFresh) {
     sessionStorage.removeItem(PKCE)
     localStorage.removeItem(PKCE)
-    throw new Error('A autorização expirou. Clica novamente em Entrar com a Deriv.')
+    throw new Error('A autorização expirou ou foi perdida. Clica novamente em Entrar com a Deriv.')
   }
-  if (
-    error === 'access_denied' &&
-    attempt &&
-    (!state || state === attempt.state)
-  ) {
+  if (error === 'access_denied' && attempt && (!state || state === attempt.state)) {
     throw new Error('A autorização na Deriv foi cancelada.')
   }
   if (!attempt?.state || !state || attempt.state !== state) {
-    throw new Error(
-      'Não foi possível validar o retorno da Deriv. Mantém a mesma conta e tenta novamente.',
-    )
+    throw new Error('Não foi possível validar o retorno da Deriv. Inicia novamente a ligação.')
   }
   if (error === 'invalid_scope') {
-    throw new Error(
-      'A aplicação OAuth da Deriv precisa permitir os âmbitos trade e account_manage. Ative essas permissões no painel de programador da Deriv e tente novamente.',
-    )
+    throw new Error('A aplicação OAuth da Deriv precisa permitir os âmbitos trade e account_manage. Ative essas permissões no painel de programador da Deriv e tente novamente.')
   }
-  if (error || !code || !attempt.verifier) {
+  if (error || !code || !attempt.verifier || !attempt.redirectUri) {
     throw new Error('A Deriv não concluiu a autorização. Entre novamente.')
   }
 
@@ -189,7 +182,7 @@ export async function restoreSession(): Promise<Session | null> {
     body: JSON.stringify({
       code,
       verifier: attempt.verifier,
-      redirectUri: attempt.redirectUri ?? getRedirectUri(),
+      redirectUri: attempt.redirectUri,
     }),
     signal: AbortSignal.timeout(20_000),
   })
@@ -199,10 +192,7 @@ export async function restoreSession(): Promise<Session | null> {
     error?: string
   }
   if (!response.ok || !token.access_token || !token.expires_in) {
-    throw new Error(
-      token.error ||
-        'Não foi possível iniciar a sessão na Deriv. Entre novamente.',
-    )
+    throw new Error(token.error || 'Não foi possível iniciar a sessão na Deriv. Entre novamente.')
   }
 
   const session = {
