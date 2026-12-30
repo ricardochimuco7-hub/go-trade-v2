@@ -12,6 +12,6 @@ This repository is the Portuguese, dark-theme, mobile-first Go Trade V2 Deriv tr
 - Demo is the default account. Never silently switch to a real account or start real-money trading.
 - Demo Options account creation may be requested after login only if the Deriv account list contains no active demo account. Real-account creation must remain behind an explicit confirmation and Deriv eligibility checks.
 - Never log access tokens, PKCE verifiers, OTPs, or account secrets.
-- The OAuth application must allow `trade` and `account_manage`; the redirect URI must exactly match `https://go-trade-landing.netlify.app`.
+- The OAuth application must allow `trade` and `account_manage`; the redirect URI must exactly match `https://gotrade.ricardochimuco7.workers.dev`.
 - Keep the markup disclaimer conditional unless the 1.5% rate is confirmed in the registered Deriv application settings.
 - Use Node.js 24 and pnpm. Run `pnpm typecheck` and `pnpm build` before deployment.
