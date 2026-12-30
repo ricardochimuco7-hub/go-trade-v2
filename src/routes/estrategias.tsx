@@ -1,13 +1,12 @@
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2, FlaskConical } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
-import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
+import { analyzeConfluence } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, type ConfluenceRecoveryModes, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
 import { readStrategyContractPerformance, readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
-import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 
@@ -24,8 +23,6 @@ function StrategiesPage() {
   const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
   const market = useMarket(readDefaultMarket())
   const confluence = analyzeConfluence(market.ticks)
-  const [minimumConfluence, setMinimumConfluence] = useState<ConfluenceMinimumStrength>(() => readConfluenceMinimumStrength())
-  const [parityConfluenceEnabled, setParityConfluenceEnabled] = useState(() => readParityConfluenceSettings().enabled)
   const oldConfluenceEnabled = strategies.some((strategy) => (strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h') && strategy.enabled)
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
@@ -96,49 +93,20 @@ function StrategiesPage() {
           </div>
           
           
-          <div className="field" style={{ maxWidth: '18rem', margin: '0.75rem 0 1rem' }}>
-            <label htmlFor="confluence-minimum">Força mínima da Confluência</label>
-            <select id="confluence-minimum" value={minimumConfluence} onChange={(event) => {
-              const value = Number(event.target.value)
-              if (value === 4 || value === 5 || value === 6) {
-                const next = value as ConfluenceMinimumStrength
-                setMinimumConfluence(next)
-                saveConfluenceMinimumStrength(next)
-              }
-            }}>
-              <option value={4}>4/6 — Padrão (mais permissivo)</option>
-              <option value={5}>5/6 — Confirmação reforçada</option>
-              <option value={6}>6/6 — Confirmação máxima</option>
-            </select>
-            <p className="field-hint">A definição é guardada neste dispositivo e aplicada ao motor do robô.</p>
-          </div>
-          <div className="confluence-independent-controls" style={{ display: 'grid', gap: '0.8rem', margin: '0.75rem 0 1rem' }}>
-            <label className="strategy-select-item">
-              <input type="checkbox" checked={oldConfluenceEnabled} onChange={(event) => {
-                const next = strategies.map((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h' ? { ...item, enabled: event.target.checked } : item)
-                setStrategies(next)
-                saveStrategies(next)
-              }} />
-              <span className="strategy-select-copy">
-                <strong>Confluência atual (2h–8h)</strong>
-                <small>Filtro baseado nas seis janelas temporais. Pode funcionar sozinha ou em conjunto com a nova.</small>
-              </span>
-            </label>
-            <label className="strategy-select-item">
-              <input type="checkbox" checked={parityConfluenceEnabled} onChange={(event) => {
-                setParityConfluenceEnabled(event.target.checked)
-                saveParityConfluenceSettings({ enabled: event.target.checked })
-              }} />
-              <span className="strategy-select-copy">
-                <strong>Nova Confluência por ticks</strong>
-                <small>Seis critérios independentes: maioria nos últimos 1000, 500, 100 e 20 ticks; alternância rigorosa nos últimos 6; sequência contrária inferior a 6.</small>
-              </span>
-            </label>
-            <p className="field-hint">Com as duas ligadas, ambas têm de confirmar. A nova exige 4/6 critérios no gatilho de 3 ticks e 5/6 no gatilho de 4 ticks. As escolhas ficam guardadas neste dispositivo.</p>
-          </div>
+          <label className="strategy-select-item" style={{ display: 'flex', gap: '0.7rem', margin: '0.75rem 0 1rem' }}>
+            <input type="checkbox" checked={oldConfluenceEnabled} onChange={(event) => {
+              const next = strategies.map((item) => item.kind === 'confluence' || item.id === 'confluence-2h-8h' ? { ...item, enabled: event.target.checked } : item)
+              setStrategies(next)
+              saveStrategies(next)
+            }} />
+            <span className="strategy-select-copy">
+              <strong>Ativar Confluência 2h–8h</strong>
+              <small>Filtro baseado nas seis janelas temporais.</small>
+            </span>
+          </label>
           <div className="panel-heading">
             <div><h3>Confluência atual</h3><p className="field-hint">{!market.historyReady ? 'A carregar o histórico completo das últimas 8 horas.' : confluence.dominantDigit !== null ? 'Dígito ' + confluence.dominantDigit + ' dominante em ' + confluence.digitAgreement + '/6 janelas' : 'Sem confluência. Aguardar.'}</p></div>
-            <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= (minimumConfluence))) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : confluence.dominantDigit !== null && confluence.digitAgreement >= minimumConfluence ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
+            <strong style={{ color: (market.historyReady && (confluence.dominantDigit !== null && confluence.digitAgreement >= 4)) ? 'var(--accent)' : 'var(--muted)' }}>{!market.historyReady ? 'A CARREGAR' : confluence.dominantDigit !== null && confluence.digitAgreement >= 4 ? 'SINAL DISPONÍVEL' : 'SEM SINAL'}</strong>
           </div>
           <div className="trade-table">
             <table>
@@ -160,9 +128,16 @@ function StrategiesPage() {
           <div className="panel-heading">
             <div className="panel-title"><span className="icon-box"><Layers3 size={18} /></span><div><h2 id="recovery-mode-heading">Recuperação por Confluência</h2><p>Cada filtro guarda o seu próprio modelo. As opções também aparecem no painel principal.</p></div></div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.7rem' }}>
-            <label className="field"><span>Confluência 2h–8h</span><select value={confluenceRecoveryModes.legacy} onChange={(event) => { const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}><option value="normal">Normal — confirmar cada Gale</option><option value="recovery">Automático — recuperar após a perda</option></select></label>
-            <label className="field"><span>Confluência por ticks</span><select value={confluenceRecoveryModes.ticks} onChange={(event) => { const next = { ...confluenceRecoveryModes, ticks: event.target.value as ConfluenceRecoveryModes['ticks'] }; setConfluenceRecoveryModes(next); saveConfluenceRecoveryModes(next) }}><option value="normal">Normal — confirmar cada Gale</option><option value="recovery">Automático — recuperar após a perda</option></select></label>
+          <div className="field">
+            <label htmlFor="legacy-recovery-mode">Confluência 2h–8h</label>
+            <select id="legacy-recovery-mode" value={confluenceRecoveryModes.legacy} onChange={(event) => {
+              const next = { ...confluenceRecoveryModes, legacy: event.target.value as ConfluenceRecoveryModes['legacy'] }
+              setConfluenceRecoveryModes(next)
+              saveConfluenceRecoveryModes(next)
+            }}>
+              <option value="normal">Normal — confirmar cada Gale</option>
+              <option value="recovery">Automático — recuperar após a perda</option>
+            </select>
           </div>
           <div className="field" style={{ marginTop: '0.7rem' }}><label htmlFor="recovery-mode-select">Modo padrão das restantes estratégias</label><select id="recovery-mode-select" value={recoveryMode} onChange={(event) => { const mode = event.target.value as RecoveryMode; setRecoveryMode(mode); saveRecoveryMode(mode) }}><option value="normal">Normal — aguardar nova confirmação</option><option value="recovery">Automático — avançar após perda</option></select></div>
           <p className="field-hint" style={{ marginTop: '0.75rem' }}>No modo normal, cada Gale exige um novo sinal confirmado. No automático, após uma perda, a próxima tentativa de recuperação avança sem esperar por outro sinal. Os dois modelos respeitam os dois Gales e o reinício da stake inicial.</p>
@@ -243,7 +218,6 @@ function StrategiesPage() {
         </aside>
 
         <div className="strategy-page-actions">
-          <Link className="button button-outline" to="/backtest"><FlaskConical size={16} aria-hidden="true" /> Laboratório de backtest</Link>
           <Link className="button button-outline" to="/"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao painel</Link>
           <Link className="button button-primary" to="/">Abrir negociação <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
