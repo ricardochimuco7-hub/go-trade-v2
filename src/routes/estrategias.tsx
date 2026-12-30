@@ -1,6 +1,6 @@
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2, FlaskConical } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
