@@ -21,12 +21,12 @@ Abra http://localhost:3000. O login OAuth de produção exige que a URI `https:/
 4. O Go Trade consulta primeiro as contas Options existentes. A Deriv normalmente já fornece uma conta demo padrão. Só se não existir uma demo ativa, o Go Trade solicita a criação de uma conta demo USD, grupo `row`.
 5. A conta real nunca é criada silenciosamente: o utilizador tem de carregar em **Solicitar conta real**, confirmar a ação e cumprir a elegibilidade/verificação exigida pela Deriv. A criação não inicia operações.
 
-## Publicação no Netlify
+## Publicação
 
-- Ligue o repositório Git do projeto ao site Netlify existente; este projeto usa TanStack Start e inclui uma rota server-side para trocar o código OAuth.
-- Mantenha o domínio `go-trade-landing.netlify.app` e a Redirect URI OAuth exatamente iguais.
-- `netlify.toml` configura Node.js 24 e o comando `vite build`.
-- Depois da publicação, teste login, criação/seleção demo, seleção manual real, desconexão, reconexão e o bot primeiro em demo.
+- O endereço oficial de produção é `https://gotrade.ricardochimuco7.workers.dev`.
+- A branch `main` contém a aplicação e validação de build/typecheck via GitHub Actions.
+- A configuração de publicação do Worker deve ser mantida no ambiente Cloudflare. A presença de um commit no GitHub, por si só, não confirma que o Worker foi atualizado.
+- Depois de publicar, teste login, criação/seleção demo, seleção manual real, desconexão, reconexão e o bot primeiro em demo.
 
 ## Segurança e risco
 
