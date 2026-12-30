@@ -205,11 +205,19 @@ export function Dashboard() {
   }, [activeMode, account, token, selectedSymbol, minimumConfluence])
 
   async function enter() {
+    if (checkingLogin) return
     setAuthError('')
     setCheckingLogin(true)
+    // If the external OAuth redirect is blocked by the in-app browser,
+    // release the button instead of leaving it stuck on "Conectando…".
+    const redirectTimeout = window.setTimeout(() => {
+      setCheckingLogin(false)
+      setAuthError('A página de autorização da Deriv não abriu. Verifique se o endereço desta plataforma está registado como Redirect URL na aplicação Deriv e tente novamente.')
+    }, 10000)
     try {
       await signIn()
     } catch (error) {
+      window.clearTimeout(redirectTimeout)
       setAuthError(errorText(error, 'Não foi possível abrir o login da Deriv.'))
       setCheckingLogin(false)
     }
