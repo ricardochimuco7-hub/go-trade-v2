@@ -13,7 +13,13 @@ export const Route = createFileRoute('/api/deriv-token')({
     handlers: {
       POST: async ({ request }) => {
         const redirectUri = getRedirectUri(new URL(request.url).origin)
-        if (request.headers.get('Origin') !== redirectUri) {
+        const requestOrigin = new URL(request.url).origin
+        const origin = request.headers.get('Origin')
+        // The browser POST must be same-origin with the Worker URL. The OAuth
+        // redirect URI can still be the canonical production URL when a
+        // workers.dev alias is used; comparing Origin to redirectUri rejects
+        // that valid callback path on Android and preview aliases.
+        if (origin !== requestOrigin) {
           return json({ error: 'Origem de autorização inválida.' }, 403)
         }
         if (
@@ -57,8 +63,16 @@ export const Route = createFileRoute('/api/deriv-token')({
             signal: AbortSignal.timeout(10_000),
           })
           if (!response.ok) {
+            const failure = (await response.json().catch(() => null)) as {
+              error?: unknown
+              error_description?: unknown
+            } | null
+            const code = typeof failure?.error === 'string' ? failure.error.slice(0, 80) : 'oauth_exchange_failed'
+            const description = typeof failure?.error_description === 'string'
+              ? failure.error_description.replace(/[<>]/g, '').slice(0, 240)
+              : 'A Deriv recusou a troca do código. Confirme o Client ID e o Redirect URL registado.'
             return json(
-              { error: 'A Deriv recusou a autorização. Entre novamente.' },
+              { error: code, error_description: description },
               response.status >= 500 ? 502 : 400,
             )
           }
