@@ -82,8 +82,8 @@ export function send(socket: WebSocket, message: Record<string, unknown>) {
 
 function randomString(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
+    .replace(/\\+/g, '-')
+    .replace(/\\//g, '_')
     .replace(/=+$/, '')
 }
 
@@ -137,8 +137,6 @@ export async function restoreSession(): Promise<Session | null> {
       localStorage.removeItem(SESSION)
     }
     if (session?.access_token && session.expiresAt > Date.now()) {
-      // Keep both stores in sync so Android OAuth tab hand-offs can recover
-      // the same authorized session in the tab the user returns to.
       sessionStorage.setItem(SESSION, JSON.stringify(session))
       localStorage.setItem(SESSION, JSON.stringify(session))
       return session
@@ -149,8 +147,6 @@ export async function restoreSession(): Promise<Session | null> {
     return null
   }
 
-  // Read the OAuth response before cleaning the URL. Some Android browser
-  // hand-offs preserve callback parameters in the fragment instead of query.
   for (const name of ['code', 'state', 'error', 'error_description', 'error_uri', 'iss']) {
     query.delete(name)
     fragment.delete(name)
@@ -162,9 +158,6 @@ export async function restoreSession(): Promise<Session | null> {
     url.pathname + (query.size ? `?${query.toString()}` : '') + (cleanHash ? `#${cleanHash}` : ''),
   )
 
-  // Android can retain an older sessionStorage value when OAuth returns
-  // through another tab. Test both copies and select only the attempt whose
-  // state matches this callback; never let a stale tab shadow the new PKCE.
   const candidates = [sessionStorage.getItem(PKCE), localStorage.getItem(PKCE)]
   let attempt: { state: string; verifier: string; redirectUri?: string; createdAt?: number } | null = null
   for (const stored of candidates) {
@@ -172,15 +165,17 @@ export async function restoreSession(): Promise<Session | null> {
     try {
       const candidate: { state?: string; verifier?: string; redirectUri?: string; createdAt?: number } = JSON.parse(stored)
       if (
-        candidate?.state &&
-        candidate.state === state &&
-        candidate.verifier &&
-        candidate.redirectUri &&
-        candidate.createdAt &&
+        candidate?.state && candidate.state === state && candidate.verifier &&
+        candidate.redirectUri && candidate.createdAt &&
         Date.now() - candidate.createdAt >= 0 &&
         Date.now() - candidate.createdAt < 15 * 60 * 1000
       ) {
-        attempt = candidate
+        attempt = {
+          state: candidate.state,
+          verifier: candidate.verifier,
+          redirectUri: candidate.redirectUri,
+          createdAt: candidate.createdAt,
+        }
         break
       }
     } catch {
@@ -192,10 +187,8 @@ export async function restoreSession(): Promise<Session | null> {
     localStorage.removeItem(PKCE)
     throw new Error('A autorização voltou, mas o pedido PKCE correspondente não foi encontrado. Fecha os separadores antigos da Go Trade e inicia uma nova ligação.')
   }
-  if (error === 'access_denied' && attempt && (!state || state === attempt.state)) {
-    throw new Error('A autorização na Deriv foi cancelada.')
-  }
-  if (!attempt?.state || !state || attempt.state !== state) {
+  if (error === 'access_denied') throw new Error('A autorização na Deriv foi cancelada.')
+  if (!attempt.state || !state || attempt.state !== state) {
     throw new Error('Não foi possível validar o retorno da Deriv. Inicia novamente a ligação.')
   }
   if (error === 'invalid_scope') {
@@ -209,11 +202,7 @@ export async function restoreSession(): Promise<Session | null> {
   const response = await fetch('/api/deriv-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      code,
-      verifier: attempt.verifier,
-      redirectUri: attempt.redirectUri,
-    }),
+    body: JSON.stringify({ code, verifier: attempt.verifier, redirectUri: attempt.redirectUri }),
     signal: AbortSignal.timeout(20_000),
   })
   const token = (await response.json()) as {
@@ -227,10 +216,7 @@ export async function restoreSession(): Promise<Session | null> {
     throw new Error(detail || 'Não foi possível iniciar a sessão na Deriv. Entre novamente.')
   }
 
-  const session = {
-    access_token: token.access_token,
-    expiresAt: Date.now() + token.expires_in * 1000,
-  }
+  const session = { access_token: token.access_token, expiresAt: Date.now() + token.expires_in * 1000 }
   sessionStorage.setItem(SESSION, JSON.stringify(session))
   localStorage.setItem(SESSION, JSON.stringify(session))
   sessionStorage.removeItem(PKCE)
@@ -254,155 +240,55 @@ export class DerivHttpError extends Error {
   }
 }
 
-async function accountRequest<T>(
-  path: string,
-  token: string,
-  method: 'GET' | 'POST',
-  signal: AbortSignal,
-) {
+async function accountRequest<T>(path: string, token: string, method: 'GET' | 'POST', signal: AbortSignal) {
   const response = await fetch(`${ACCOUNTS_URL}${path}`, {
     method,
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   })
-  if (response.status === 401)
-    throw new DerivHttpError(
-      401,
-      'A sessão da Deriv expirou. Saia e entre novamente.',
-    )
-  if (response.status === 403)
-    throw new DerivHttpError(
-      403,
-      'A Deriv não autorizou operações nesta sessão. Verifique o acesso de negociação da conta.',
-    )
-  if (!response.ok)
-    throw new DerivHttpError(
-      response.status,
-      method === 'GET'
-        ? 'Não foi possível carregar as contas da Deriv.'
-        : 'Não foi possível conectar a conta de negociação da Deriv.',
-    )
+  if (response.status === 401) throw new DerivHttpError(401, 'A sessão da Deriv expirou. Saia e entre novamente.')
+  if (response.status === 403) throw new DerivHttpError(403, 'A Deriv não autorizou operações nesta sessão. Verifique o acesso de negociação da conta.')
+  if (!response.ok) throw new DerivHttpError(response.status, method === 'GET' ? 'Não foi possível carregar as contas da Deriv.' : 'Não foi possível conectar a conta de negociação da Deriv.')
   return ((await response.json()) as { data?: T }).data
 }
 
-export async function getAccounts(
-  token: string,
-  signal: AbortSignal,
-): Promise<Account[]> {
-  // The Options API may serialize balances as numbers or numeric strings.
-  // Normalize them before validating so valid DOT accounts are not discarded.
-  const payload = await accountRequest<
-    Array<Partial<Account> & { status?: string }> |
-    (Partial<Account> & { status?: string })
-  >('', token, 'GET', signal)
+export async function getAccounts(token: string, signal: AbortSignal): Promise<Account[]> {
+  const payload = await accountRequest<Array<Partial<Account> & { status?: string }> | (Partial<Account> & { status?: string })>('', token, 'GET', signal)
   const rows = Array.isArray(payload) ? payload : payload ? [payload] : []
   return rows.flatMap((item) => {
     const balance = Number(item.balance)
     const accountId = item.account_id
     const currency = item.currency
     const accountType = item.account_type
-    if (
-      item.status !== 'active' ||
-      (accountType !== 'demo' && accountType !== 'real') ||
-      typeof accountId !== 'string' ||
-      !accountId.trim() ||
-      typeof currency !== 'string' ||
-      !/^[a-z0-9]{2,20}$/i.test(currency) ||
-      !Number.isFinite(balance)
-    ) return []
-    return [{
-      account_id: accountId,
-      account_type: accountType,
-      balance,
-      currency,
-    }]
+    if (item.status !== 'active' || (accountType !== 'demo' && accountType !== 'real') || typeof accountId !== 'string' || !accountId.trim() || typeof currency !== 'string' || !/^[a-z0-9]{2,20}$/i.test(currency) || !Number.isFinite(balance)) return []
+    return [{ account_id: accountId, account_type: accountType, balance, currency }]
   })
 }
 
-async function createOptionsAccount(
-  token: string,
-  accountType: 'demo' | 'real',
-  signal: AbortSignal,
-): Promise<void> {
+async function createOptionsAccount(token: string, accountType: 'demo' | 'real', signal: AbortSignal): Promise<void> {
   const response = await fetch(ACCOUNTS_URL, {
     method: 'POST',
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     cache: 'no-store',
-    body: JSON.stringify({
-      currency: 'USD',
-      group: 'row',
-      account_type: accountType,
-    }),
+    body: JSON.stringify({ currency: 'USD', group: 'row', account_type: accountType }),
   })
-
-  if (response.status === 401) {
-    throw new DerivHttpError(
-      401,
-      'A sessão da Deriv expirou. Saia e entre novamente.',
-    )
-  }
-  if (response.status === 403) {
-    throw new DerivHttpError(
-      403,
-      'A Deriv não autorizou a criação desta conta. Confirme se a aplicação Go Trade tem a permissão account_manage ativa.',
-    )
-  }
-  if (!response.ok) {
-    throw new DerivHttpError(
-      response.status,
-      accountType === 'demo'
-        ? 'A Deriv não conseguiu criar a conta demo automaticamente. Tente novamente ou contacte o suporte Deriv.'
-        : 'A Deriv não autorizou a criação da conta real. Verifique a elegibilidade, a verificação de identidade e os requisitos da sua conta.',
-    )
-  }
-
+  if (response.status === 401) throw new DerivHttpError(401, 'A sessão da Deriv expirou. Saia e entre novamente.')
+  if (response.status === 403) throw new DerivHttpError(403, 'A Deriv não autorizou a criação desta conta. Confirme se a aplicação Go Trade tem a permissão account_manage ativa.')
+  if (!response.ok) throw new DerivHttpError(response.status, accountType === 'demo' ? 'A Deriv não conseguiu criar a conta demo automaticamente. Tente novamente ou contacte o suporte Deriv.' : 'A Deriv não autorizou a criação da conta real. Verifique a elegibilidade, a verificação de identidade e os requisitos da sua conta.')
   const payload = (await response.json()) as { data?: unknown }
   const created = Array.isArray(payload.data) ? payload.data[0] : payload.data
-  if (
-    !created ||
-    typeof created !== 'object' ||
-    !('account_id' in created) ||
-    typeof created.account_id !== 'string'
-  ) {
-    throw new Error('A Deriv respondeu sem confirmar a criação da conta.')
-  }
+  if (!created || typeof created !== 'object' || !('account_id' in created) || typeof created.account_id !== 'string') throw new Error('A Deriv respondeu sem confirmar a criação da conta.')
 }
 
-export function createDemoAccount(token: string, signal: AbortSignal) {
-  return createOptionsAccount(token, 'demo', signal)
-}
+export function createDemoAccount(token: string, signal: AbortSignal) { return createOptionsAccount(token, 'demo', signal) }
+export function createRealAccount(token: string, signal: AbortSignal) { return createOptionsAccount(token, 'real', signal) }
 
-export function createRealAccount(token: string, signal: AbortSignal) {
-  return createOptionsAccount(token, 'real', signal)
-}
-
-export async function getTradingUrl(
-  account: Account,
-  token: string,
-  signal: AbortSignal,
-) {
-  const data = await accountRequest<{ url?: string }>(
-    `/${encodeURIComponent(account.account_id)}/otp`,
-    token,
-    'POST',
-    signal,
-  )
+export async function getTradingUrl(account: Account, token: string, signal: AbortSignal) {
+  const data = await accountRequest<{ url?: string }>(`/${encodeURIComponent(account.account_id)}/otp`, token, 'POST', signal)
   const address = data?.url
   const url = address && URL.canParse(address) ? new URL(address) : null
-  if (
-    url?.origin !== 'wss://api.derivws.com' ||
-    url.pathname !== `/trading/v1/options/ws/${account.account_type}` ||
-    !url.searchParams.get('otp')
-  ) {
-    throw new DerivHttpError(
-      422,
-      'A Deriv retornou uma conexão inválida para esta conta.',
-    )
-  }
+  if (url?.origin !== 'wss://api.derivws.com' || url.pathname !== `/trading/v1/options/ws/${account.account_type}` || !url.searchParams.get('otp')) throw new DerivHttpError(422, 'A Deriv retornou uma conexão inválida para esta conta.')
   return url.href
 }
