@@ -1,6 +1,6 @@
-import type { Tick } from './deriv'
-import type { ParityStrategy } from './strategy-config'
-import { backtestStrategies, type BacktestResult } from './strategy-backtest'
+import type { Tick } from './deriv.ts'
+import type { ParityStrategy } from './strategy-config.ts'
+import { backtestStrategies, type BacktestResult } from './strategy-backtest.ts'
 
 export type OptimizerFilter = 'none' | 'legacy' | 'ticks' | 'both'
 export type OptimizerCandidate = {
