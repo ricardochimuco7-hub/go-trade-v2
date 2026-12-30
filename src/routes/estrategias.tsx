@@ -1,6 +1,6 @@
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2, FlaskConical } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
@@ -243,6 +243,7 @@ function StrategiesPage() {
         </aside>
 
         <div className="strategy-page-actions">
+          <Link className="button button-outline" to="/backtest"><FlaskConical size={16} aria-hidden="true" /> Laboratório de backtest</Link>
           <Link className="button button-outline" to="/"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao painel</Link>
           <Link className="button button-primary" to="/">Abrir negociação <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
