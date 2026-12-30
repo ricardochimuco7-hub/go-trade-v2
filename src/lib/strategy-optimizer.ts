@@ -49,7 +49,7 @@ export function optimizeParityStrategies(ticks: Tick[]): OptimizerReport {
     for (const triggerParity of ['even', 'odd'] as const) {
       for (const martingaleLevels of [1, 2, 3]) {
         for (const mode of filters) {
-          for (const minimumConfluence of (mode.legacy ? [4, 5, 6] : [4])) {
+          for (const minimumConfluence of (mode.legacy ? [4, 5, 6] : [4]) as (4 | 5 | 6)[]) {
             const strategy: ParityStrategy = {
               id: `optimizer-${mode.filter}-${triggerParity}-${sequenceLength}`,
               name: `${sequenceLength} ${triggerParity}`, triggerParity, sequenceLength,
