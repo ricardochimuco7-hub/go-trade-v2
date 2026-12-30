@@ -59,7 +59,8 @@ function BacktestPage() {
               {report.candidates.slice(0, 12).map((candidate, index) => (
                 <tr key={candidate.filter + candidate.triggerParity + candidate.sequenceLength + '-' + candidate.martingaleLevels + '-' + candidate.minimumConfluence}>
                   <td>{candidate.sequenceLength} {candidate.triggerParity === 'even' ? 'pares → ÍMPAR' : 'ímpares → PAR'}{index === 0 ? ' · melhor' : ''}</td>
-                  <td>{{ none: 'Nenhum', legacy: '2h–8h', ticks: 'Ticks', both: 'Ambas' }[candidate.filter]}{candidate.filter === 'legacy' || candidate.filter === 'both' ? ' · ' + candidate.minimumConfluence + '/6' : ''}</td>\n                  <td>{candidate.martingaleLevels - 1}</td>
+                  <td>{{ none: 'Nenhum', legacy: '2h–8h', ticks: 'Ticks', both: 'Ambas' }[candidate.filter]}{candidate.filter === 'legacy' || candidate.filter === 'both' ? ' · ' + candidate.minimumConfluence + '/6' : ''}</td>
+                  <td>{candidate.martingaleLevels - 1}</td>
                   <td>{candidate.train.accuracy?.toFixed(1)}%</td>
                   <td><strong>{candidate.validation.accuracy?.toFixed(1)}%</strong></td>
                   <td>{candidate.validation.cycles}</td>
