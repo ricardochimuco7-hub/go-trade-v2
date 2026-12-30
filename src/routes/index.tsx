@@ -50,6 +50,7 @@ import { readStrategies, readStrategyPerformance, readRecoveryMode, readConfluen
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode, readConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
+import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance.ts'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -847,7 +848,7 @@ function BotPanel({
               </span>
             </label>
             {strategies.map((strategy) => {
-              const performance = readStrategyPerformance(accountType, strategy.id)
+              const performance = readStrategyCyclePerformance(accountType, strategy.id)
               return (
                 <label className="strategy-select-item" key={strategy.id}>
                   <input
@@ -861,7 +862,7 @@ function BotPanel({
                   />
                   <span className="strategy-select-copy">
                     <strong>{strategy.name}</strong>
-                    <small>{performance.accuracy === null ? 'Sem dados' : `${performance.accuracy.toFixed(1)}% de assertividade`} · {performance.completed} operações · {accountType === 'demo' ? 'DEMO' : 'REAL'}</small>
+                    <small>{performance.accuracy === null ? 'Sem dados' : `${performance.accuracy.toFixed(1)}% de assertividade por ciclo`} · {performance.completed} ciclos · {accountType === 'demo' ? 'DEMO' : 'REAL'}</small>
                   </span>
                 </label>
               )
