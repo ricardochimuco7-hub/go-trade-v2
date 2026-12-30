@@ -9,7 +9,7 @@ function TransactionsPage() {
     <header className="site-header"><div className="shell header-row">
       <Link className="brand" to="/"><span className="brand-icon"><BrandMark /></span><span>Go<span className="brand-accent"> Trade</span></span><small className="brand-robot-name">Camila</small></Link>
       <nav aria-label="Navegação principal">
-        <a href="/#painel">Painel</a><a href="/negociar">Negociar</a><a href="/estrategias">Estratégias</a><a href="/risco">Gestão de risco</a><a href="/historico">Histórico</a><Link to="/transacoes" className="nav-current"><Wallet size={15} aria-hidden="true" /> Transações</Link><a href="/configuracoes">Configurações</a>
+        <Link to="/">Painel</Link><Link to="/negociar">Negociar</Link><Link to="/estrategias">Estratégias</Link><Link to="/risco">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/transacoes" className="nav-current"><Wallet size={15} aria-hidden="true" /> Transações</Link><Link to="/configuracoes">Configurações</Link>
       </nav>
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={16} aria-hidden="true" /> Painel</Link>
     </div></header>
