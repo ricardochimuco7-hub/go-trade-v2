@@ -162,19 +162,35 @@ export async function restoreSession(): Promise<Session | null> {
     url.pathname + (query.size ? `?${query.toString()}` : '') + (cleanHash ? `#${cleanHash}` : ''),
   )
 
-  const stored = sessionStorage.getItem(PKCE) ?? localStorage.getItem(PKCE)
+  // Android can retain an older sessionStorage value when OAuth returns
+  // through another tab. Test both copies and select only the attempt whose
+  // state matches this callback; never let a stale tab shadow the new PKCE.
+  const candidates = [sessionStorage.getItem(PKCE), localStorage.getItem(PKCE)]
   let attempt: { state: string; verifier: string; redirectUri?: string; createdAt?: number } | null = null
-  try {
-    attempt = stored ? JSON.parse(stored) : null
-  } catch {
-    sessionStorage.removeItem(PKCE)
-    localStorage.removeItem(PKCE)
+  for (const stored of candidates) {
+    if (!stored) continue
+    try {
+      const candidate = JSON.parse(stored) as typeof attempt
+      if (
+        candidate?.state &&
+        candidate.state === state &&
+        candidate.verifier &&
+        candidate.redirectUri &&
+        candidate.createdAt &&
+        Date.now() - candidate.createdAt >= 0 &&
+        Date.now() - candidate.createdAt < 15 * 60 * 1000
+      ) {
+        attempt = candidate
+        break
+      }
+    } catch {
+      // Ignore malformed copies and continue checking the other storage.
+    }
   }
-  const attemptIsFresh = Boolean(attempt?.createdAt && Date.now() - attempt.createdAt < 15 * 60 * 1000)
-  if (!attemptIsFresh) {
+  if (!attempt) {
     sessionStorage.removeItem(PKCE)
     localStorage.removeItem(PKCE)
-    throw new Error('A autorização expirou ou foi perdida. Clica novamente em Entrar com a Deriv.')
+    throw new Error('A autorização voltou, mas o pedido PKCE correspondente não foi encontrado. Fecha os separadores antigos da Go Trade e inicia uma nova ligação.')
   }
   if (error === 'access_denied' && attempt && (!state || state === attempt.state)) {
     throw new Error('A autorização na Deriv foi cancelada.')
