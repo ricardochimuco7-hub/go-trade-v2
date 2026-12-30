@@ -1,6 +1,7 @@
 import { userStorageKey } from './user-storage.ts'
 import { notifyUserDataChanged } from './user-data-sync.ts'
 import type { StrategyPerformance } from './strategy-config.ts'
+import { readTradeHistory } from './trade-history.ts'
 
 type StoredCyclePerformance = {
   wins: number
@@ -39,6 +40,18 @@ export function recordStrategyCycleResult(
   else result.neutral += 1
   result.cycleIds = [...result.cycleIds, cycleId].slice(-MAX_CYCLE_IDS)
   try { localStorage.setItem(userStorageKey(STORAGE_KEY), JSON.stringify(all)); notifyUserDataChanged() } catch { /* Statistics must never interrupt trading. */ }
+}
+
+export function readStrategyContractPerformance(
+  accountType: 'demo' | 'real',
+  strategyId: string,
+): StrategyPerformance {
+  const trades = readTradeHistory().filter((trade) => trade.accountType === accountType && trade.strategyId === strategyId)
+  const wins = trades.filter((trade) => trade.profit > 0).length
+  const losses = trades.filter((trade) => trade.profit < 0).length
+  const neutral = trades.length - wins - losses
+  const decisive = wins + losses
+  return { wins, losses, neutral, completed: trades.length, accuracy: decisive ? (wins / decisive) * 100 : null }
 }
 
 export function readStrategyCyclePerformance(
