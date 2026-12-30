@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-Abra http://localhost:3000. O login OAuth de produção exige que a URI `https://go-trade-landing.netlify.app` esteja registada exatamente na aplicação Deriv.
+Abra http://localhost:3000. O login OAuth de produção exige que a URI `https://gotrade.ricardochimuco7.workers.dev` esteja registada exatamente na aplicação Deriv.
 
 ## Configuração obrigatória da aplicação Deriv
 
