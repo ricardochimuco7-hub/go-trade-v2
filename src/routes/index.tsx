@@ -87,7 +87,7 @@ export function Dashboard() {
   const [minimumConfluence] = useState(() => readConfluenceMinimumStrength())
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [token, setToken] = useState<string | null>(null)
-  const [checkingLogin, setCheckingLogin] = useState(true)
+  const [checkingLogin, setCheckingLogin] = useState(false)
   const [authError, setAuthError] = useState('')
   const [accountError, setAccountError] = useState('')
   const [accounts, setAccounts] = useState<Account[]>([])
