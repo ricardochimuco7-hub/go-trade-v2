@@ -6,7 +6,7 @@ import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence, readConfluenceMinimumStrength, saveConfluenceMinimumStrength, type ConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readStrategies, saveStrategies, validateStrategy, readRecoveryMode, saveRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, type ConfluenceRecoveryModes, type RecoveryMode, type ParityStrategy } from '../lib/strategy-config'
-import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
+import { readStrategyContractPerformance, readStrategyCyclePerformance } from '../lib/strategy-cycle-performance'
 import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
@@ -205,6 +205,8 @@ function StrategiesPage() {
             {strategies.map((strategy) => {
               const demo = readStrategyCyclePerformance('demo', strategy.id)
               const real = readStrategyCyclePerformance('real', strategy.id)
+              const demoContracts = readStrategyContractPerformance('demo', strategy.id)
+              const realContracts = readStrategyContractPerformance('real', strategy.id)
               return (
                 <article className="strategy-custom-item" key={strategy.id}>
                   <label><input type="checkbox" checked={strategy.enabled} onChange={(event) => persist(strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item))} /><strong>{strategy.name}</strong></label>
