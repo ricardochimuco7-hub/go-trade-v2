@@ -46,7 +46,7 @@ import {
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
-import { readStrategies, readStrategyPerformance, readRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, saveStrategies, type ConfluenceRecoveryModes, type ParityStrategy } from '../lib/strategy-config'
+import { readStrategies, readRecoveryMode, readConfluenceRecoveryModes, saveConfluenceRecoveryModes, saveStrategies, type ConfluenceRecoveryModes, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
 import { analyzeConfluence, readConfluenceMode, readConfluenceMinimumStrength } from '../lib/confluence-strategy'
 import { readParityConfluenceSettings, saveParityConfluenceSettings } from '../lib/parity-confluence.ts'
