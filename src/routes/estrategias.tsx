@@ -243,6 +243,7 @@ function StrategiesPage() {
         </aside>
 
         <div className="strategy-page-actions">
+          <Link className="button button-outline" to="/backtest"><FlaskConical size={16} aria-hidden="true" /> Laboratório de backtest</Link>
           <Link className="button button-outline" to="/"><ArrowLeft size={16} aria-hidden="true" /> Voltar ao painel</Link>
           <Link className="button button-primary" to="/">Abrir negociação <ArrowRight size={16} aria-hidden="true" /></Link>
         </div>
