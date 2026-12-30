@@ -32,6 +32,7 @@ import {
   restoreSession,
   signIn,
   type Account,
+  type ContractType,
 } from '../lib/deriv'
 import {
   TradingSession,
