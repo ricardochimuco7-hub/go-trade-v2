@@ -170,7 +170,7 @@ export async function restoreSession(): Promise<Session | null> {
   for (const stored of candidates) {
     if (!stored) continue
     try {
-      const candidate = JSON.parse(stored) as typeof attempt
+      const candidate: { state?: string; verifier?: string; redirectUri?: string; createdAt?: number } = JSON.parse(stored)
       if (
         candidate?.state &&
         candidate.state === state &&
