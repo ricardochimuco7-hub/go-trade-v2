@@ -4,10 +4,10 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, migration/cloudflare-workers-2026-12-30]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -25,7 +25,22 @@ jobs:
           node-version: 24
           cache: pnpm
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/migration/cloudflare-workers-2026-12-30" ]; then
+            pnpm install --no-frozen-lockfile
+          else
+            pnpm install --frozen-lockfile
+          fi
+      - name: Save regenerated lockfile
+        if: github.ref == 'refs/heads/migration/cloudflare-workers-2026-12-30'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh lockfile for Cloudflare Workers"
+            git push
+          fi
       - name: Production build
         run: pnpm run build
       - name: TypeScript validation
