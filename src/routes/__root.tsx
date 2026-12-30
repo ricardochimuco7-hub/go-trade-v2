@@ -1,4 +1,5 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { BrandMark } from '../components/brand-mark'
 import { GoTradeAccessGate } from '../components/go-trade-auth'
 
@@ -32,6 +33,44 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    let active = true
+    let wakeLock: { release: () => Promise<void>; addEventListener: (type: 'release', listener: () => void) => void } | null = null
+
+    const keepScreenAwake = async () => {
+      if (!active || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return
+      try {
+        const screen = navigator as Navigator & {
+          wakeLock: { request: (type: 'screen') => Promise<{ release: () => Promise<void>; addEventListener: (type: 'release', listener: () => void) => void }> }
+        }
+        wakeLock = await screen.wakeLock.request('screen')
+        wakeLock.addEventListener('release', () => {
+          wakeLock = null
+          if (active && document.visibilityState === 'visible') void keepScreenAwake()
+        })
+      } catch {
+        // Wake Lock may be unavailable or denied by the browser/device.
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void keepScreenAwake()
+      else if (wakeLock) {
+        void wakeLock.release()
+        wakeLock = null
+      }
+    }
+
+    void keepScreenAwake()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      if (wakeLock) void wakeLock.release()
+      wakeLock = null
+    }
+  }, [])
+
   return (
     <html lang="pt-BR">
       <head><HeadContent /></head>
