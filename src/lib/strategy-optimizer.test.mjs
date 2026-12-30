@@ -4,7 +4,7 @@ import { optimizeParityStrategies } from './strategy-optimizer.ts'
 
 function makeTicks(count) {
   return Array.from({ length: count }, (_, epoch) => ({
-    epoch, quote: epoch % 4 === 3 ? 100.03 : 100.02, pip_size: 2,
+    epoch, quote: epoch % 13 < 3 ? 100.02 : 100.03, pip_size: 2,
   }))
 }
 
