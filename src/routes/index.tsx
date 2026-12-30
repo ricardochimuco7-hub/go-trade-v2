@@ -133,6 +133,21 @@ export function Dashboard() {
     }
   }, [])
 
+  // Android may complete Deriv OAuth in a second browser tab. Listen for
+  // the shared session written there so the original dashboard connects too.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'go-trade.session') return
+      void restoreSession()
+        .then((auth) => setToken(auth?.access_token ?? null))
+        .catch((error: unknown) => setAuthError(
+          errorText(error, 'Não foi possível recuperar a sessão da Deriv.'),
+        ))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   useEffect(() => {
     if (!token) return
     const request = new AbortController()
