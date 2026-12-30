@@ -150,3 +150,27 @@ input, select { color: var(--gt-text) !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Mobile dashboard: override the older premium.css display:contents rule.
+   Keep the robot controls in the visible layout before the market chart. */
+@media (max-width: 56.99rem) {
+  .dashboard > .workspace {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+  .dashboard > .workspace > .bot-panel,
+  .dashboard > .workspace > .ai-score-panel,
+  .dashboard > .workspace > .ai-analysis-panel {
+    order: -1;
+    width: 100%;
+    min-width: 0;
+  }
+  .dashboard > .workspace > .market-panel {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+  }
+}
