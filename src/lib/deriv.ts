@@ -85,6 +85,7 @@ function randomString(bytes: Uint8Array) {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '')
+}
 
 export async function signIn() {
   const redirectUri = getRedirectUri()
