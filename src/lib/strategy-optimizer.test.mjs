@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { optimizeParityStrategies } from './strategy-optimizer.ts'
 
 function makeTicks(count) {
-  return Array.from({ length: count }, (_, epoch) => ({
-    epoch, quote: epoch % 13 < 3 ? 100.02 : 100.03, pip_size: 2,
-  }))
+  return Array.from({ length: count }, (_, epoch) => {
+    const position = epoch % 13
+    return { epoch, quote: position >= 9 && position <= 11 ? 100.02 : 100.03, pip_size: 2 }
+  })
 }
 
 test('optimizer reserves newest 30% and evaluates both confluence filters', () => {
