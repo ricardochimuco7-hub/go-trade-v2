@@ -5,6 +5,7 @@ import { MARKET_SOCKET, SYMBOL, readMessage, send, type Tick } from './deriv'
 const CACHE_PREFIX = 'go-trade-v2.ticks-8h.'
 const EIGHT_HOURS = 8 * 60 * 60
 const UI_UPDATE_INTERVAL = 1000
+const CACHE_FRESHNESS_SECONDS = 60
 
 export function useMarket(symbol: string = SYMBOL) {
   const [ticks, setTicks] = useState<Tick[]>([])
@@ -25,7 +26,7 @@ export function useMarket(symbol: string = SYMBOL) {
     setTicks(cached)
     const now = Math.floor(Date.now() / 1000)
     const cachedCoversWindow = cached.length > 0 && cached.at(-1)!.epoch - cached[0].epoch >= EIGHT_HOURS - 60
-    const cachedIsCurrent = cached.length > 0 && cached.at(-1)!.epoch >= now - 2
+    const cachedIsCurrent = cached.length > 0 && cached.at(-1)!.epoch >= now - CACHE_FRESHNESS_SECONDS
     setHistoryReady(cachedCoversWindow && cachedIsCurrent)
     setStatus('connecting')
 
