@@ -1,9 +1,20 @@
 // OAuth client ID is public configuration; PKCE does not use a client secret.
 export const CLIENT_ID =
   import.meta.env?.VITE_DERIV_CLIENT_ID || '35jYO9I2Yt0kuimOAGbC8'
+const PRODUCTION_REDIRECT_URI = 'https://gotrade.ricardochimuco7.workers.dev'
+
 export function getRedirectUri(origin?: string) {
-  if (origin) return origin
-  return typeof window !== 'undefined' ? window.location.origin : ''
+  const currentOrigin = origin ?? (typeof window !== 'undefined' ? window.location.origin : '')
+  if (!currentOrigin) return ''
+  try {
+    const parsed = new URL(currentOrigin)
+    // Keep the OAuth redirect identical on the production site and its
+    // Worker aliases, so the authorization code is exchanged for the same URI.
+    if (parsed.hostname.endsWith('.workers.dev')) return PRODUCTION_REDIRECT_URI
+    return parsed.origin
+  } catch {
+    return ''
+  }
 }
 export const SYMBOL = 'R_100'
 export const VOLATILITY_MARKETS = [
@@ -87,7 +98,11 @@ export async function signIn() {
     'SHA-256',
     new TextEncoder().encode(verifier),
   )
-  sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }))
+  const attempt = JSON.stringify({ verifier, state, redirectUri, createdAt: Date.now() })
+  // sessionStorage is preferred for the active tab; localStorage is a
+  // recovery copy for Android browser hand-offs that return in a new tab.
+  sessionStorage.setItem(PKCE, attempt)
+  localStorage.setItem(PKCE, attempt)
 
   const url = new URL('https://auth.deriv.com/oauth2/auth')
   url.search = new URLSearchParams({
@@ -137,12 +152,16 @@ export async function restoreSession(): Promise<Session | null> {
     url.pathname + url.search + url.hash,
   )
 
-  const stored = sessionStorage.getItem(PKCE)
-  sessionStorage.removeItem(PKCE)
-  sessionStorage.removeItem(SESSION)
-  const attempt: { state: string; verifier: string } | null = stored
+  const stored = sessionStorage.getItem(PKCE) ?? localStorage.getItem(PKCE)
+  const attempt: { state: string; verifier: string; redirectUri?: string; createdAt?: number } | null = stored
     ? JSON.parse(stored)
     : null
+  const attemptIsFresh = !attempt?.createdAt || Date.now() - attempt.createdAt < 15 * 60 * 1000
+  if (!attemptIsFresh) {
+    sessionStorage.removeItem(PKCE)
+    localStorage.removeItem(PKCE)
+    throw new Error('A autorização expirou. Clica novamente em Entrar com a Deriv.')
+  }
   if (
     error === 'access_denied' &&
     attempt &&
@@ -152,7 +171,7 @@ export async function restoreSession(): Promise<Session | null> {
   }
   if (!attempt?.state || !state || attempt.state !== state) {
     throw new Error(
-      'Não foi possível validar o retorno da Deriv. Entre novamente na mesma aba.',
+      'Não foi possível validar o retorno da Deriv. Mantém a mesma conta e tenta novamente.',
     )
   }
   if (error === 'invalid_scope') {
@@ -167,8 +186,12 @@ export async function restoreSession(): Promise<Session | null> {
   const response = await fetch('/api/deriv-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, verifier: attempt.verifier }),
-    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      code,
+      verifier: attempt.verifier,
+      redirectUri: attempt.redirectUri ?? getRedirectUri(),
+    }),
+    signal: AbortSignal.timeout(20_000),
   })
   const token = (await response.json()) as {
     access_token?: string
@@ -187,12 +210,15 @@ export async function restoreSession(): Promise<Session | null> {
     expiresAt: Date.now() + token.expires_in * 1000,
   }
   sessionStorage.setItem(SESSION, JSON.stringify(session))
+  sessionStorage.removeItem(PKCE)
+  localStorage.removeItem(PKCE)
   return session
 }
 
 export function clearSession() {
   sessionStorage.removeItem(SESSION)
   sessionStorage.removeItem(PKCE)
+  localStorage.removeItem(PKCE)
 }
 
 export class DerivHttpError extends Error {
