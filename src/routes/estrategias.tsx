@@ -59,7 +59,7 @@ function StrategiesPage() {
             <small className="brand-robot-name">Camila</small>
           </Link>
           <nav aria-label="Navegação principal">
-            <Link to="/">Painel</Link><a href="/negociar">Negociar</a>
+            <Link to="/">Painel</Link><Link to="/negociar">Negociar</Link>
             <Link to="/estrategias" className="nav-current"><Target size={15} aria-hidden="true" /> Estratégias</Link>
             <Link to="/risco">Gestão de risco</Link><Link to="/historico">Histórico</Link><Link to="/configuracoes">Configurações</Link>
           </nav>
