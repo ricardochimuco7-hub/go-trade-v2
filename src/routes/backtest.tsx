@@ -42,6 +42,8 @@ function BacktestPage() {
               <p><strong>{best.sequenceLength} {best.triggerParity === 'even' ? 'pares' : 'ímpares'} → {best.triggerParity === 'even' ? 'ÍMPAR' : 'PAR'}</strong> · até {best.martingaleLevels - 1} recuperações</p>
               <p>Validação: <strong>{best.validation.accuracy?.toFixed(1)}%</strong> · {best.validation.wins} vitórias / {best.validation.losses} derrotas · {best.validation.cycles} ciclos</p>
               <p>Pesquisa: {best.train.accuracy?.toFixed(1)}% · {best.train.cycles} ciclos</p>
+              <p>Filtro: <strong>{{ none: 'Sem filtro', legacy: 'Confluência 2h–8h', ticks: 'Confluência por ticks', both: 'As duas Confluências' }[best.filter]}</strong> · força mínima {best.minimumConfluence}/6</p>
+              <p>Operações simuladas na validação: {best.validation.operations}</p>
               <p className="field-hint">Este é um candidato experimental. Não altera nem ativa automaticamente as estratégias da Camila.</p>
             </div>
           </div>
@@ -52,10 +54,10 @@ function BacktestPage() {
         <div className="panel-heading"><div><h2>Comparação dos candidatos</h2><p>Ordenados pelo resultado de validação e pela estabilidade entre amostras.</p></div></div>
         <div className="trade-table">
           <table>
-            <thead><tr><th>Regra</th><th>Gales</th><th>Pesquisa</th><th>Validação</th><th>Ciclos validados</th></tr></thead>
+            <thead><tr><th>Regra</th><th>Filtro</th><th>Gales</th><th>Pesquisa</th><th>Validação</th><th>Ciclos validados</th></tr></thead>
             <tbody>
               {report.candidates.slice(0, 12).map((candidate, index) => (
-                <tr key={candidate.triggerParity + candidate.sequenceLength + '-' + candidate.martingaleLevels}>
+                <tr key={candidate.filter + candidate.triggerParity + candidate.sequenceLength + '-' + candidate.martingaleLevels + '-' + candidate.minimumConfluence}>
                   <td>{candidate.sequenceLength} {candidate.triggerParity === 'even' ? 'pares → ÍMPAR' : 'ímpares → PAR'}{index === 0 ? ' · melhor' : ''}</td>
                   <td>{candidate.martingaleLevels - 1}</td>
                   <td>{candidate.train.accuracy?.toFixed(1)}%</td>
@@ -71,7 +73,7 @@ function BacktestPage() {
 
       <aside className="strategy-safety">
         <ShieldCheck size={19} />
-        <p><strong>Limites deste teste.</strong> Esta versão otimiza apenas as regras de sequência PAR/ÍMPAR. Ainda não simula os filtros temporais Confluência 2h–8h nem a Confluência por ticks; por isso, não apresenta esses resultados como se fossem testados. O backtest é uma simulação histórica, não uma previsão nem garantia de lucro. Não uses o resultado isoladamente para operar com dinheiro real.</p>
+        <p><strong>Limites deste teste.</strong> Este laboratório compara as regras PAR/ÍMPAR sem filtro, com Confluência 2h–8h, com Confluência por ticks e com ambas em conjunto. A validação usa os ticks mais recentes, mantendo os anteriores apenas como aquecimento dos indicadores. O backtest é uma simulação histórica, não uma previsão nem garantia de lucro. Não uses o resultado isoladamente para operar com dinheiro real.</p>
       </aside>
     </main>
   )
