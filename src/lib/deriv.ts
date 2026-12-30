@@ -84,7 +84,7 @@ function randomString(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
-}
+    .replace(/=+$/, '')
 
 export async function signIn() {
   const redirectUri = getRedirectUri()
