@@ -174,22 +174,3 @@ input, select { color: var(--gt-text) !important; }
     min-width: 0;
   }
 }
-
-
-/* Performance: defer off-screen panels on long mobile workspaces. */
-.dashboard > section,
-.section-page > section,
-.strategies-page > section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 420px;
-}
-
-/* Keep navigation responsive and prevent oversized tables from widening mobile pages. */
-.trade-table {
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  -webkit-overflow-scrolling: touch;
-}
-.trade-table table { min-width: 620px; }
-.site-header nav { overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
