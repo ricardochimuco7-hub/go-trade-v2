@@ -1402,3 +1402,25 @@ figure {
 .gt-auth-feedback { color: #d6c69f; font-size: .82rem; }
 .gt-auth-error { color: #ffaaa3; font-size: .82rem; }
 .gt-auth-footnote { padding-top: .85rem; border-top: 1px solid #403727; font-size: .75rem; }
+
+
+/* Mobile dashboard: keep the active trading controls visible before the market chart. */
+@media (max-width: 56.99rem) {
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .workspace > .bot-panel,
+  .workspace > .ai-score-panel,
+  .workspace > .ai-analysis-panel {
+    order: -1;
+    width: 100%;
+    min-width: 0;
+  }
+  .workspace > .market-panel {
+    order: 1;
+    width: 100%;
+    min-width: 0;
+  }
+}
