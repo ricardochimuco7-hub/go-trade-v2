@@ -43,13 +43,13 @@ export function useMarket(symbol: string = SYMBOL) {
       if (force) {
         clearTimeout(publishTimer)
         publishTimer = undefined
-        setTicks(currentSeries)
+        setTicks([...currentSeries])
         return
       }
       if (publishTimer) return
       publishTimer = setTimeout(() => {
         publishTimer = undefined
-        if (!disposed) setTicks(currentSeries)
+        if (!disposed) setTicks([...currentSeries])
       }, UI_UPDATE_INTERVAL)
     }
 
