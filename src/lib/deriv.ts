@@ -128,10 +128,23 @@ export async function restoreSession(): Promise<Session | null> {
   const isCallback = Boolean(code || state || error)
 
   if (!isCallback) {
-    const stored = sessionStorage.getItem(SESSION)
-    const session: Session | null = stored ? JSON.parse(stored) : null
-    if (session?.access_token && session.expiresAt > Date.now()) return session
+    const stored = sessionStorage.getItem(SESSION) ?? localStorage.getItem(SESSION)
+    let session: Session | null = null
+    try {
+      session = stored ? JSON.parse(stored) as Session : null
+    } catch {
+      sessionStorage.removeItem(SESSION)
+      localStorage.removeItem(SESSION)
+    }
+    if (session?.access_token && session.expiresAt > Date.now()) {
+      // Keep both stores in sync so Android OAuth tab hand-offs can recover
+      // the same authorized session in the tab the user returns to.
+      sessionStorage.setItem(SESSION, JSON.stringify(session))
+      localStorage.setItem(SESSION, JSON.stringify(session))
+      return session
+    }
     sessionStorage.removeItem(SESSION)
+    localStorage.removeItem(SESSION)
     if (session) throw new Error('A sessão da Deriv expirou. Entre novamente.')
     return null
   }
@@ -203,6 +216,7 @@ export async function restoreSession(): Promise<Session | null> {
     expiresAt: Date.now() + token.expires_in * 1000,
   }
   sessionStorage.setItem(SESSION, JSON.stringify(session))
+  localStorage.setItem(SESSION, JSON.stringify(session))
   sessionStorage.removeItem(PKCE)
   localStorage.removeItem(PKCE)
   return session
@@ -210,6 +224,7 @@ export async function restoreSession(): Promise<Session | null> {
 
 export function clearSession() {
   sessionStorage.removeItem(SESSION)
+  localStorage.removeItem(SESSION)
   sessionStorage.removeItem(PKCE)
   localStorage.removeItem(PKCE)
 }
