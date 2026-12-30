@@ -55,10 +55,9 @@ import { readStrategyCyclePerformance } from '../lib/strategy-cycle-performance.
 export const Route = createFileRoute('/')({ component: Dashboard })
 
 function errorText(error: unknown, fallback: string) {
-  return error instanceof DerivHttpError ||
-    (error instanceof Error && error.name === 'Error')
-    ? error.message
-    : fallback
+  if (error instanceof DerivHttpError) return error.message
+  if (error instanceof Error && error.message.trim()) return error.message
+  return fallback
 }
 
 function parseNumber(text: string) {
