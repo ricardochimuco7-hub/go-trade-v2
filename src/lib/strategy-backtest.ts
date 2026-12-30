@@ -1,7 +1,7 @@
-import type { Tick } from './deriv'
-import type { ParityStrategy } from './strategy-config'
-import { analyzeConfluence, getConfluenceTradeSignal } from './confluence-strategy'
-import { analyzeParityConfluence, passesParityConfluence } from './parity-confluence'
+import type { Tick } from './deriv.ts'
+import type { ParityStrategy } from './strategy-config.ts'
+import { analyzeConfluence, getConfluenceTradeSignal } from './confluence-strategy.ts'
+import { analyzeParityConfluence, passesParityConfluence } from './parity-confluence.ts'
 
 export type BacktestResult = {
   strategyId: string
