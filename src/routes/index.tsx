@@ -1,5 +1,5 @@
 import { BrandMark } from '../components/brand-mark'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   Activity,
   ArrowRight,
@@ -267,21 +267,21 @@ export function Dashboard() {
     <>
       <header className="site-header">
         <div className="shell header-row">
-          <a className="brand" href="#painel" aria-label="Go Trade, painel">
+          <Link className="brand" to="/" aria-label="Go Trade, painel">
 <span className="brand-icon"><BrandMark /></span>
             <span>
               Go<span className="brand-accent"> Trade</span>
             </span>
             <small className="brand-robot-name">Camila</small>
-          </a>
+          </Link>
           <nav aria-label="Navegação principal">
-            <a className="nav-current" href="/#painel"><LayoutDashboard size={15} aria-hidden="true" /> Painel</a>
-            <a href="/negociar">Negociar</a>
-            <a href="/estrategias">Estratégias</a>
-            <a href="/risco">Gestão de risco</a>
-            <a href="/historico"><History size={16} aria-hidden="true" /> Histórico</a>
-            <a href="/transacoes"><Wallet size={15} aria-hidden="true" /> Transações</a>
-            <a href="/configuracoes"><Settings2 size={15} aria-hidden="true" /> Configurações</a>
+            <Link className="nav-current" to="/"><LayoutDashboard size={15} aria-hidden="true" /> Painel</Link>
+            <Link to="/negociar">Negociar</Link>
+            <Link to="/estrategias">Estratégias</Link>
+            <Link to="/risco">Gestão de risco</Link>
+            <Link to="/historico"><History size={16} aria-hidden="true" /> Histórico</Link>
+            <Link to="/transacoes"><Wallet size={15} aria-hidden="true" /> Transações</Link>
+            <Link to="/configuracoes"><Settings2 size={15} aria-hidden="true" /> Configurações</Link>
           </nav>
           {token ? (
             <button
@@ -887,7 +887,7 @@ function BotPanel({
           {confluenceSelected && !hasSequenceStrategy && <Alert>Ative pelo menos uma estratégia de sequência PAR/ÍMPAR. A confluência não gera entradas sozinha.</Alert>}
           {(errors.multiplier || errors.maxStake || errors.maxLosses) && <Alert>{errors.multiplier || errors.maxStake || errors.maxLosses}</Alert>}
           {confluenceSelected && !confluenceReady && <p className="field-hint">Podes iniciar o robô. A Camila está a carregar as últimas 8 horas e só aceitará entradas da Confluência quando os dados estiverem completos e válidos.</p>}
-          <a className="strategy-builder-link" href="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></a>
+          <Link className="strategy-builder-link" to="/estrategias">Criar ou gerir estratégias <ArrowRight size={14} aria-hidden="true" /></Link>
         </fieldset>}
         <fieldset
           className="settings-fields"
