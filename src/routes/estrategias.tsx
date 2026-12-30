@@ -1,7 +1,7 @@
 import { BrandMark } from '../components/brand-mark'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers3, ShieldCheck, Target, Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
 import { readDefaultMarket } from '../lib/app-preferences'
 import { analyzeConfluence } from '../lib/confluence-strategy'
@@ -22,7 +22,7 @@ function StrategiesPage() {
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>(() => readRecoveryMode())
   const [confluenceRecoveryModes, setConfluenceRecoveryModes] = useState<ConfluenceRecoveryModes>(() => readConfluenceRecoveryModes())
   const market = useMarket(readDefaultMarket())
-  const confluence = analyzeConfluence(market.ticks)
+  const confluence = useMemo(() => analyzeConfluence(market.ticks), [market.ticks])
   const oldConfluenceEnabled = strategies.some((strategy) => (strategy.kind === 'confluence' || strategy.id === 'confluence-2h-8h') && strategy.enabled)
   const [name, setName] = useState('')
   const [parity, setParity] = useState<'even' | 'odd'>('even')
