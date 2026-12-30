@@ -23,7 +23,7 @@ export function backtestStrategies(
   ticks: Tick[],
   strategies: ParityStrategy[],
   martingaleLevels = 3,
-  minimumConfluence = 4,
+  minimumConfluence: 4 | 5 | 6 = 4,
   parityFilter: 'off' | 'ticks' = 'off',
   legacyConfluence = false,
   evaluationStartEpoch = Number.NEGATIVE_INFINITY,
