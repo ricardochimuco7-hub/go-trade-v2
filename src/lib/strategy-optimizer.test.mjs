@@ -10,16 +10,20 @@ function makeTicks(count) {
   }))
 }
 
-test('optimizer reserves newest 30% and evaluates both confluence filters', () => {
+test('optimizer reserves newest 30% and reports only fully validated candidates', () => {
   const report = optimizeParityStrategies(makeTicks(2000))
   assert.equal(report.sampleTicks, 2000)
   assert.equal(report.trainTicks, 1400)
   assert.equal(report.validationTicks, 600)
   assert.ok(report.candidates.length > 0)
   assert.ok(report.candidates.every(candidate => candidate.validation.cycles >= 10))
-  assert.ok(['none', 'legacy', 'ticks', 'both'].every(filter =>
-    report.candidates.some(candidate => candidate.filter === filter)))
+  assert.ok(report.candidates.every(candidate =>
+    ['none', 'legacy', 'ticks', 'both'].includes(candidate.filter)))
+  assert.ok(report.candidates.every(candidate =>
+    candidate.validation.accuracy !== null &&
+    candidate.validation.wins + candidate.validation.losses === candidate.validation.cycles))
   assert.ok(report.best)
+  assert.equal(report.best, report.candidates[0])
 })
 
 test('optimizer refuses to report a winner on a small sample', () => {
