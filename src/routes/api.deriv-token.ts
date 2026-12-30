@@ -26,13 +26,15 @@ export const Route = createFileRoute('/api/deriv-token')({
         const params = (await request.json().catch(() => null)) as {
           code?: unknown
           verifier?: unknown
+          redirectUri?: unknown
         } | null
         if (
           typeof params?.code !== 'string' ||
           !params.code ||
           params.code.length > 2048 ||
           typeof params.verifier !== 'string' ||
-          !/^[A-Za-z0-9._~-]{43,128}$/.test(params.verifier)
+          !/^[A-Za-z0-9._~-]{43,128}$/.test(params.verifier) ||
+          (params.redirectUri !== undefined && params.redirectUri !== redirectUri)
         ) {
           return json(
             { error: 'O código de autorização da Deriv é inválido.' },
