@@ -210,8 +210,10 @@ function StrategiesPage() {
               return (
                 <article className="strategy-custom-item" key={strategy.id}>
                   <label><input type="checkbox" checked={strategy.enabled} onChange={(event) => persist(strategies.map((item) => item.id === strategy.id ? { ...item, enabled: event.target.checked } : item))} /><strong>{strategy.name}</strong></label>
-                  <span>DEMO: {demo.accuracy === null ? 'Sem dados' : demo.accuracy.toFixed(1) + '%'} · {demo.completed} ciclos</span>
-                  <span>REAL: {real.accuracy === null ? 'Sem dados' : real.accuracy.toFixed(1) + '%'} · {real.completed} ciclos</span>
+                  <span>DEMO · ciclos: {demo.accuracy === null ? 'Sem dados' : demo.accuracy.toFixed(1) + '%'} · {demo.wins} vitórias / {demo.losses} derrotas · {demo.completed} ciclos</span>
+                   <span>DEMO · contratos: {demoContracts.accuracy === null ? 'Sem dados' : demoContracts.accuracy.toFixed(1) + '%'} · {demoContracts.wins} vitórias / {demoContracts.losses} derrotas · {demoContracts.completed} contratos</span>
+                  <span>REAL · ciclos: {real.accuracy === null ? 'Sem dados' : real.accuracy.toFixed(1) + '%'} · {real.wins} vitórias / {real.losses} derrotas · {real.completed} ciclos</span>
+                   <span>REAL · contratos: {realContracts.accuracy === null ? 'Sem dados' : realContracts.accuracy.toFixed(1) + '%'} · {realContracts.wins} vitórias / {realContracts.losses} derrotas · {realContracts.completed} contratos</span>
                   {!strategy.builtIn && <button type="button" className="strategy-delete" onClick={() => persist(strategies.filter((item) => item.id !== strategy.id))}><Trash2 size={14} /> Remover</button>}
                 </article>
               )
