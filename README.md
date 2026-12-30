@@ -17,7 +17,7 @@ Abra http://localhost:3000. O login OAuth de produção exige que a URI `https:/
 
 1. Confirme que o Client ID em `src/lib/deriv.ts` corresponde à aplicação OAuth registada.
 2. Na configuração da aplicação Deriv, permita os âmbitos `trade` e `account_manage`. O primeiro permite consultar contas e negociar; o segundo permite criar contas Options. Se `account_manage` não estiver autorizado na aplicação, a criação automática da demo será recusada.
-3. Registe exatamente `https://go-trade-landing.netlify.app` como Redirect URI.
+3. Registe exatamente `https://gotrade.ricardochimuco7.workers.dev` como Redirect URI. O endereço tem de coincidir com `REDIRECT_URI` em `src/lib/deriv.ts`.
 4. O Go Trade consulta primeiro as contas Options existentes. A Deriv normalmente já fornece uma conta demo padrão. Só se não existir uma demo ativa, o Go Trade solicita a criação de uma conta demo USD, grupo `row`.
 5. A conta real nunca é criada silenciosamente: o utilizador tem de carregar em **Solicitar conta real**, confirmar a ação e cumprir a elegibilidade/verificação exigida pela Deriv. A criação não inicia operações.
 
