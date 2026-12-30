@@ -53,32 +53,56 @@ function percent(count: number, total: number) {
 }
 
 export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now() / 1000)): ConfluenceAnalysis {
-  const unique = new Map<number, Tick>()
-  for (const tick of ticks) {
-    if (Number.isFinite(tick.epoch) && Number.isFinite(tick.quote)) {
-      unique.set(tick.epoch, tick)
+  // useMarket already supplies unique, ascending ticks. Keep that fast path so
+  // live updates do not allocate a Map and sort thousands of samples each time.
+  let ordered = ticks
+  let sortedUnique = true
+  for (let index = 1; index < ticks.length; index += 1) {
+    if (ticks[index].epoch <= ticks[index - 1].epoch) {
+      sortedUnique = false
+      break
     }
   }
-  const allTicks = [...unique.values()].sort((a, b) => a.epoch - b.epoch)
-  const referenceEpoch = allTicks.at(-1)?.epoch ?? nowEpoch
-  const ordered = allTicks.filter((tick) => tick.epoch >= referenceEpoch - 8 * 3600)
-  const windows = CONFLUENCE_WINDOWS.map((hours): ConfluenceWindow => {
-    const start = referenceEpoch - hours * 3600
-    const samples = ordered.filter((tick) => tick.epoch >= start)
-    const counts = Array.from({ length: 10 }, () => 0)
-    let even = 0
-    let odd = 0
-    for (const tick of samples) {
-      const digit = lastDigit(tick)
-      counts[digit] += 1
-      if (digit % 2 === 0) even += 1
-      else odd += 1
+  if (!sortedUnique) {
+    const unique = new Map<number, Tick>()
+    for (const tick of ticks) {
+      if (Number.isFinite(tick.epoch) && Number.isFinite(tick.quote)) unique.set(tick.epoch, tick)
     }
-    const total = samples.length
+    ordered = [...unique.values()].sort((a, b) => a.epoch - b.epoch)
+  } else if (ticks.some((tick) => !Number.isFinite(tick.epoch) || !Number.isFinite(tick.quote))) {
+    ordered = ticks.filter((tick) => Number.isFinite(tick.epoch) && Number.isFinite(tick.quote))
+  }
+
+  const referenceEpoch = ordered.at(-1)?.epoch ?? nowEpoch
+  const countsByWindow = CONFLUENCE_WINDOWS.map(() => Array.from({ length: 10 }, () => 0))
+  const evenByWindow = CONFLUENCE_WINDOWS.map(() => 0)
+  const oddByWindow = CONFLUENCE_WINDOWS.map(() => 0)
+  const totals = CONFLUENCE_WINDOWS.map(() => 0)
+  const earliest = referenceEpoch - 8 * 3600
+
+  // One pass over the eight-hour series, accumulating all six windows.
+  for (const tick of ordered) {
+    if (tick.epoch < earliest || tick.epoch > referenceEpoch) continue
+    const digit = lastDigit(tick)
+    const age = referenceEpoch - tick.epoch
+    for (let index = 0; index < CONFLUENCE_WINDOWS.length; index += 1) {
+      if (age > CONFLUENCE_WINDOWS[index] * 3600) continue
+      countsByWindow[index][digit] += 1
+      totals[index] += 1
+      if (digit % 2 === 0) evenByWindow[index] += 1
+      else oddByWindow[index] += 1
+    }
+  }
+
+  const windows = CONFLUENCE_WINDOWS.map((hours, index): ConfluenceWindow => {
+    const counts = countsByWindow[index]
+    const total = totals[index]
     const max = Math.max(0, ...counts)
     const min = total ? Math.min(...counts) : 0
     const most = total ? counts.map((count, digit) => count === max ? digit : -1).filter((digit) => digit >= 0) : []
     const least = total ? counts.map((count, digit) => count === min ? digit : -1).filter((digit) => digit >= 0) : []
+    const even = evenByWindow[index]
+    const odd = oddByWindow[index]
     return {
       hours, ticks: total,
       mostFrequent: most.length ? most.join('/') : '—',
@@ -92,6 +116,7 @@ export function analyzeConfluence(ticks: Tick[], nowEpoch = Math.floor(Date.now(
       dominantParity: even === odd || !total ? null : even > odd ? 'even' : 'odd',
     }
   })
+
   const digitVotes = Array.from({ length: 10 }, (_, digit) => ({
     digit,
     votes: windows.filter((window) => window.dominantDigit === digit).length,
