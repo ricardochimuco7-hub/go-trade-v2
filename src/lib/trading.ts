@@ -200,7 +200,7 @@ export class TradingSession {
       multiplier: 2,
       maxSteps: 4,
       maxStake: Number.MAX_SAFE_INTEGER,
-      maxLosses: 100,
+      maxLosses: Number.MAX_SAFE_INTEGER,
       target,
       limit,
       type: 'AUTO',
