@@ -38,7 +38,7 @@ export function getOriginalStrategySignal(signal:Signal|null) {
 /** Public read-only adapter for Confluência Total; it delegates to the original calculator. */
 export function getOriginalStrategyVote(samples:Sample[], priorSignals:Signal[], targetEpoch:number) {
   const signal = calculate(samples, priorSignals, targetEpoch)
-  return { ...getOriginalStrategySignal(signal), epoch:targetEpoch }
+  return { ...getOriginalStrategySignal(signal), epoch:targetEpoch, signal }
 }
 function readSaved(): {signals:Signal[];marks:Record<string,Mark>} { try { const x=JSON.parse(localStorage.getItem(STORAGE)||'{}'); return {signals:Array.isArray(x.signals)?x.signals:[],marks:x.marks||{}} } catch { return {signals:[],marks:{}} } }
 function download(name:string,content:string,type:string) { const a=document.createElement('a'); const url=URL.createObjectURL(new Blob([content],{type})); a.href=url;a.download=name;a.click();URL.revokeObjectURL(url) }
