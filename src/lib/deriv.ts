@@ -1,7 +1,8 @@
 // The OAuth client ID identifies the public application. PKCE requires no client secret.
 export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
 export const REDIRECT_URI = 'https://gotrade.ricardochimuco7.workers.dev'
-export const SYMBOL = 'R_100'
+// Current Options API symbol for Volatility 100 (1-second) Index.
+export const SYMBOL = '1HZ100V'
 export const MARKET_SOCKET =
   'wss://api.derivws.com/trading/v1/options/ws/public'
 const ACCOUNTS_URL = 'https://api.derivws.com/trading/v1/options/accounts'
@@ -76,7 +77,8 @@ export async function signIn() {
     'SHA-256',
     new TextEncoder().encode(verifier),
   )
-  sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }))
+  // localStorage survives an OAuth round-trip that returns in a new browser tab.
+  localStorage.setItem(PKCE, JSON.stringify({ verifier, state }))
 
   const url = new URL('https://auth.deriv.com/oauth2/auth')
   url.search = new URLSearchParams({
@@ -126,7 +128,8 @@ export async function restoreSession(): Promise<Session | null> {
     url.pathname + url.search + url.hash,
   )
 
-  const stored = sessionStorage.getItem(PKCE)
+  const stored = localStorage.getItem(PKCE) ?? sessionStorage.getItem(PKCE)
+  localStorage.removeItem(PKCE)
   sessionStorage.removeItem(PKCE)
   sessionStorage.removeItem(SESSION)
   const attempt: { state: string; verifier: string } | null = stored
@@ -181,6 +184,7 @@ export async function restoreSession(): Promise<Session | null> {
 
 export function clearSession() {
   sessionStorage.removeItem(SESSION)
+  localStorage.removeItem(PKCE)
   sessionStorage.removeItem(PKCE)
 }
 
