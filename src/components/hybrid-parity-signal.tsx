@@ -63,8 +63,8 @@ export function HybridParitySignal({
   const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
     Boolean(account && aiInitialValue <= account.balance)
   useEffect(() => {
-    if (feedLive && signal && secondAllowed) onSignalReady(signal, next)
-  }, [signal, next, secondAllowed, onSignalReady, feedLive])
+    if (aiRunning && feedLive && signal && secondAllowed) onSignalReady(signal, next)
+  }, [signal, next, secondAllowed, onSignalReady, feedLive, aiRunning])
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
     const base = accumulate ? samples.filter(s => s.epoch >= Math.floor(Date.now() / 1000) - keepHours * 3600) : samples
