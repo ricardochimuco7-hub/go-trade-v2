@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lastDigit } from '../lib/use-market'
 import type { Tick, Account } from '../lib/deriv'
-import type { TradingState } from '../lib/trading'
+import { currencyDecimals, type TradingState } from '../lib/trading'
 
 type Side = 'PAR' | 'ÍMPAR'
 type Sample = { epoch: number; digit: number }
@@ -60,7 +60,8 @@ export function HybridParitySignal({
   const aiInitialValue = aiAmount(aiInitial)
   const aiTargetValue = aiAmount(aiTarget)
   const aiLimitValue = aiAmount(aiLimit)
-  const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
+  const aiDecimals = currencyDecimals(account?.currency ?? 'USD')
+  const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0 && Math.round(value * 10 ** aiDecimals) / 10 ** aiDecimals === value) &&
     Boolean(account && aiInitialValue <= account.balance)
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
