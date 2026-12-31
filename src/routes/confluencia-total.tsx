@@ -40,6 +40,8 @@ function originalVote(ticks: Tick[], targetEpoch: number): Vote {
   return { module: MODULES[0], side: result.lado, confidence: result.confianca, active: result.ativo && Boolean(result.lado), reason: result.estado }
 }
 
+function getHoursConfluenceVote(_history: number[], _targetEpoch: number): Side | null { return null }
+
 function evaluateSlot(ticks: Tick[], targetEpoch: number, now: number, immediate: boolean): Slot {
   const history = ticks.filter(tick => tick.epoch < targetEpoch)
   const digits = history.map(lastDigit)
@@ -52,7 +54,7 @@ function evaluateSlot(ticks: Tick[], targetEpoch: number, now: number, immediate
     votes.push({ module: MODULES[1], side: null, confidence: 0, active: false, reason: 'O PRO vota apenas no slot imediato.' })
   }
   // Future adapter point: replace this null result with the exported CF Horas vote when that module exists.
-  const hoursVote: Side | null = HOURS_CONFLUENCE_AVAILABLE ? null : null
+  const hoursVote: Side | null = HOURS_CONFLUENCE_AVAILABLE ? getHoursConfluenceVote(digits, targetEpoch) : null
   votes.push({ module: MODULES[2], side: hoursVote, confidence: 0, active: Boolean(hoursVote), reason: 'Módulo indisponível/inativo.' })
   if (immediate) {
     const transition = getTransitionParityVote(digits)
@@ -159,6 +161,8 @@ function TotalConfluencePage() {
   const activeModules = current.votes.filter(vote => vote.active).length
   const overall = backtest.reduce((sum, row) => ({ occurrences: sum.occurrences + row.occurrences, sg: sum.sg + row.sg, g1: sum.g1 + row.g1, g2: sum.g2 + row.g2, loss: sum.loss + row.loss }), { occurrences: 0, sg: 0, g1: 0, g2: 0, loss: 0 })
   const totalHits = overall.sg + overall.g1 + overall.g2
+  const firstAccuracy = overall.occurrences ? overall.sg / overall.occurrences * 100 : 0
+  const randomLike = overall.occurrences > 0 && Math.abs(firstAccuracy - 50) <= 3
   const statusText = current.state === 'UNÂNIME' ? 'SINAL VÁLIDO' : current.state === 'PARCIAL' ? current.active + '/' + current.total + ' módulos ativos, sem confluência' : current.state === 'PRÉ-SINAL' ? 'PRÉ-SINAL — apenas acompanhamento' : current.state === 'DIVIDIDA' ? 'SEM CONFLUÊNCIA — votos divididos' : current.state === 'MAJORITÁRIA' ? 'MAIORIA SEM UNANIMIDADE' : 'SEM SINAL'
   return <>
     <header className="site-header"><div className="shell header-row">
@@ -186,7 +190,7 @@ function TotalConfluencePage() {
       <section className="panel ct-backtest"><div className="ct-section-title"><div><h2>Backtest por concordância</h2><p>SG = acerto no 1º tiro; G1/G2 = recuperação nos dois ticks seguintes.</p></div><span>{market.ticks.length} ticks no feed</span></div>
         <div className="ct-overall-stats"><article><span>Ocorrências</span><b>{overall.occurrences}</b></article><article><span>SG · 1º tiro</span><b>{overall.sg}</b></article><article><span>G1</span><b>{overall.g1}</b></article><article><span>G2</span><b>{overall.g2}</b></article><article><span>LOSS</span><b>{overall.loss}</b></article><article><span>Assertividade com gale</span><b>{overall.occurrences?((totalHits/overall.occurrences)*100).toFixed(1).replace('.',',')+'%':'—'}</b></article><article><span>Assertividade no 1º tiro</span><b>{overall.occurrences?((overall.sg/overall.occurrences)*100).toFixed(1).replace('.',',')+'%':'—'}</b></article></div>
         <div className="ct-backtest-stats">{backtest.map(row=><article key={row.name}><span>{row.name}</span><strong>{row.occurrences?row.first.toFixed(1).replace('.',',')+'%':'—'}</strong><small>{row.occurrences} ocorrências · margem ±{row.margin.toFixed(1).replace('.',',')} p.p.</small><small>SG {row.sg} · G1 {row.g1} · G2 {row.g2} · LOSS {row.loss}</small></article>)}</div>
-        <p className="ct-warning">A CF de Horas precisa de pelo menos 3 horas de histórico para analisar as 2 horas anteriores. Neste momento está indisponível e não entra no cálculo. A amostra atual do feed é curta; perto de 50% no 1º tiro é compatível com comportamento aleatório. Resultados passados não garantem resultados futuros.</p>
+        <p className="ct-warning">A CF de Horas precisa de pelo menos 3 horas de histórico para analisar as 2 horas anteriores. Neste momento está indisponível e não entra no cálculo. {randomLike?'A assertividade no 1º tiro está perto de 50%, compatível com comportamento aleatório.':'A leitura depende da amostra disponível; o feed atual é curto e não permite concluir vantagem estatística.'} Resultados passados não garantem resultados futuros.</p>
       </section>
       <section className="ct-robot-output"><strong>Saída preparada para o Robô — desligada</strong><p><code>getTotalConfluenceSignal(ticks, targetEpoch)</code> devolve ativo, horaEntrada, lado, confianca, concordancia, estado e modulos. Só devolve ativo e lado quando todos os módulos disponíveis votam no mesmo lado. Não existe integração de execução.</p></section>
     </main>
