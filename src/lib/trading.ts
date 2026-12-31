@@ -18,6 +18,7 @@ export type Settings = {
   target: number
   limit: number
   type: ContractType | 'AUTO'
+  manual: boolean
 }
 
 type Trade = {
@@ -347,8 +348,11 @@ export class TradingSession {
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
     const requested = this.settings.type
-    // PAR/ÍMPAR dependem do último dígito, que não oferece por si só uma
-    // vantagem preditiva demonstrável. O motor bloqueia essas entradas.
+    // No modo manual, respeitar a escolha explícita do utilizador.
+    // No modo automático, Par/Ímpar continua bloqueado sem sinal validado.
+    if (this.settings.manual) {
+      return requested === 'AUTO' ? null : requested
+    }
     if (requested === 'DIGITEVEN' || requested === 'DIGITODD') return null
     if (this.prices.length < 30) return null
     const values = this.prices.slice(-30)
@@ -523,6 +527,10 @@ export class TradingSession {
     else if (stake > this.state.balance)
       this.finish({
         notice: 'A próxima stake ultrapassa o saldo disponível. O bot foi parado para proteger a conta.',
+      })
+    else if (settings.manual)
+      this.finish({
+        notice: 'Entrada manual concluída. Escolhe novamente Par ou Ímpar e confirma a próxima entrada quando estiveres pronto.',
       })
     else this.propose()
   }
