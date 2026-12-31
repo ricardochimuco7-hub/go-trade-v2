@@ -214,51 +214,52 @@ function Dashboard() {
   return (
     <>
       <header className="site-header">
-        <div className="shell header-row">
-          <a className="brand" href="#painel" aria-label="Go Trade, painel">
-            <span className="brand-icon">
-              <Zap
-                size={20}
-                strokeWidth={2.5}
-                fill="currentColor"
-                aria-hidden="true"
-              />
-            </span>
-            <span>
-              Go<span className="brand-accent"> Trade</span>
-            </span>
+        <div className="shell header-layout">
+          <div className="header-row">
+            <a className="brand" href="#painel" aria-label="Go Trade, painel">
+              <span className="brand-icon">
+                <Zap size={20} strokeWidth={2.5} aria-hidden="true" />
+              </span>
+              <span className="brand-name">
+                Go<span className="brand-accent"> Trade</span>
+              </span>
+              <span className="brand-badge">V2</span>
+            </a>
+            {token ? (
+              <button
+                className="button button-primary auth-button"
+                type="button"
+                onClick={exit}
+                disabled={busy || realAccountCreating}
+              >
+                <LogOut size={16} aria-hidden="true" /> Sair
+              </button>
+            ) : (
+              <button
+                className="button button-primary auth-button"
+                type="button"
+                onClick={() => void enter()}
+                disabled={checkingLogin}
+              >
+                <LogIn size={16} aria-hidden="true" />{' '}
+                {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
+              </button>
+            )}
+          </div>
+          <a className="button button-outline header-secondary" href="#painel">
+            <LayoutDashboard size={15} aria-hidden="true" /> Visão geral
           </a>
-          <nav aria-label="Navegação principal">
+          <nav className="main-navigation" aria-label="Navegação principal">
             <a className="nav-current" href="#painel">
-              <LayoutDashboard size={15} aria-hidden="true" /> Painel
+              <LayoutDashboard size={16} aria-hidden="true" /> Painel
             </a>
             <a href="/estrategias">
-              <Layers size={15} aria-hidden="true" /> Estratégias
+              <Layers size={16} aria-hidden="true" /> Estratégias
             </a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
           </nav>
-          {token ? (
-            <button
-              className="button button-outline auth-button"
-              type="button"
-              onClick={exit}
-              disabled={busy || realAccountCreating}
-            >
-              <LogOut size={16} aria-hidden="true" /> Sair
-            </button>
-          ) : (
-            <button
-              className="button button-primary auth-button"
-              type="button"
-              onClick={() => void enter()}
-              disabled={checkingLogin}
-            >
-              <LogIn size={16} aria-hidden="true" />{' '}
-              {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
-            </button>
-          )}
         </div>
       </header>
 
