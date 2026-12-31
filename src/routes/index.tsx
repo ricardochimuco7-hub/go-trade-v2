@@ -431,13 +431,15 @@ function Dashboard() {
           />
         </section>
 
-        {activeMode === 'robot' ? (
+        {activeMode === 'robot' || activeMode === 'manual' ? (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} />
             <BotPanel
+              key={activeMode}
               account={account}
               trade={trade}
               busy={busy}
+              manual={activeMode === 'manual'}
               onStart={(settings) => session.current?.start(settings)}
               onStop={() => session.current?.stop()}
               onReview={() => session.current?.acknowledgeReview()}
@@ -447,16 +449,17 @@ function Dashboard() {
           <div className="workspace">
             <MarketPanel ticks={market.ticks} />
             <section className="panel mode-placeholder" aria-live="polite">
-              <span className="mode-kicker">GO TRADE V2 / {activeMode === 'manual' ? '01' : '03'}</span>
-              <h2>{activeMode === 'manual' ? 'Operação Manual' : 'Inteligência Artificial Híbrida'}</h2>
+              <span className="mode-kicker">GO TRADE V2 / 03</span>
+              <h2>Inteligência Artificial Híbrida</h2>
               <p>
-                {activeMode === 'manual'
-                  ? 'A área de operação manual está a ser integrada ao motor de negociação da Deriv. As entradas permanecerão bloqueadas até a validação de contrato, mercado, duração e limites de risco.'
-                  : 'A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros. A execução automática só será permitida depois da tua autorização e da configuração dos limites de risco.'}
+                A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros.
+                A execução só será permitida depois da tua autorização e da configuração
+                dos limites de risco. Nenhuma operação será iniciada neste modo enquanto
+                a análise e a autorização não estiverem implementadas e validadas.
               </p>
               <div className="mode-status">
                 <span className="status-dot" />
-                {activeMode === 'manual' ? 'Execução manual ainda não ativada' : 'IA híbrida em preparação'}
+                IA híbrida em preparação
               </div>
               <button
                 type="button"
@@ -538,15 +541,17 @@ function BotPanel({
   onStart,
   onStop,
   onReview,
+  manual,
 }: {
   account: Account | null
   trade: TradingState | null
   busy: boolean
+  manual: boolean
   onStart: (settings: Settings) => void
   onStop: () => void
   onReview: () => void
 }) {
-  const [type, setType] = useState<ContractType | 'AUTO'>('AUTO')
+  const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -564,6 +569,7 @@ function BotPanel({
     target: parseNumber(target),
     limit: parseNumber(limit),
     type,
+    manual,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -636,7 +642,7 @@ function BotPanel({
             <Settings2 size={19} aria-hidden="true" />
           </span>
           <div>
-            <h2 id="bot-heading">Configuração do bot</h2>
+            <h2 id="bot-heading">{manual ? 'Operação manual' : 'Configuração do bot'}</h2>
             <p>{SYMBOL} · Duração de 1 tick</p>
           </div>
         </div>
@@ -653,13 +659,10 @@ function BotPanel({
         <fieldset className="strategy" disabled={locked}>
           <legend>Estratégia do motor</legend>
           <div className="segmented">
-            {([
-              ['AUTO', 'Automático'],
-              ['CALL', 'CALL'],
-              ['PUT', 'PUT'],
-              ['DIGITEVEN', 'Par'],
-              ['DIGITODD', 'Ímpar'],
-            ] as const).map(([value, label]) => (
+            {(manual
+              ? ([['DIGITEVEN', 'Par'], ['DIGITODD', 'Ímpar']] as const)
+              : ([['AUTO', 'Automático'], ['CALL', 'CALL'], ['PUT', 'PUT'], ['DIGITEVEN', 'Par'], ['DIGITODD', 'Ímpar']] as const)
+            ).map(([value, label]) => (
               <label className="segment" key={value}>
                 <input
                   type="radio"
@@ -675,8 +678,9 @@ function BotPanel({
             ))}
           </div>
           <p className="field-hint">
-            Automático analisa EMA 9/21 e RSI 14. Par/Ímpar fica bloqueado
-            enquanto não houver vantagem estatística comprovada.
+            {manual
+              ? 'Escolhe Par ou Ímpar. Cada entrada será enviada apenas após clicares em Iniciar; os limites de stake, perdas, take profit e stop loss continuam ativos.'
+              : 'Automático analisa EMA 9/21 e RSI 14. As entradas Par/Ímpar não são selecionadas automaticamente neste modo.'}
           </p>
         </fieldset>
         <fieldset
@@ -788,8 +792,7 @@ function BotPanel({
             type="submit"
             disabled={!canStart}
           >
-            <Play size={16} fill="currentColor" aria-hidden="true" /> Iniciar
-            bot
+            <Play size={16} fill="currentColor" aria-hidden="true" /> {manual ? 'Executar entrada' : 'Iniciar bot'}
           </button>
         )}
         {!busy && trade?.mode !== 'review' && (
