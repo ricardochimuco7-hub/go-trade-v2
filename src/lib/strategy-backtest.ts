@@ -59,6 +59,7 @@ export function backtestStrategy(
     let wonLevel: number | null = null
     let gale = 0
     let cycleStarted = false
+    let cycleCompleted = false
 
     while (gale <= 6 && index < history.length - 1) {
       const prefix = history.slice(0, index + 1)
@@ -80,19 +81,24 @@ export function backtestStrategy(
       if (won) {
         wins += 1
         wonLevel = gale
+        cycleCompleted = true
         break
       }
       if (gale < 6) reached.push(gale + 1)
       gale += 1
+      if (gale > 6) cycleCompleted = true
       index += 1
     }
 
-    if (cycleStarted) {
+    if (cycleStarted && cycleCompleted) {
       completed.push({ wonLevel, reached })
       // The next cycle begins after the outcome tick of this completed cycle.
       index += 1
-    } else {
+    } else if (!cycleStarted) {
       index += 1
+    } else {
+      // Do not count a cycle still waiting for its next signal at the end of the window.
+      break
     }
   }
 
