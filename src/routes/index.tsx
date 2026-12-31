@@ -594,6 +594,7 @@ function BotPanel({
     limit: parseNumber(limit),
     type,
     manual,
+    strategyId: !manual && type === 'AUTO' ? strategyId : undefined,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
