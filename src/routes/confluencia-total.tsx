@@ -3,8 +3,6 @@ import { Activity, ArrowLeft, Copy, ShieldCheck, Waves } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { SYMBOL } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
-import { ROBOT_STRATEGIES } from '../lib/strategy-performance'
-import { updateVirtualStrategyPerformance } from '../lib/strategy-backtest'
 import type { Tick } from '../lib/deriv'
 import { getOriginalStrategyVote } from './estrategia-original'
 import { getTechnicalProConfluenceVote } from './analise-tecnica-pro'
@@ -144,13 +142,6 @@ export function getTotalConfluenceSignal(ticks: Tick[], targetEpoch = nextSlot(M
 
 function TotalConfluencePage() {
   const market = useMarket(SYMBOL)
-  useEffect(() => {
-    if (!market.historyReady) return
-    for (const strategy of ROBOT_STRATEGIES) {
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 100)
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 200)
-    }
-  }, [market.historyReady, market.ticks])
   const [slotFilters, setSlotFilters] = useState<SlotFilters>(DEFAULT_SLOT_FILTERS)
   const now = Math.floor(Date.now() / 1000)
   const slots = useMemo(() => slotsAhead(now).map((epoch, index) => { const slot = evaluateSlot(market.ticks, epoch, now, index === 0); return slotEnabled(epoch, slotFilters) ? slot : { ...slot, votes: slot.votes.map(vote => ({ ...vote, side: null, active: false, reason: 'Slot desativado no filtro.' })), par: 0, impar: 0, active: 0, side: null, state: 'SEM SINAL' as const } }), [market.ticks, now, slotFilters])
