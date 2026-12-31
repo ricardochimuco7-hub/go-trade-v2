@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, Copy, ShieldCheck, Waves } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { SYMBOL } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
 import type { Tick } from '../lib/deriv'
@@ -22,7 +22,7 @@ const clock = (epoch: number) => new Date(epoch * 1000).toLocaleTimeString('pt-P
 const parity = (digit: number): Side => digit % 2 === 0 ? 'PAR' : 'ÍMPAR'
 const slotTime = (epoch: number) => new Date(epoch * 1000).getSeconds()
 const nextSlot = (now: number) => Math.floor(now / 20) * 20 + 20
-const slotsAhead = (now: number) => Array.from({ length: 9 }, (_, index) => nextSlot(now) + index * 20) }
+const slotsAhead = (now: number) => Array.from({ length: 9 }, (_, index) => nextSlot(now) + index * 20)
 
 function slotEnabled(epoch: number, filters: SlotFilters) { const second = slotTime(epoch); return second === 0 ? filters.s00 : second === 20 ? filters.s20 : second === 40 ? filters.s40 : false }
 
