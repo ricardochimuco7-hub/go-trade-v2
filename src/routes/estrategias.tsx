@@ -1,7 +1,36 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, Plus, ShieldCheck, Target, Zap } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
+
+const STRATEGY_STORAGE_KEY = 'go-trade-strategies-v1'
+const DEFAULT_RULES: Rule[] = [
+  { id: 'three', title: 'Reversão após 3', run: 3, description: '3 pares seguidos → Ímpar; 3 ímpares seguidos → Par.', enabled: true },
+  { id: 'four', title: 'Reversão após 4', run: 4, description: '4 pares seguidos → Ímpar; 4 ímpares seguidos → Par.', enabled: true },
+]
+function loadRules(): Rule[] {
+  if (typeof window === 'undefined') return DEFAULT_RULES
+  try {
+    const saved = window.localStorage.getItem(STRATEGY_STORAGE_KEY)
+    if (!saved) return DEFAULT_RULES
+    const parsed: unknown = JSON.parse(saved)
+    if (!Array.isArray(parsed)) return DEFAULT_RULES
+    const valid = parsed.filter((item): item is Rule =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as Rule).id === 'string' &&
+      typeof (item as Rule).title === 'string' &&
+      Number.isInteger((item as Rule).run) &&
+      (item as Rule).run >= 2 &&
+      (item as Rule).run <= 9 &&
+      typeof (item as Rule).description === 'string' &&
+      typeof (item as Rule).enabled === 'boolean'
+    )
+    return valid.length ? valid : DEFAULT_RULES
+  } catch {
+    return DEFAULT_RULES
+  }
+}
 
 export const Route = createFileRoute('/estrategias')({ component: StrategiesPage })
 type Rule = { id: string; title: string; run: number; description: string; enabled: boolean }
@@ -29,15 +58,16 @@ function analyse(ticks: { quote: number; pip_size: number }[], run: number) {
 
 function StrategiesPage() {
   const market = useMarket()
-  const [rules, setRules] = useState<Rule[]>([
-    { id: 'three', title: 'Reversão após 3', run: 3, description: '3 pares seguidos → Ímpar; 3 ímpares seguidos → Par.', enabled: true },
-    { id: 'four', title: 'Reversão após 4', run: 4, description: '4 pares seguidos → Ímpar; 4 ímpares seguidos → Par.', enabled: true },
-  ])
+  const [rules, setRules] = useState<Rule[]>(loadRules)
   const [title, setTitle] = useState('Minha estratégia')
   const [run, setRun] = useState('5')
   const [creating, setCreating] = useState(false)
   const stats = useMemo(() => Object.fromEntries(rules.map((rule) => [rule.id, analyse(market.ticks, rule.run)])), [market.ticks, rules])
   const active = rules.filter((rule) => rule.enabled).length
+
+  useEffect(() => {
+    window.localStorage.setItem(STRATEGY_STORAGE_KEY, JSON.stringify(rules))
+  }, [rules])
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,7 +101,7 @@ function StrategiesPage() {
           <p className="strategy-footnote">Precisão calculada comparando cada sinal histórico com o tick seguinte. Não representa garantia nem rentabilidade de operações.</p>
         </article>
       })}</section>
-      <aside className="strategy-disclaimer panel"><ShieldCheck size={20} /><p><strong>Execução protegida.</strong> Esta página monitoriza e mede as regras com ticks recebidos em tempo real. A ativação aqui não envia ordens à Deriv nem altera os limites do robô; a ligação destas regras ao motor de execução será validada separadamente antes de qualquer operação automática.</p></aside>
+      <aside className="strategy-disclaimer panel"><ShieldCheck size={20} /><p><strong>Execução protegida.</strong> Esta página monitoriza e mede as regras com ticks recebidos em tempo real. As regras ativas são usadas pelo robô quando selecionas Automático. Cada sinal é processado apenas com ticks novos; continuam obrigatórios os limites de stake, perdas, take profit e stop loss configurados no painel.</p></aside>
     </main>
   </>
 }
