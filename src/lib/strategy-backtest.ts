@@ -34,11 +34,6 @@ export function backtestStrategy(
   ticks: Tick[],
   tickWindow = 100,
 ): HistoricalStrategyResult {
-  const emptyLevels = () => Array.from({ length: 7 }, () => ({
-    wins: 0,
-    samples: 0,
-    rate: null,
-  } as BacktestLevel))
   const sorted = ticks.slice().sort((a, b) => a.epoch - b.epoch)
   const history = strategyId === 'hybrid-ai'
     ? [...new Map(sorted.map(tick => [Math.floor(tick.epoch / 20) * 20, tick])).values()].slice(-Math.max(5, tickWindow))
