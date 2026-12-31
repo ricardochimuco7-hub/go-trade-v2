@@ -39,7 +39,10 @@ export function backtestStrategy(
     samples: 0,
     rate: null,
   } as BacktestLevel))
-  const history = ticks.slice().sort((a, b) => a.epoch - b.epoch).slice(-Math.max(5, tickWindow))
+  const sorted = ticks.slice().sort((a, b) => a.epoch - b.epoch)
+  const history = strategyId === 'hybrid-ai'
+    ? [...new Map(sorted.map(tick => [Math.floor(tick.epoch / 20) * 20, tick])).values()].slice(-Math.max(5, tickWindow))
+    : sorted.slice(-Math.max(5, tickWindow))
   let signals = 0
   let wins = 0
   const completed: { wonLevel: number | null; reached: number[] }[] = []
@@ -167,7 +170,8 @@ export function updateVirtualStrategyPerformance(
   const ordered = ticks.slice().sort((a, b) => a.epoch - b.epoch)
   for (let index = 0; index < ordered.length; index += 1) {
     const tick = ordered[index]
-    if (tick.epoch <= state.lastProcessedEpoch) continue
+    const processedEpoch = strategyId === 'hybrid-ai' ? Math.floor(tick.epoch / 20) * 20 : tick.epoch
+    if (processedEpoch <= state.lastProcessedEpoch) continue
 
     if (state.pendingContract && state.currentCycle) {
       const won = (lastDigit(tick) % 2 === 0) === (state.pendingContract === 'DIGITEVEN')
@@ -200,7 +204,7 @@ export function updateVirtualStrategyPerformance(
         // Keep monitoring; a strategy error must not affect real trading.
       }
     }
-    state.lastProcessedEpoch = tick.epoch
+    state.lastProcessedEpoch = processedEpoch
   }
 
   try {
