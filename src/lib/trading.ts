@@ -1,4 +1,5 @@
 import { getRobotStrategySignal, type RobotStrategyId } from './strategy-signals'
+import { recordStrategyCycle } from './strategy-performance'
 import {
   DerivHttpError,
   getTradingUrl,
@@ -119,6 +120,7 @@ export class TradingSession {
   private lastExternalSlot = 0
   private pendingAI?: ReturnType<typeof setTimeout>
   private pendingAISlot = 0
+  private cycleReachedLevels = [0]
 
   constructor(
     private readonly account: Account,
@@ -176,6 +178,7 @@ export class TradingSession {
     }
     this.settings = { ...settings, strategyRuns: [...new Set(strategyRuns)] }
     this.externalMode = settings.strategyId === 'hybrid-ai'
+    this.cycleReachedLevels = [0]
     this.lastExternalSlot = 0
     this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
     this.set({
@@ -646,6 +649,8 @@ export class TradingSession {
       },
       ...this.state.trades,
     ]
+    const level = Math.max(0, Math.min(6, this.state.step - 1))
+    if (!this.cycleReachedLevels.includes(level)) this.cycleReachedLevels.push(level)
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
     const step =
       result < 0 && this.state.step < settings.maxSteps
@@ -656,6 +661,23 @@ export class TradingSession {
         ? this.round(this.state.stake * settings.multiplier)
         : settings.initial
     this.set({ profit, trades, stake, step, lossStreak })
+
+    const cycleEnded = result >= 0 ||
+      (result < 0 && (
+        this.state.step >= settings.maxSteps ||
+        profit <= -settings.limit ||
+        lossStreak >= settings.maxLosses ||
+        stake > settings.maxStake ||
+        stake > this.state.balance
+      ))
+    if (cycleEnded && settings.strategyId) {
+      recordStrategyCycle(this.account.account_id, settings.strategyId, {
+        time: sellTime ? sellTime * 1000 : Date.now(),
+        wonLevel: result > 0 ? level : null,
+        reached: [...this.cycleReachedLevels],
+      })
+      this.cycleReachedLevels = [0]
+    }
 
     if (profit >= settings.target)
       this.finish({ notice: 'Meta de lucro atingida.' })
