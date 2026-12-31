@@ -1799,3 +1799,24 @@ figure {
 .ct-slot-filters{display:flex;align-items:center;flex-wrap:wrap;gap:.85rem;margin:.2rem 0 .9rem;padding:.7rem;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.72rem}
 .ct-slot-filters label{display:flex;align-items:center;gap:.35rem;color:var(--text)}
 .ct-slot-filters input{accent-color:var(--accent)}
+
+.strategy-performance{margin:.15rem 0 1rem;padding:.75rem;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.018);min-width:0}
+.performance-heading{display:flex;align-items:center;justify-content:space-between;gap:.65rem;margin-bottom:.65rem}
+.performance-heading strong{display:block;font-size:.75rem;letter-spacing:.01em}
+.performance-heading small{display:block;margin-top:.2rem;color:var(--muted);font-size:.61rem}
+.performance-switch{display:flex;flex-shrink:0;gap:2px;padding:2px;border:1px solid var(--border);border-radius:7px}
+.performance-switch button{padding:.28rem .45rem;border:0;border-radius:5px;background:transparent;color:var(--muted);font:600 .61rem inherit;cursor:pointer}
+.performance-switch button.is-active{background:var(--surface-raised);color:var(--text)}
+.performance-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.performance-table{width:100%;min-width:420px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.performance-table th,.performance-table td{padding:.42rem .28rem;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+.performance-table thead th{color:var(--muted);font-size:.58rem;font-weight:600}
+.performance-table thead th:first-child{text-align:left}
+.performance-table tbody th{text-align:left;font-size:.62rem;font-weight:600}
+.performance-table tbody th span,.performance-table tbody th small{display:block}
+.performance-table tbody th small,.performance-table td small{margin-top:.12rem;color:var(--muted);font-size:.53rem;font-weight:400}
+.performance-table td strong{font:700 .65rem var(--mono)}
+.performance-table tr.is-current th:first-child{color:var(--accent)}
+.performance-table tbody tr:last-child th,.performance-table tbody tr:last-child td{border-bottom:0}
+.performance-note{margin:.55rem 0 0;color:var(--muted);font-size:.58rem;line-height:1.4}
+@media(max-width:480px){.strategy-performance{padding:.6rem}.performance-heading{align-items:flex-start}.performance-heading strong{font-size:.69rem}.performance-heading small{font-size:.56rem}.performance-table{min-width:395px}}
