@@ -56,7 +56,7 @@ export function HybridParitySignal({
   const [aiConfirm, setAiConfirm] = useState(false)
   const aiRunning = trade?.mode === 'running' || trade?.mode === 'stopping'
   const aiReady = Boolean(feedLive && account && trade?.connection === 'ready' && trade.mode === 'idle')
-  const aiAmount = (value: string) => /^\d+(?:[.,]\\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
+  const aiAmount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
   const aiInitialValue = aiAmount(aiInitial)
   const aiTargetValue = aiAmount(aiTarget)
   const aiLimitValue = aiAmount(aiLimit)
