@@ -2,7 +2,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, Copy, ShieldCheck, Waves } from 'lucide-react'
 import { useMemo } from 'react'
 import { SYMBOL } from '../lib/deriv'
-import { lastDigit, useMarket, type Tick } from '../lib/use-market'
+import { lastDigit, useMarket } from '../lib/use-market'
+import type { Tick } from '../lib/deriv'
 import { getOriginalStrategyVote } from './estrategia-original'
 import { getTechnicalProConfluenceVote } from './analise-tecnica-pro'
 import { getTransitionParityVote } from './transicao-par-impar'
@@ -11,7 +12,7 @@ export const Route = createFileRoute('/confluencia-total')({ component: TotalCon
 
 type Side = 'PAR' | 'ÍMPAR'
 type Vote = { module: string; side: Side | null; confidence: number; active: boolean; reason: string }
-type Slot = { epoch: number; time: string; votes: Vote[]; par: number; impar: number; active: number; total: number; side: Side | null; state: 'UNÂNIME' | 'PARCIAL' | 'PRÉ-SINAL' | 'DIVIDIDA' | 'MAJORITÁRIA' | 'SEM SINAL'; confidence: number; early: boolean }
+type Slot = { epoch: number; time: string; votes: Vote[]; par: number; impar: number; active: number; total: number; required: number; side: Side | null; state: 'UNÂNIME' | 'PARCIAL' | 'PRÉ-SINAL' | 'DIVIDIDA' | 'MAJORITÁRIA' | 'SEM SINAL'; confidence: number; early: boolean }
 
 const HOURS_CONFLUENCE_AVAILABLE = false
 const MODULES = ['Estratégia Original', 'Análise PRO', 'Confluência de Horas', 'Transição Par/Ímpar'] as const
@@ -60,10 +61,11 @@ function evaluateSlot(ticks: Tick[], targetEpoch: number, now: number, immediate
   const par = activeVotes.filter(vote => vote.side === 'PAR').length
   const impar = activeVotes.filter(vote => vote.side === 'ÍMPAR').length
   const active = activeVotes.length
-  const total = MODULES.length - (HOURS_CONFLUENCE_AVAILABLE ? 0 : 1)
+  const total = MODULES.length
+  const required = HOURS_CONFLUENCE_AVAILABLE ? MODULES.length : MODULES.length - 1
   let state: Slot['state'] = 'SEM SINAL'
   let side: Side | null = null
-  if (active === total && (par === total || impar === total)) {
+  if (active === required && (par === required || impar === required)) {
     state = 'UNÂNIME'
     side = par ? 'PAR' : 'ÍMPAR'
   } else if (par === impar && active > 1) {
@@ -71,15 +73,15 @@ function evaluateSlot(ticks: Tick[], targetEpoch: number, now: number, immediate
   } else if (active === 1) {
     state = 'PRÉ-SINAL'
     side = par ? 'PAR' : 'ÍMPAR'
-  } else if (active < total && Math.max(par, impar) >= 2) {
+  } else if (active < required && Math.max(par, impar) >= 2) {
     state = 'PARCIAL'
     side = par > impar ? 'PAR' : 'ÍMPAR'
-  } else if (active === total && Math.max(par, impar) > Math.min(par, impar)) {
+  } else if (active === required && Math.max(par, impar) > Math.min(par, impar)) {
     state = 'MAJORITÁRIA'
     side = par > impar ? 'PAR' : 'ÍMPAR'
   }
   const confidence = active ? activeVotes.reduce((sum, vote) => sum + vote.confidence, 0) / active : 0
-  return { epoch: targetEpoch, time: clock(targetEpoch), votes, par, impar, active, total, side, state, confidence, early: targetEpoch - now > 30 }
+  return { epoch: targetEpoch, time: clock(targetEpoch), votes, par, impar, active, total, required, side, state, confidence, early: targetEpoch - now > 30 }
 }
 
 function getBacktest(ticks: Tick[]) {
@@ -125,7 +127,7 @@ export function getTotalConfluenceSignal(ticks: Tick[], targetEpoch = nextSlot(M
     horaEntrada: slot.time,
     lado: unanimous ? slot.side : null,
     confianca: unanimous ? slot.confidence : 0,
-    concordancia: slot.active + '/' + slot.total,
+    concordancia: slot.active + '/' + slot.required,
     estado: unanimous ? 'unânime' : 'sem confluência',
     modulos: slot.votes.filter(vote => vote.active).map(vote => vote.module),
   }
@@ -141,13 +143,16 @@ function TotalConfluencePage() {
   const partial = slots.filter(slot => slot.state === 'PARCIAL' || slot.state === 'MAJORITÁRIA')
   const presignals = slots.filter(slot => slot.state === 'PRÉ-SINAL')
   const future = slots.filter(slot => slot.active > 0)
+  const pending = future.filter(slot => slot.state !== 'UNÂNIME')
   const digits = market.ticks.slice(-30).reverse().map(tick => ({ digit: lastDigit(tick), epoch: tick.epoch }))
   const copyFuture = () => {
     const lines = future.map(slot => slot.time + ' | ' + slot.state + ' | ' + slot.active + '/' + slot.total + ' | PAR ' + slot.par + ' | ÍMPAR ' + slot.impar + (slot.side ? ' | ' + slot.side : ''))
     void navigator.clipboard?.writeText(lines.join('\n'))
   }
-  const noSignals = !confirmed.length && !partial.length && !presignals.length
+  const noSignals = !confirmed.length && !partial.length && !presignals.length && !pending.length
   const activeModules = current.votes.filter(vote => vote.active).length
+  const overall = backtest.reduce((sum, row) => ({ occurrences: sum.occurrences + row.occurrences, sg: sum.sg + row.sg, g1: sum.g1 + row.g1, g2: sum.g2 + row.g2, loss: sum.loss + row.loss }), { occurrences: 0, sg: 0, g1: 0, g2: 0, loss: 0 })
+  const totalHits = overall.sg + overall.g1 + overall.g2
   const statusText = current.state === 'UNÂNIME' ? 'SINAL VÁLIDO' : current.state === 'PARCIAL' ? current.active + '/' + current.total + ' módulos ativos, sem confluência' : current.state === 'PRÉ-SINAL' ? 'PRÉ-SINAL — apenas acompanhamento' : current.state === 'DIVIDIDA' ? 'SEM CONFLUÊNCIA — votos divididos' : current.state === 'MAJORITÁRIA' ? 'MAIORIA SEM UNANIMIDADE' : 'SEM SINAL'
   return <>
     <header className="site-header"><div className="shell header-row">
@@ -170,9 +175,10 @@ function TotalConfluencePage() {
       <section className="panel ct-lookahead"><div className="ct-section-title"><div><h2>Look-ahead · próximos 9 slots</h2><p>Janela aproximada de 3 minutos. ANTECIPADO quando faltam mais de 30 segundos.</p></div><button className="button button-outline" type="button" onClick={copyFuture}><Copy size={15}/> Copiar todos os sinais futuros</button></div>
         <div className="ct-look-grid">{slots.map(slot=><article className="ct-slot-card" key={slot.epoch}><header><strong>{slot.time}</strong>{slot.early&&<span>ANTECIPADO</span>}</header><b className={slot.side==='PAR'?'even':slot.side==='ÍMPAR'?'odd':''}>{slot.side??'—'}</b><small>{slot.state} · {slot.active}/{slot.total}</small><div><span>PAR {slot.par}</span><span>ÍMPAR {slot.impar}</span></div></article>)}</div>
         <div className="ct-look-lists"><section><h3>Confirmadas unânimes <b>{confirmed.length}</b></h3>{confirmed.length?confirmed.map(slot=><p key={slot.epoch}>{slot.time} · {slot.side} · {slot.active}/{slot.total}{slot.early?' · ANTECIPADO':''}</p>):<small>Nenhuma confirmação unânime nos próximos 9 slots.</small>}</section><section><h3>Parciais / maioritárias <b>{partial.length}</b></h3>{partial.length?partial.map(slot=><p key={slot.epoch}>{slot.time} · {slot.state} · {slot.active}/{slot.total}</p>):<small>Nenhuma parcial para acompanhar.</small>}</section><section><h3>Pré-sinais <b>{presignals.length}</b></h3>{presignals.length?presignals.map(slot=><p key={slot.epoch}>{slot.time} · {slot.side} · {slot.active}/{slot.total}</p>):<small>Nenhum pré-sinal para acompanhar.</small>}</section></div>
-        {noSignals&&<p className="ct-empty">Não há sinais nos próximos 9 slots e nenhum sinal pendente.</p>}
+        {pending.length>0&&<section className="ct-pending"><h3>Sinais futuros e pendentes <b>{pending.length}</b></h3>{pending.map(slot=><p key={slot.epoch}>{slot.time} · {slot.state} · {slot.active}/{slot.total} módulos ativos · PAR {slot.par} / ÍMPAR {slot.impar}{slot.early?' · ANTECIPADO':''}</p>)}</section>}{noSignals&&<p className="ct-empty">Não há sinais nos próximos 9 slots e nenhum sinal pendente.</p>}
       </section>
       <section className="panel ct-backtest"><div className="ct-section-title"><div><h2>Backtest por concordância</h2><p>SG = acerto no 1º tiro; G1/G2 = recuperação nos dois ticks seguintes.</p></div><span>{market.ticks.length} ticks no feed</span></div>
+        <div className="ct-overall-stats"><article><span>Ocorrências</span><b>{overall.occurrences}</b></article><article><span>SG · 1º tiro</span><b>{overall.sg}</b></article><article><span>G1</span><b>{overall.g1}</b></article><article><span>G2</span><b>{overall.g2}</b></article><article><span>LOSS</span><b>{overall.loss}</b></article><article><span>Assertividade com gale</span><b>{overall.occurrences?((totalHits/overall.occurrences)*100).toFixed(1).replace('.',',')+'%':'—'}</b></article><article><span>Assertividade no 1º tiro</span><b>{overall.occurrences?((overall.sg/overall.occurrences)*100).toFixed(1).replace('.',',')+'%':'—'}</b></article></div>
         <div className="ct-backtest-stats">{backtest.map(row=><article key={row.name}><span>{row.name}</span><strong>{row.occurrences?row.first.toFixed(1).replace('.',',')+'%':'—'}</strong><small>{row.occurrences} ocorrências · margem ±{row.margin.toFixed(1).replace('.',',')} p.p.</small><small>SG {row.sg} · G1 {row.g1} · G2 {row.g2} · LOSS {row.loss}</small></article>)}</div>
         <p className="ct-warning">A CF de Horas precisa de pelo menos 3 horas de histórico para analisar as 2 horas anteriores. Neste momento está indisponível e não entra no cálculo. A amostra atual do feed é curta; perto de 50% no 1º tiro é compatível com comportamento aleatório. Resultados passados não garantem resultados futuros.</p>
       </section>
