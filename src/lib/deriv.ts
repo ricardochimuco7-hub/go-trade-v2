@@ -1,7 +1,7 @@
 // The OAuth client ID identifies the public application. PKCE requires no client secret.
 export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
 export const REDIRECT_URI = 'https://gotrade.ricardochimuco7.workers.dev'
-export const SYMBOL = 'R_100'
+// Current Options API symbol for Volatility 100 (1-second) Index.\nexport const SYMBOL = '1HZ100V'
 export const MARKET_SOCKET =
   'wss://api.derivws.com/trading/v1/options/ws/public'
 const ACCOUNTS_URL = 'https://api.derivws.com/trading/v1/options/accounts'
