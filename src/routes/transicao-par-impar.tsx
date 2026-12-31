@@ -21,6 +21,31 @@ const initialSettings = () => {
   } catch { return { minimum: 10, updatedAt: '' } }
 }
 
+function calculateRows(digits: number[], minimum: number): Row[] {
+  return Array.from({ length: 10 }, (_, digit) => {
+    let even = 0, odd = 0
+    for (let i = 0; i < digits.length - 1; i++) {
+      if (digits[i] !== digit) continue
+      if (parity(digits[i + 1]) === 'PAR') even++
+      else odd++
+    }
+    const samples = even + odd
+    const evenPct = samples ? even / samples * 100 : 0
+    const oddPct = samples ? odd / samples * 100 : 0
+    const strength = Math.abs(evenPct - oddPct)
+    const side: Side | null = samples < minimum || strength < 5 ? null : evenPct > oddPct ? 'PAR' : 'ÍMPAR'
+    const level: Row['level'] = !side ? 'NEUTRO' : strength < 12 ? 'FRACA' : strength < 25 ? 'MÉDIA' : 'FORTE'
+    return { digit, samples, even, odd, evenPct, oddPct, strength, side, level }
+  })
+}
+
+/** Read-only adapter used by Confluência Total, sharing this module's row calculation. */
+export function getTransitionParityVote(digits: number[], minimum = 10) {
+  const currentDigit = digits.length ? digits[digits.length - 1] : null
+  const row = currentDigit === null ? null : calculateRows(digits, minimum)[currentDigit]
+  return { side: row?.side ?? null, samples: row?.samples ?? 0, strength: row?.strength ?? 0, digit: currentDigit }
+}
+
 function TransitionParityPage() {
   const market = useMarket(SYMBOL)
   const [minimum, setMinimum] = useState(10)
@@ -42,21 +67,7 @@ function TransitionParityPage() {
   }, [minimum, loaded])
 
   const digits = useMemo(() => market.ticks.map(lastDigit), [market.ticks])
-  const rows = useMemo<Row[]>(() => Array.from({ length: 10 }, (_, digit) => {
-    let even = 0, odd = 0
-    for (let i = 0; i < digits.length - 1; i++) {
-      if (digits[i] !== digit) continue
-      if (parity(digits[i + 1]) === 'PAR') even++
-      else odd++
-    }
-    const samples = even + odd
-    const evenPct = samples ? even / samples * 100 : 0
-    const oddPct = samples ? odd / samples * 100 : 0
-    const strength = Math.abs(evenPct - oddPct)
-    const side: Side | null = samples < minimum || strength < 5 ? null : evenPct > oddPct ? 'PAR' : 'ÍMPAR'
-    const level: Row['level'] = !side ? 'NEUTRO' : strength < 12 ? 'FRACA' : strength < 25 ? 'MÉDIA' : 'FORTE'
-    return { digit, samples, even, odd, evenPct, oddPct, strength, side, level }
-  }), [digits, minimum])
+  const rows = useMemo<Row[]>(() => calculateRows(digits, minimum), [digits, minimum])
 
   const currentDigit = digits.length ? digits[digits.length - 1] : null
   const current = currentDigit === null ? null : rows[currentDigit]
