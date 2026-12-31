@@ -19,6 +19,7 @@ export type Settings = {
   limit: number
   type: ContractType | 'AUTO'
   manual: boolean
+  strategyRuns?: number[]
 }
 
 type Trade = {
@@ -110,6 +111,8 @@ export class TradingSession {
   private order?: Order
   private settings?: Settings
   private prices: number[] = []
+  private parityTicks: { quote: number; pip_size: number; epoch: number }[] = []
+  private lastParitySignalEpoch = 0
   private activeType?: ContractType
 
   constructor(
@@ -141,7 +144,27 @@ export class TradingSession {
       this.socket?.readyState !== WebSocket.OPEN
     )
       return
-    this.settings = settings
+    let strategyRuns: number[] = []
+    try {
+      const saved = localStorage.getItem('go-trade-strategies-v1')
+      const parsed: unknown = saved ? JSON.parse(saved) : []
+      if (Array.isArray(parsed)) {
+        strategyRuns = parsed
+          .filter((item): item is { run: number; enabled: boolean } =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            Number.isInteger((item as { run?: unknown }).run) &&
+            typeof (item as { enabled?: unknown }).enabled === 'boolean' &&
+            (item as { enabled: boolean }).enabled,
+          )
+          .map((item) => item.run)
+          .filter((run) => run >= 2 && run <= 9)
+      }
+    } catch {
+      strategyRuns = []
+    }
+    this.settings = { ...settings, strategyRuns: [...new Set(strategyRuns)] }
+    this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
     this.set({
       mode: 'running',
       stake: settings.initial,
@@ -348,6 +371,23 @@ export class TradingSession {
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
     const requested = this.settings.type
+    if (requested === 'AUTO' && this.settings.strategyRuns?.length) {
+      const latest = this.parityTicks.at(-1)
+      if (!latest || latest.epoch <= this.lastParitySignalEpoch) return null
+      const digit = Number(latest.quote.toFixed(latest.pip_size).slice(-1))
+      const current = digit % 2 === 0 ? 'Par' : 'Ímpar'
+      const orderedRuns = [...this.settings.strategyRuns].sort((a, b) => b - a)
+      const matchingRun = orderedRuns.find((run) => {
+        const recent = this.parityTicks.slice(-run)
+        return recent.length === run && recent.every((tick) => {
+          const last = Number(tick.quote.toFixed(tick.pip_size).slice(-1))
+          return (last % 2 === 0 ? 'Par' : 'Ímpar') === current
+        })
+      })
+      if (!matchingRun) return null
+      this.lastParitySignalEpoch = latest.epoch
+      return current === 'Par' ? 'DIGITODD' : 'DIGITEVEN'
+    }
     // No modo manual, respeitar a escolha explícita do utilizador.
     // No modo automático, Par/Ímpar continua bloqueado sem sinal validado.
     if (this.settings.manual) {
@@ -393,11 +433,34 @@ export class TradingSession {
   private receive(message: DerivMessage) {
     if (message.history?.prices?.length) {
       this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
-      if (this.state.mode === 'running' && !this.order) this.propose()
+      const precision = message.pip_size
+      const times = message.history.times ?? []
+      if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0 && precision <= 12) {
+        this.parityTicks = message.history.prices
+          .map((quote, index) => ({
+            quote: Number(quote),
+            pip_size: precision,
+            epoch: Number(times[index] ?? index),
+          }))
+          .filter((tick) => Number.isFinite(tick.quote) && Number.isFinite(tick.epoch))
+          .slice(-100)
+        this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
+      }
     }
     if (message.tick && Number.isFinite(message.tick.quote)) {
       const quote = Number(message.tick.quote)
       if (this.prices[this.prices.length - 1] !== quote) this.prices = [...this.prices, quote].slice(-100)
+      const precision = message.tick.pip_size
+      const epoch = message.tick.epoch
+      if (
+        Number.isInteger(precision) &&
+        precision >= 0 &&
+        precision <= 12 &&
+        Number.isFinite(epoch) &&
+        this.parityTicks.at(-1)?.epoch !== epoch
+      ) {
+        this.parityTicks = [...this.parityTicks, { quote, pip_size: precision, epoch }].slice(-100)
+      }
       if (this.state.mode === 'running' && !this.order) this.propose()
     }
     const balance = amount(
