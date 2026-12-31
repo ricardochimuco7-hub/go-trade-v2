@@ -561,6 +561,8 @@ function BotPanel({
   const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
   const [strategyId, setStrategyId] = useState<'hybrid-ai' | 'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('hybrid-ai')
   const [performanceScope, setPerformanceScope] = useState<'total' | 'recent'>('total')
+  const [historicalTickWindow, setHistoricalTickWindow] = useState<100 | 200>(100)
+  const [historicalCycleScope, setHistoricalCycleScope] = useState<'all' | 'recent'>('recent')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -630,21 +632,19 @@ function BotPanel({
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
   const locked = busy || trade?.mode === 'review'
-  const performanceRanking = account
-    ? ROBOT_STRATEGIES.map(strategy => {
-        const data = getStrategyPerformance(account.account_id, strategy.id)
-        const samples = performanceScope === 'total' ? data.cycles : data.recentCycles
-        const rate = performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate
-        const historical = backtestStrategy(strategy.id, ticks)
-        return { ...strategy, samples, rate, historical }
-      }).sort((a, b) => {
-        if (a.historical.rate === null && b.historical.rate === null) return 0
-        if (a.historical.rate === null) return 1
-        if (b.historical.rate === null) return -1
-        return b.historical.rate - a.historical.rate
-      })
-    : []
-  const bestStrategy = performanceRanking.find(item => item.historical.rate !== null && item.historical.signals > 0)
+  const performanceRanking = ROBOT_STRATEGIES.map(strategy => {
+    const data = account ? getStrategyPerformance(account.account_id, strategy.id) : null
+    const samples = data ? performanceScope === 'total' ? data.cycles : data.recentCycles : 0
+    const rate = data ? performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate : null
+    const historical = backtestStrategy(strategy.id, ticks, historicalTickWindow)
+    return { ...strategy, samples, rate, historical }
+  }).sort((a, b) => {
+    if (a.historical.cycleRate === null && b.historical.cycleRate === null) return 0
+    if (a.historical.cycleRate === null) return 1
+    if (b.historical.cycleRate === null) return -1
+    return b.historical.cycleRate - a.historical.cycleRate
+  })
+  const bestStrategy = performanceRanking.find(item => item.historical.cycleRate !== null && item.historical.cycles > 0)
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -726,23 +726,29 @@ function BotPanel({
           </fieldset>
         )}
         {!manual && (
-          <section className="strategy-performance" aria-label="Assertividade das estratégias">
+          <section className="strategy-performance" aria-label="Avaliação virtual e assertividade das estratégias">
             <div className="performance-heading">
               <div>
-                <strong>Assertividade por estratégia</strong>
-                <small>Histórica: replay dos últimos 100 ticks · Real: ciclos operados · G0–G6 por Gale</small>
+                <strong>Avaliação contínua das estratégias</strong>
+                <small>Robô virtual independente · simulação histórica por ciclos e G0–G6 · sem compras nem uso da tua stake</small>
               </div>
-              <div className="performance-switch" role="group" aria-label="Período das estatísticas">
-                <button type="button" className={performanceScope === 'total' ? 'is-active' : ''} onClick={() => setPerformanceScope('total')}>Total</button>
-                <button type="button" className={performanceScope === 'recent' ? 'is-active' : ''} onClick={() => setPerformanceScope('recent')}>Últ. 100</button>
+            </div>
+            <div className="performance-heading">
+              <div className="performance-switch" role="group" aria-label="Janela de ticks históricos">
+                <button type="button" className={historicalTickWindow === 100 ? 'is-active' : ''} onClick={() => setHistoricalTickWindow(100)}>100 ticks</button>
+                <button type="button" className={historicalTickWindow === 200 ? 'is-active' : ''} onClick={() => setHistoricalTickWindow(200)}>200 ticks</button>
+              </div>
+              <div className="performance-switch" role="group" aria-label="Ciclos virtuais apresentados">
+                <button type="button" className={historicalCycleScope === 'recent' ? 'is-active' : ''} onClick={() => setHistoricalCycleScope('recent')}>Últ. 100 ciclos</button>
+                <button type="button" className={historicalCycleScope === 'all' ? 'is-active' : ''} onClick={() => setHistoricalCycleScope('all')}>Todos</button>
               </div>
             </div>
             {bestStrategy && (
               <div className="performance-best">
-                <span className="performance-best-label">Melhor resultado no replay histórico</span>
+                <span className="performance-best-label">Melhor assertividade histórica por ciclos</span>
                 <strong>{bestStrategy.label}</strong>
-                <b>{bestStrategy.historical.rate?.toFixed(1).replace('.', ',')}%</b>
-                <small>{bestStrategy.historical.wins}/{bestStrategy.historical.signals} sinais avaliados</small>
+                <b>{bestStrategy.historical.cycleRate?.toFixed(1).replace('.', ',')}%</b>
+                <small>{bestStrategy.historical.cycleWins}/{bestStrategy.historical.cycles} ciclos virtuais concluídos · {bestStrategy.historical.ticks} ticks analisados</small>
               </div>
             )}
             <div className="performance-scroll">
@@ -750,33 +756,39 @@ function BotPanel({
                 <thead>
                   <tr>
                     <th>Estratégia</th>
-                    <th>Histórico 100 ticks</th>
-                    <th>Real</th>
-                    <th>Ciclos</th>
+                    <th>Ticks</th>
+                    <th>Ciclos virtuais</th>
+                    <th>Assertividade virtual</th>
                     {Array.from({ length: 7 }, (_, level) => <th key={level}>G{level}</th>)}
+                    <th>Real</th>
+                    <th>Ciclos reais</th>
                     <th>Escolher</th>
                   </tr>
                 </thead>
                 <tbody>
                   {performanceRanking.map(({ id, label, samples, rate, historical }) => {
-                    const data = account ? getStrategyPerformance(account.account_id, id) : null
-                    const levels = data ? performanceScope === 'total' ? data.lifetime : data.recent : []
+                    const historicalLevels = historicalCycleScope === 'recent' ? historical.recentLevels : historical.levels
                     const isBest = bestStrategy?.id === id
                     return (
                       <tr key={id} className={id === strategyId ? 'is-current' : ''}>
                         <th scope="row">
                           <span>{label}</span>
-                          {isBest && <small className="performance-top-tag">Melhor replay</small>}
+                          {isBest && <small className="performance-top-tag">Melhor histórico</small>}
                         </th>
-                        <td><strong>{historical.rate === null ? '—' : `${historical.rate.toFixed(1).replace('.', ',')}%`}</strong><small>n={historical.signals}</small></td>
-                        <td><strong>{rate === null ? '—' : `${rate.toFixed(1).replace('.', ',')}%`}</strong></td>
-                        <td><small>n={samples}</small></td>
-                        {levels.map((level, index) => (
-                          <td key={index} title={`G${index}: ${level.wins} recuperados em ${level.samples} ciclos elegíveis`}>
+                        <td><strong>{historical.ticks || '—'}</strong></td>
+                        <td><strong>{historicalCycleScope === 'recent' ? historical.recentCycles : historical.cycles}</strong></td>
+                        <td>
+                          <strong>{(historicalCycleScope === 'recent' ? historical.recentCycleRate : historical.cycleRate) === null ? '—' : `${(historicalCycleScope === 'recent' ? historical.recentCycleRate : historical.cycleRate)!.toFixed(1).replace('.', ',')}%`}</strong>
+                          <small>{historicalCycleScope === 'recent' ? historical.recentCycleWins : historical.cycleWins} ciclos ganhos</small>
+                        </td>
+                        {historicalLevels.map((level, index) => (
+                          <td key={index} title={`G${index}: ${level.wins} ciclos ganhos em ${level.samples} elegíveis`}>
                             <strong>{level.rate === null ? '—' : `${level.rate.toFixed(1).replace('.', ',')}%`}</strong>
                             <small>n={level.samples}</small>
                           </td>
                         ))}
+                        <td><strong>{rate === null ? '—' : `${rate.toFixed(1).replace('.', ',')}%`}</strong></td>
+                        <td><small>n={samples}</small></td>
                         <td>
                           <button type="button" className="performance-select" disabled={locked} aria-pressed={id === strategyId} onClick={() => setStrategyId(id)}>
                             {id === strategyId ? 'Selecionada' : 'Selecionar'}
@@ -788,7 +800,7 @@ function BotPanel({
                 </tbody>
               </table>
             </div>
-            <p className="performance-note">Histórico = replay sequencial dos últimos 100 ticks: cada sinal é comparado com o tick seguinte, sem usar dados futuros na decisão. Real = ciclos efetivamente operados nesta conta e neste dispositivo. G0–G6 mostram a taxa por nível de Gale. A Análise IA Híbrida não é simulada porque depende de sinais IA confirmados em tempo real. Estimativas históricas não garantem resultados futuros.</p>
+            <p className="performance-note">O avaliador virtual acompanha o mercado mesmo com o robô real desligado. Cada estratégia recebe os ticks históricos pela ordem, gera sinais sem consultar o futuro e simula ciclos até G6. A percentagem principal é a proporção de ciclos virtuais concluídos com recuperação; G0–G6 mostram em que nível cada ciclo terminou. A janela pode usar 100 ou 200 ticks e a vista pode limitar-se aos últimos 100 ciclos virtuais. Os resultados reais permanecem separados. A Análise IA Híbrida só apresenta avaliação quando existirem sinais históricos próprios confirmados. Ciclos ainda incompletos no fim da janela não entram na percentagem.</p>
           </section>
         )}
         <fieldset
