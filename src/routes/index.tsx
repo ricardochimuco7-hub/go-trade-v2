@@ -170,7 +170,7 @@ function Dashboard() {
   }, [account, token, selectedSymbol])
   useEffect(() => {
     if (activeMode === 'ai' && trade?.mode === 'running' && market.status !== 'live') {
-      session.current?.stop()
+      session.current?.stop('SEM LIGAÇÃO — IA pausada.')
     }
   }, [activeMode, trade?.mode, market.status])
 
