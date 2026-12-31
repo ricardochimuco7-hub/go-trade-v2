@@ -106,7 +106,15 @@ function DigitPatternPage() {
     const item: Result = { id: String(tick.epoch) + signal.mode, time: clock(tick.epoch), type: signal.kind === 'PAR/ÍMPAR' ? 'P/I' : 'M/M', signal: signal.side + (signal.barrier === null ? '' : ' que ' + signal.barrier), digit: tick.digit, outcome }
     setResults(old => { const next = [item, ...old].slice(0, 300); localStorage.setItem(KEY + '-results', JSON.stringify(next)); return next })
   }
-  useEffect(() => {\n    if (!settings.auto || !market.ticks.length) return\n    const latest = market.ticks[market.ticks.length - 1]\n    if (latest.epoch <= lastTrackedEpoch) return\n    setLastTrackedEpoch(latest.epoch)\n    const sample = { digit: lastDigit(latest), epoch: latest.epoch }\n    const candidates = settings.mode === 'a' ? [signalA] : settings.mode === 'b' ? [signalB] : [signalA, signalB]\n    candidates.forEach(sig => { if (sig.state === 'SINAL') follow(sig, sample) })\n  }, [market.ticks, settings.auto, settings.mode, signalA, signalB, lastTrackedEpoch])\n  const win = results.filter(x=>x.outcome==='WIN').length
+  useEffect(() => {
+    if (!settings.auto || !market.ticks.length) return
+    const latest = market.ticks[market.ticks.length - 1]
+    if (latest.epoch <= lastTrackedEpoch) return
+    setLastTrackedEpoch(latest.epoch)
+    const sample = { digit: lastDigit(latest), epoch: latest.epoch }
+    const candidates = settings.mode === 'a' ? [signalA] : settings.mode === 'b' ? [signalB] : [signalA, signalB]
+    candidates.forEach(sig => { if (sig.state === 'SINAL') follow(sig, sample) })
+  }, [market.ticks, settings.auto, settings.mode, signalA, signalB, lastTrackedEpoch])\n  const win = results.filter(x=>x.outcome==='WIN').length
   return <><header className="site-header"><div className="shell header-row"><Link className="brand" to="/"><span className="brand-icon"><Activity size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span></Link><nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/estrategias">Estratégias</Link><Link to="/transicao-par-impar">Transição Par/Ímpar</Link><Link to="/analise-tecnica-pro">Análise Técnica PRO</Link><Link className="nav-current" to="/padrao-digitos">Padrão de Dígitos</Link></nav><Link className="button button-outline auth-button" to="/"><ArrowLeft size={15}/> Voltar</Link></div></header>
   <main className="shell dashboard digit-pattern-page">
     <header className="dashboard-heading"><div><span className="strategy-eyebrow">GO TRADE / SINAL INDEPENDENTE</span><h1>Gerador de Sinais, Padrão de Dígitos</h1><p>Pesquisa padrões históricos e resume o comportamento dos dígitos seguintes.</p></div><span className={'market-status '+(market.status==='live'?'is-live':'')}><span className="status-dot"/>{market.status==='live'?'Deriv ligada':'Deriv '+market.status}</span></header>
