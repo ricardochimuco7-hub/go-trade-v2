@@ -147,7 +147,12 @@ export class TradingSession {
     let strategyRuns: number[] = []
     try {
       const saved = localStorage.getItem('go-trade-strategies-v1')
-      const parsed: unknown = saved ? JSON.parse(saved) : []
+      const parsed: unknown = saved === null
+        ? [
+            { run: 3, enabled: true },
+            { run: 4, enabled: true },
+          ]
+        : JSON.parse(saved)
       if (Array.isArray(parsed)) {
         strategyRuns = parsed
           .filter((item): item is { run: number; enabled: boolean } =>
@@ -161,7 +166,7 @@ export class TradingSession {
           .filter((run) => run >= 2 && run <= 9)
       }
     } catch {
-      strategyRuns = []
+      strategyRuns = [3, 4]
     }
     this.settings = { ...settings, strategyRuns: [...new Set(strategyRuns)] }
     this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
