@@ -425,12 +425,8 @@ export class TradingSession {
       return
     const selected = this.selectSignal()
     if (!selected) {
-      const noActiveParityRules =
-        this.settings.type === 'AUTO' && !this.settings.strategyRuns?.length
       this.set({
-        notice: noActiveParityRules
-          ? 'Nenhuma estratégia de Par ou Ímpar está ativa. Ativa pelo menos uma regra na página Estratégias para iniciar entradas automáticas.'
-          : 'A analisar o mercado. Sem sinal confirmado, não há entrada.',
+        notice: 'A estratégia selecionada ainda não confirmou um sinal. O Robô aguarda e não abre operações.',
       })
       return
     }
@@ -469,6 +465,14 @@ export class TradingSession {
 
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
+    if (this.settings.strategyId) {
+      const signal = getRobotStrategySignal(this.settings.strategyId, this.parityTicks.map(tick => ({
+        epoch: tick.epoch,
+        quote: tick.quote,
+        pip_size: tick.pip_size,
+      })))
+      return signal.contract
+    }
     const requested = this.settings.type
     if (requested === 'AUTO' && this.settings.strategyRuns?.length) {
       const latest = this.parityTicks.at(-1)
