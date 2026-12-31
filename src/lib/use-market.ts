@@ -56,10 +56,23 @@ export function useMarket(symbol: string) {
           .sort((a, b) => a.epoch - b.epoch)
           .slice(-200)
         if (series.length) setTicks(series)
-        if (extendedHistory.length) {
-          const combined = new Map(extendedHistory.map(sample => [sample.epoch, sample]))
-          for (const sample of series) combined.set(sample.epoch, sample)
-          setEvaluationTicks([...combined.values()].sort((a, b) => a.epoch - b.epoch))
+        if (extendedHistory.length && tick) {
+          // Keep the rolling six-hour evaluation window ordered without
+          // rebuilding and sorting the entire history on every live tick.
+          setEvaluationTicks(current => {
+            const cutoff = tick.epoch - 6 * 60 * 60
+            const recent = current.filter(sample => sample.epoch >= cutoff)
+            const last = recent[recent.length - 1]
+            if (last && tick.epoch < last.epoch) {
+              const combined = new Map(recent.map(sample => [sample.epoch, sample]))
+              combined.set(tick.epoch, tick)
+              return [...combined.values()].sort((a, b) => a.epoch - b.epoch)
+            }
+            if (last?.epoch === tick.epoch) {
+              return [...recent.slice(0, -1), tick]
+            }
+            return [...recent, tick]
+          })
         }
       }
 
