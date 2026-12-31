@@ -1,3 +1,4 @@
+import { getRobotStrategySignal, type RobotStrategyId } from './strategy-signals'
 import {
   DerivHttpError,
   getTradingUrl,
@@ -19,6 +20,7 @@ export type Settings = {
   type: ContractType | 'AUTO'
   manual: boolean
   strategyRuns?: number[]
+  strategyId?: RobotStrategyId
 }
 
 type Trade = {
