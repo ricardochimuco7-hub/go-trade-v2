@@ -77,29 +77,43 @@ export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
   const zeroCount = side === 'PAR' ? [1,3,5,7,9].filter(d => !visible.some(s => s.digit === d)).length : [0,2,4,6,8].filter(d => !visible.some(s => s.digit === d)).length
   const requiredZeros = zeroRule === 'Automático (a IA decide)' ? 0 : Number(zeroRule.match(/\\d+/)?.[0] ?? 0)
   const secondAllowed = secondRule === 'Todos os segundos (:00 · :20 · :40)' || (secondRule === 'Somente :00' && next % 60 === 0) || (secondRule === 'Somente :20' && next % 60 === 20) || (secondRule === 'Somente :40' && next % 60 === 40)
-  const filtered = (thresholdValue > 0 && confidence < thresholdValue) || (exclude && confidence >= excludeMin && confidence <= excludeMax) || (blockRun && streak >= runCount) || (requiredZeros > 0 && zeroCount < requiredZeros) || !secondAllowed
+  const filtered = (thresholdValue > 0 && (exactThreshold ? Math.round(confidence) !== thresholdValue : confidence < thresholdValue)) || (exclude && confidence >= excludeMin && confidence <= excludeMax) || (blockRun && streak >= runCount) || (requiredZeros > 0 && zeroCount < requiredZeros) || !secondAllowed
   const signal = side && !filtered ? side : null
   const entries = useMemo<Entry[]>(() => {
     const rows: Entry[] = []
+    let nextAvailable = windowSize
     for (let i = windowSize; i < samples.length; i++) {
+      if (i < nextAvailable) continue
       const prior = samples.slice(i - windowSize, i)
       const p = prior.filter(s => isEven(s.digit)).length
       if (p === prior.length / 2) continue
       const selected: Side = p > prior.length / 2 ? 'PAR' : 'ÍMPAR'
       const conf = Math.max(p, prior.length - p) / prior.length * 100
-      let result: Entry['result'] = 'PERDEU'
+      let result: Entry['result'] | null = null
+      let resultIndex = -1
       for (let gale = 0; gale < 4 && i + gale < samples.length; gale++) {
         if ((selected === 'PAR') === isEven(samples[i + gale].digit)) {
           result = (['SG','G1','G2','G3'] as const)[gale]
+          resultIndex = i + gale
           break
         }
       }
-      rows.push({ epoch: samples[i].epoch, side: selected, confidence: conf, digit: samples[i].digit, result })
+      // Só fecha PERDEU quando os quatro resultados do ciclo já existem.
+      if (result === null && i + 3 >= samples.length) break
+      if (result === null) {
+        result = 'PERDEU'
+        resultIndex = i + 3
+      }
+      rows.push({ epoch: samples[i].epoch, side: selected, confidence: conf, digit: samples[resultIndex].digit, result })
+      // Impede que os dígitos consumidos num gale sejam reutilizados noutra entrada.
+      nextAvailable = resultIndex + 1
     }
     return rows.slice(-100).reverse()
   }, [samples, windowSize])
   const sessionEntries = entries.filter(e => e.epoch > scoreResetAt)
   const wins = sessionEntries.filter(e => e.result !== 'PERDEU').length
+  const totalWins = entries.filter(e => e.result !== 'PERDEU').length
+  const totalLosses = entries.filter(e => e.result === 'PERDEU').length
   const losses = sessionEntries.length - wins
   const sg = sessionEntries.filter(e => e.result === 'SG').length
   const g1 = sessionEntries.filter(e => e.result === 'G1').length
@@ -131,7 +145,7 @@ export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
       <section className="hybrid-subpanel"><h3>PROBABILIDADE — PAR x ÍMPAR</h3><div className="hybrid-prob"><span>PAR {evenPct.toFixed(1)}%</span><span>ÍMPAR {oddPct.toFixed(1)}%</span></div><div className="hybrid-probbar"><i style={{ width: `${evenPct}%` }} /><b style={{ width: `${oddPct}%` }} /></div><p>Soma {oddPct >= evenPct ? 'ÍMPARES' : 'PARES'} {Math.max(oddPct, evenPct).toFixed(1)}% contra {Math.min(oddPct, evenPct).toFixed(1)}% — maior frequência observada: {side ?? 'empate'}.</p></section>
     </>}
     {minimized && <button className="button button-outline" onClick={() => setMinimized(false)}>Expandir sinal</button>}
-    <section className="hybrid-subpanel"><h3>ASSERTIVIDADE DA IA</h3><strong className="hybrid-score">{entries.length ? pct(wins, entries.length).toFixed(1) : '—'}%</strong><p>TOTAL ({entries.length} sinais): {entries.filter(e => e.result !== 'PERDEU').length} GANHOU · {entries.filter(e => e.result === 'PERDEU').length} PERDEU | SG {entries.filter(e => e.result === 'SG').length} · G1 {entries.filter(e => e.result === 'G1').length} · G2 {entries.filter(e => e.result === 'G2').length} · G3 {entries.filter(e => e.result === 'G3').length}</p><p>Últimas 40: {recentWins} GANHOU · {recent.length - recentWins} PERDEU ({recent.length ? pct(recentWins, recent.length).toFixed(1) : '—'}%)</p></section>
+    <section className="hybrid-subpanel"><h3>ASSERTIVIDADE DA IA</h3><strong className="hybrid-score">{entries.length ? pct(totalWins, entries.length).toFixed(1) : '—'}%</strong><p>TOTAL ({entries.length} sinais): {totalWins} GANHOU · {totalLosses} PERDEU | SG {entries.filter(e => e.result === 'SG').length} · G1 {entries.filter(e => e.result === 'G1').length} · G2 {entries.filter(e => e.result === 'G2').length} · G3 {entries.filter(e => e.result === 'G3').length}</p><p>Últimas 40: {recentWins} GANHOU · {recent.length - recentWins} PERDEU ({recent.length ? pct(recentWins, recent.length).toFixed(1) : '—'}%)</p></section>
     <section className="hybrid-subpanel"><h3>PLACAR DA SESSÃO</h3><div className="hybrid-score-grid"><b>WIN <strong>{sg}</strong></b><b>G1 <strong>{g1}</strong></b><b>G2 <strong>{g2}</strong></b><b>G3+ <strong>{g3}</strong></b><b>LOSS <strong>{losses}</strong></b></div><p>Assertividade com gale: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}% · por entrada: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}%</p><button className="button button-outline" onClick={() => setScoreResetAt(Math.floor(Date.now() / 1000))}>Zerar placar</button><label className="hybrid-check"><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)} /> manter a tela acesa</label></section>
     <section className="hybrid-subpanel"><h3>Distribuição dos dígitos 0-9</h3><p>FREQUÊNCIA POR DÍGITO (%) · {visible.length} AMOSTRAS</p><div className="hybrid-bars">{digitCounts.map((_, digit) => <div key={digit}><span>{digitPcts[digit].toFixed(1)}%</span><i className={digit === hottest ? 'hot' : ''} style={{ height: `${Math.max(3, digitPcts[digit])}%` }} /><b>{digit}</b></div>)}</div><div className="hybrid-summary"><article>MAIS QUENTE <strong>{hottest}</strong><span>{digitPcts[hottest].toFixed(1)}% · {digitCounts[hottest]} DE {visible.length}</span></article><article>MAIS FRIO <strong>{coldest}</strong><span>{digitPcts[coldest].toFixed(1)}% · {digitCounts[coldest]} DE {visible.length}</span></article><article>MAIS ATRASADO <strong>{mostDelayed}</strong><span>{delays[mostDelayed]} RODADAS SEM SAIR</span></article></div></section>
     <section className="hybrid-subpanel"><h3>Monitor de atraso — há quantas rodadas cada dígito não sai</h3><p>O atraso conta quantas rodadas se passaram desde a última vez que o dígito apareceu. O dígito mais atrasado fica destacado.</p><div className="hybrid-delay">{delays.map((delay, digit) => <article className={digit === mostDelayed ? 'delayed' : ''} key={digit}><strong>{digit}</strong><span>⌛ {delay === 0 ? 'saiu agora' : `${delay} rodadas`}</span></article>)}</div><p>Últimos dígitos (mais recente à esquerda)</p><div className="hybrid-digits">{[...visible].reverse().slice(0, 40).map((s, i) => <span className={isEven(s.digit) ? 'even' : 'odd'} key={s.epoch + i}>{s.digit}</span>)}</div></section>
