@@ -465,7 +465,7 @@ export class TradingSession {
 
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
-    if (this.settings.strategyId) {
+    if (!this.settings.manual && this.settings.type === 'AUTO' && this.settings.strategyId) {
       const signal = getRobotStrategySignal(this.settings.strategyId, this.parityTicks.map(tick => ({
         epoch: tick.epoch,
         quote: tick.quote,
