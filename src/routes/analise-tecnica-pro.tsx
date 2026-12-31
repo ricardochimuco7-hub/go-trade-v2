@@ -3,6 +3,8 @@ import { Activity, ArrowLeft, BarChart3, Play, Settings2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { SYMBOL } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
+import { ROBOT_STRATEGIES } from '../lib/strategy-performance'
+import { updateVirtualStrategyPerformance } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/analise-tecnica-pro')({ component: TechnicalProPage })
 
@@ -110,6 +112,13 @@ export function getTechnicalProConfluenceVote(history:number[]) {
 
 function TechnicalProPage(){
   const market=useMarket(SYMBOL), digits=useMemo(()=>market.ticks.map(lastDigit),[market.ticks])
+  useEffect(() => {
+    if (!market.historyReady) return
+    for (const strategy of ROBOT_STRATEGIES) {
+      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.ticks, 100)
+      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.ticks, 200)
+    }
+  }, [market.historyReady, market.ticks])
   const [settings,setSettings]=useState<Settings>(()=>readSettings())
   const [backtest,setBacktest]=useState<Backtest|null>(null),[rounds,setRounds]=useState(0),[notice,setNotice]=useState('')
   const update=(patch:Partial<Settings>)=>{const next={...settings,...patch};setSettings(next);saveSettings(next);setBacktest(null);if(patch.confidence!==undefined)setNotice('Confiança mín. atualizada, escala e filtros recalculados.')}
