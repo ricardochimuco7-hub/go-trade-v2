@@ -87,7 +87,7 @@ export function MarketPanel({
         <span className="meta-label">Cotação atual</span>
         <strong>{latest ? number(latest.quote, latest.pip_size) : '—'}</strong>
       </div>
-      <PriceChart ticks={ticks} />
+      <PriceChart ticks={ticks} symbol={symbol} />
 
       <div className="market-summary">
         <div className="last-tick">
@@ -136,7 +136,7 @@ export function MarketPanel({
   )
 }
 
-function PriceChart({ ticks }: { ticks: Tick[] }) {
+function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: MarketSymbol }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const first = ticks[0]
