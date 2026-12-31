@@ -4,12 +4,14 @@ import { MARKET_SOCKET, readMessage, send, type Tick } from './deriv'
 
 export function useMarket(symbol: string) {
   const [ticks, setTicks] = useState<Tick[]>([])
+  const [historyReady, setHistoryReady] = useState(false)
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>(
     'connecting',
   )
 
   useEffect(() => {
     setTicks([])
+    setHistoryReady(false)
     setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -75,6 +77,7 @@ export function useMarket(symbol: string) {
         ) {
           history = { ...message.history, precision: message.pip_size }
           update()
+          setHistoryReady(true)
         }
         const sample = message?.tick
         if (
@@ -114,7 +117,7 @@ export function useMarket(symbol: string) {
     }
   }, [symbol])
 
-  return { ticks, status }
+  return { ticks, status, historyReady }
 }
 
 export function lastDigit(tick: Tick) {
