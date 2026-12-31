@@ -20,7 +20,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { HybridParitySignal } from '../components/hybrid-parity-signal'
@@ -90,6 +90,14 @@ function Dashboard() {
   const session = useRef<TradingSession | null>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
   const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
+  const startAI = useCallback((initial: number, target: number, limit: number) => {
+    if (!account || account.account_type === 'real' && !window.confirm('Confirmas que a IA pode negociar com dinheiro REAL nesta conta?')) return false
+    return session.current?.startAI(initial, target, limit) ?? false
+  }, [account])
+  const stopAI = useCallback(() => { session.current?.stop() }, [])
+  const submitAISignal = useCallback((side: 'PAR' | 'ÍMPAR', slotEpoch: number) => {
+    session.current?.submitAISignal(side, slotEpoch)
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -160,6 +168,12 @@ function Dashboard() {
       session.current = null
     }
   }, [account, token, selectedSymbol])
+  useEffect(() => {
+    if (activeMode === 'ai' && trade?.mode === 'running' && market.status !== 'live') {
+      session.current?.stop('SEM LIGAÇÃO — IA pausada.')
+    }
+  }, [activeMode, trade?.mode, market.status])
+
 
   async function enter() {
     setAuthError('')
@@ -282,6 +296,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'manual'}
             onClick={() => setActiveMode('manual')}
+            disabled={busy}
           >
             <span className="mode-kicker">01</span>
             <strong>Manual</strong>
@@ -292,6 +307,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'robot'}
             onClick={() => setActiveMode('robot')}
+            disabled={busy}
           >
             <span className="mode-kicker">02</span>
             <strong>Robô</strong>
@@ -302,6 +318,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'ai'}
             onClick={() => setActiveMode('ai')}
+            disabled={busy}
           >
             <span className="mode-kicker">03</span>
             <strong>IA Híbrida</strong>
@@ -455,7 +472,7 @@ function Dashboard() {
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <HybridParitySignal ticks={market.ticks} />
+            <HybridParitySignal ticks={market.ticks} account={account} trade={trade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
           </div>
         )}
 
