@@ -553,7 +553,7 @@ function BotPanel({
   onReview: () => void
 }) {
   const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
-  const [strategyId, setStrategyId] = useState<'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('transition-parity')
+  const [strategyId, setStrategyId] = useState<'hybrid-ai' | 'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('hybrid-ai')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -692,6 +692,7 @@ function BotPanel({
             <label className="field">
               <span>Estratégia que fornece o sinal</span>
               <select value={strategyId} onChange={event => setStrategyId(event.target.value as typeof strategyId)}>
+                <option value="hybrid-ai">Análise IA Híbrida</option>
                 <option value="original">Estratégia Original</option>
                 <option value="technical-pro">Análise Técnica PRO</option>
                 <option value="transition-parity">Transição Par/Ímpar</option>
