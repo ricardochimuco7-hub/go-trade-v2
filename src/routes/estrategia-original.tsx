@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, Download, RotateCcw, Activity } from 'lucide-react'
+import { ArrowLeft, RotateCcw, Activity } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useMarket } from '../lib/use-market'
 import { SYMBOL } from '../lib/deriv'
@@ -44,7 +44,6 @@ function OriginalStrategyPage() {
  const [custom,setCustom]=useState('')
  const [automatic,setAutomatic]=useState(true)
  const [pauseLoss,setPauseLoss]=useState('0')
- const [pauseGale,setPauseGale]=useState('0')
  const [signals,setSignals]=useState<Signal[]>([])
  const [marks,setMarks]=useState<Record<string,Mark>>({})
  const [loaded,setLoaded]=useState(false)
