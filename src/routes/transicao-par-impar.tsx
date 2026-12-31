@@ -2,7 +2,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, BarChart3, Settings2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useMarket } from '../lib/use-market'
-import { SYMBOL, lastDigit } from '../lib/deriv'
+import { SYMBOL } from '../lib/deriv'
+import { lastDigit } from '../lib/use-market'
 
 export const Route = createFileRoute('/transicao-par-impar')({ component: TransitionParityPage })
 
