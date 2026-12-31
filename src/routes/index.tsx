@@ -760,7 +760,7 @@ function BotPanel({
               </div>
               <div className="performance-switch" role="group" aria-label="Ciclos virtuais apresentados">
                 <button type="button" className={historicalCycleScope === 'recent' ? 'is-active' : ''} onClick={() => setHistoricalCycleScope('recent')}>Últ. 100 ciclos</button>
-                <button type="button" className={historicalCycleScope === 'all' ? 'is-active' : ''} onClick={() => setHistoricalCycleScope('all')}>Todos</button>
+                <button type="button" className={historicalCycleScope === 'all' ? 'is-active' : ''} onClick={() => setHistoricalCycleScope('all')}>Todos guardados</button>
               </div>
             </div>
             {bestStrategy && (
@@ -820,7 +820,7 @@ function BotPanel({
                 </tbody>
               </table>
             </div>
-            <p className="performance-note">O avaliador virtual acompanha o mercado mesmo com o robô real desligado. Cada estratégia recebe os ticks históricos pela ordem, gera sinais sem consultar o futuro e simula ciclos até G6. A percentagem principal é a proporção de ciclos virtuais concluídos com recuperação; G0–G6 mostram em que nível cada ciclo terminou. A janela pode usar 100 ou 200 ticks e a vista pode limitar-se aos últimos 100 ciclos virtuais. Os resultados reais permanecem separados. A Análise IA Híbrida só apresenta avaliação quando existirem sinais históricos próprios confirmados. Ciclos ainda incompletos no fim da janela não entram na percentagem.</p>
+            <p className="performance-note">O avaliador virtual acompanha o mercado mesmo com o robô real desligado. Cada estratégia recebe os ticks históricos pela ordem, gera sinais sem consultar o futuro e simula ciclos até G6. A percentagem principal é a proporção de ciclos virtuais concluídos com recuperação; G0–G6 mostram em que nível cada ciclo terminou. A janela pode usar 100 ou 200 ticks e a vista pode limitar-se aos últimos 100 ciclos virtuais. O registo virtual fica guardado neste dispositivo, separado dos resultados reais (até 1.000 ciclos por estratégia e janela). A Análise IA Híbrida só apresenta avaliação quando existirem sinais históricos próprios confirmados. Ciclos ainda incompletos no fim da janela não entram na percentagem.</p>
           </section>
         )}
         <fieldset
