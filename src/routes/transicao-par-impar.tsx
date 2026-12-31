@@ -88,7 +88,7 @@ function TransitionParityPage() {
   return <>
     <header className="site-header"><div className="shell header-row">
       <Link className="brand" to="/"><span className="brand-icon"><Activity size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span></Link>
-      <nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/estrategias">Estratégias</Link><Link to="/transicao-par-impar" className="nav-current">Transição Par/Ímpar</Link></nav>
+      <nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/estrategias">Estratégias</Link><Link to="/transicao-par-impar" className="nav-current">Transição Par/Ímpar</Link><Link to="/confluencia-total">Confluência Total</Link></nav>
       <Link className="button button-outline auth-button" to="/"><ArrowLeft size={15}/> Voltar</Link>
     </div></header>
     <main className="shell dashboard transition-page">
