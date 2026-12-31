@@ -58,7 +58,7 @@ export function getRobotStrategySignal(
   }
 
   if (strategy === 'total-confluence') {
-    const signal = getTotalConfluenceSignal(history, Math.floor(Date.now() / 1000) + 20)
+    const now = Math.floor(Date.now() / 1000)\n    const nextSlot = Math.floor(now / 20) * 20 + 20\n    const signal = getTotalConfluenceSignal(history, nextSlot)
     return signal.ativo && signal.lado
       ? { contract: contractFor(signal.lado), strategy, reason: `Confluência total ${signal.concordancia}.`, confidence: signal.confianca }
       : noSignal(signal.estado)
