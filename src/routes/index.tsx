@@ -86,17 +86,22 @@ function Dashboard() {
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountRetry, setAccountRetry] = useState(0)
   const [realAccountCreating, setRealAccountCreating] = useState(false)
-  const [trade, setTrade] = useState<TradingState | null>(null)
-  const session = useRef<TradingSession | null>(null)
+  const [robotTrade, setRobotTrade] = useState<TradingState | null>(null)
+  const [aiTrade, setAiTrade] = useState<TradingState | null>(null)
+  const robotSession = useRef<TradingSession | null>(null)
+  const aiSession = useRef<TradingSession | null>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
-  const busy = trade?.mode === 'running' || trade?.mode === 'stopping'
+  const robotBusy = robotTrade?.mode === 'running' || robotTrade?.mode === 'stopping'
+  const aiBusy = aiTrade?.mode === 'running' || aiTrade?.mode === 'stopping'
+  const busy = robotBusy || aiBusy
+  const trade = activeMode === 'ai' ? aiTrade : robotTrade
   const startAI = useCallback((initial: number, target: number, limit: number) => {
     if (!account || account.account_type === 'real' && !window.confirm('Confirmas que a IA pode negociar com dinheiro REAL nesta conta?')) return false
-    return session.current?.startAI(initial, target, limit) ?? false
+    return aiSession.current?.startAI(initial, target, limit) ?? false
   }, [account])
-  const stopAI = useCallback(() => { session.current?.stop() }, [])
+  const stopAI = useCallback(() => { aiSession.current?.stop() }, [])
   const submitAISignal = useCallback((side: 'PAR' | 'ÍMPAR', slotEpoch: number) => {
-    session.current?.submitAISignal(side, slotEpoch)
+    aiSession.current?.submitAISignal(side, slotEpoch)
   }, [])
 
   useEffect(() => {
@@ -161,18 +166,22 @@ function Dashboard() {
 
   useEffect(() => {
     if (!token || !account) return
-    const connection = new TradingSession(account, token, selectedSymbol, setTrade)
-    session.current = connection
+    const robotConnection = new TradingSession(account, token, selectedSymbol, setRobotTrade)
+    const aiConnection = new TradingSession(account, token, selectedSymbol, setAiTrade)
+    robotSession.current = robotConnection
+    aiSession.current = aiConnection
     return () => {
-      connection.dispose()
-      session.current = null
+      robotConnection.dispose()
+      aiConnection.dispose()
+      if (robotSession.current === robotConnection) robotSession.current = null
+      if (aiSession.current === aiConnection) aiSession.current = null
     }
   }, [account, token, selectedSymbol])
   useEffect(() => {
-    if (activeMode === 'ai' && trade?.mode === 'running' && market.status !== 'live') {
-      session.current?.stop('SEM LIGAÇÃO — IA pausada.')
+    if (aiTrade?.mode === 'running' && market.status !== 'live') {
+      aiSession.current?.stop('SEM LIGAÇÃO — IA pausada.')
     }
-  }, [activeMode, trade?.mode, market.status])
+  }, [aiTrade?.mode, market.status])
 
 
   async function enter() {
@@ -211,12 +220,14 @@ function Dashboard() {
 
   function exit() {
     if (busy || realAccountCreating) return
-    session.current?.dispose()
+    robotSession.current?.dispose()
+    aiSession.current?.dispose()
     clearSession()
     setToken(null)
     setAccount(null)
     setAccounts([])
-    setTrade(null)
+    setRobotTrade(null)
+    setAiTrade(null)
     setAuthError('')
     setAccountError('')
     setAccountsLoading(false)
@@ -296,7 +307,6 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'manual'}
             onClick={() => setActiveMode('manual')}
-            disabled={busy}
           >
             <span className="mode-kicker">01</span>
             <strong>Manual</strong>
@@ -307,7 +317,6 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'robot'}
             onClick={() => setActiveMode('robot')}
-            disabled={busy}
           >
             <span className="mode-kicker">02</span>
             <strong>Robô</strong>
@@ -318,7 +327,6 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'ai'}
             onClick={() => setActiveMode('ai')}
-            disabled={busy}
           >
             <span className="mode-kicker">03</span>
             <strong>IA Híbrida</strong>
@@ -344,8 +352,10 @@ function Dashboard() {
                     value={account?.account_id ?? ''}
                     disabled={busy || accountsLoading || accounts.length === 0}
                     onChange={(event) => {
-                      session.current?.dispose()
-                      setTrade(null)
+                      robotSession.current?.dispose()
+                      aiSession.current?.dispose()
+                      setRobotTrade(null)
+                      setAiTrade(null)
                       setAccount(
                         accounts.find(
                           (item) => item.account_id === event.target.value,
@@ -461,18 +471,18 @@ function Dashboard() {
             <BotPanel
               key={activeMode}
               account={account}
-              trade={trade}
-              busy={busy}
+              trade={robotTrade}
+              busy={robotBusy}
               manual={activeMode === 'manual'}
-              onStart={(settings) => session.current?.start(settings)}
-              onStop={() => session.current?.stop()}
-              onReview={() => session.current?.acknowledgeReview()}
+              onStart={(settings) => robotSession.current?.start(settings)}
+              onStop={() => robotSession.current?.stop()}
+              onReview={() => robotSession.current?.acknowledgeReview()}
             />
           </div>
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <HybridParitySignal ticks={market.ticks} account={account} trade={trade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
+            <HybridParitySignal ticks={market.ticks} account={account} trade={aiTrade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
           </div>
         )}
 
