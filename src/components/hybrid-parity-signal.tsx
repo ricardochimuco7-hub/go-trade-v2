@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lastDigit } from '../lib/use-market'
-import type { Tick, Account } from '../lib/deriv'
-import { currencyDecimals, type TradingState } from '../lib/trading'
+import type { Tick } from '../lib/deriv'
+import type { TradingState } from '../lib/trading'
 
 type Side = 'PAR' | 'ÍMPAR'
 type Sample = { epoch: number; digit: number }
@@ -22,10 +22,9 @@ function bucketSamples(ticks: Tick[]): Sample[] {
 }
 
 export function HybridParitySignal({
-  ticks, account, trade, onSignalReady, feedLive,
+  ticks, trade, onSignalReady, feedLive,
 }: {
   ticks: Tick[]
-  account: Account | null
   trade: TradingState | null
   onSignalReady: (side: Side, slotEpoch: number) => void
   feedLive: boolean
@@ -49,14 +48,6 @@ export function HybridParitySignal({
   const [keepAwake, setKeepAwake] = useState(false)
   const [scoreResetAt, setScoreResetAt] = useState(0)
   const aiRunning = trade?.mode === 'running' || trade?.mode === 'stopping'
-  const aiReady = Boolean(feedLive && account && trade?.connection === 'ready' && trade.mode === 'idle')
-  const aiAmount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
-  const aiInitialValue = aiAmount(aiInitial)
-  const aiTargetValue = aiAmount(aiTarget)
-  const aiLimitValue = aiAmount(aiLimit)
-  const aiDecimals = currencyDecimals(account?.currency ?? 'USD')
-  const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0 && Math.round(value * 10 ** aiDecimals) / 10 ** aiDecimals === value) &&
-    Boolean(account && aiInitialValue <= account.balance)
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
     const base = accumulate ? samples.filter(s => s.epoch >= Math.floor(Date.now() / 1000) - keepHours * 3600) : samples
