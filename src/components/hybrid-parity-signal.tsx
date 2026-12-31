@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lastDigit } from '../lib/use-market'
-import type { Tick } from '../lib/deriv'
+import type { Tick, Account } from '../lib/deriv'
+import type { TradingState } from '../lib/trading'
 
 type Side = 'PAR' | 'ÍMPAR'
 type Sample = { epoch: number; digit: number }
@@ -20,7 +21,16 @@ function bucketSamples(ticks: Tick[]): Sample[] {
   return [...buckets.values()].sort((a, b) => a.epoch - b.epoch)
 }
 
-export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
+export function HybridParitySignal({
+  ticks, account, trade, onStartAI, onStopAI, onSignalReady,
+}: {
+  ticks: Tick[]
+  account: Account | null
+  trade: TradingState | null
+  onStartAI: (initial: number, target: number, limit: number) => boolean
+  onStopAI: () => void
+  onSignalReady: (side: Side, slotEpoch: number) => void
+}) {
   const [windowSize, setWindowSize] = useState(20)
   const [recentOnly, setRecentOnly] = useState(true)
   const [accumulate, setAccumulate] = useState(false)
@@ -39,6 +49,24 @@ export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
   const [secondRule, setSecondRule] = useState('Todos os segundos (:00 · :20 · :40)')
   const [keepAwake, setKeepAwake] = useState(false)
   const [scoreResetAt, setScoreResetAt] = useState(0)
+  const [aiInitial, setAiInitial] = useState('1,00')
+  const [aiTarget, setAiTarget] = useState('')
+  const [aiLimit, setAiLimit] = useState('')
+  const [aiConfirm, setAiConfirm] = useState(false)
+  const aiRunning = trade?.mode === 'running' || trade?.mode === 'stopping'
+  const aiReady = Boolean(account && trade?.connection === 'ready' && trade.mode === 'idle')
+  const aiAmount = (value: string) => /^\\d+(?:[.,]\\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
+  const aiInitialValue = aiAmount(aiInitial)
+  const aiTargetValue = aiAmount(aiTarget)
+  const aiLimitValue = aiAmount(aiLimit)
+  const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
+    Boolean(account && aiInitialValue <= account.balance)
+  useEffect(() => {
+    if (!signal || !secondAllowed) return
+    const delay = Math.max(0, next * 1000 - Date.now())
+    const timer = window.setTimeout(() => onSignalReady(signal, next), delay + 100)
+    return () => window.clearTimeout(timer)
+  }, [signal, next, secondAllowed, onSignalReady])
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
     const base = accumulate ? samples.filter(s => s.epoch >= Math.floor(Date.now() / 1000) - keepHours * 3600) : samples
@@ -146,6 +174,49 @@ export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
       <section className="hybrid-subpanel"><h3>PROBABILIDADE — PAR x ÍMPAR</h3><div className="hybrid-prob"><span>PAR {evenPct.toFixed(1)}%</span><span>ÍMPAR {oddPct.toFixed(1)}%</span></div><div className="hybrid-probbar"><i style={{ width: `${evenPct}%` }} /><b style={{ width: `${oddPct}%` }} /></div><p>Soma {oddPct >= evenPct ? 'ÍMPARES' : 'PARES'} {Math.max(oddPct, evenPct).toFixed(1)}% contra {Math.min(oddPct, evenPct).toFixed(1)}% — maior frequência observada: {side ?? 'empate'}.</p></section>
     </>}
     {minimized && <button className="button button-outline" onClick={() => setMinimized(false)}>Expandir sinal</button>}
+    <section className="hybrid-subpanel ai-execution-panel">
+      <h3>EXECUÇÃO INDEPENDENTE — SINAL IA</h3>
+      <p>Este controlo pertence à IA. Não inicia nem altera o Robô.</p>
+      <div className={aiRunning ? 'ai-execution-status is-active' : 'ai-execution-status'} role="status">
+        <span className="status-dot" />
+        {trade?.mode === 'stopping' ? 'IA A PARAR — a aguardar o contrato atual' : aiRunning ? 'IA ATIVA — a analisar e executar sinais' : 'IA DESATIVADA — execução parada'}
+      </div>
+      <div className="ai-execution-fields">
+        <label>Stake inicial ({account?.currency ?? 'moeda da conta'})
+          <input inputMode="decimal" value={aiInitial} disabled={aiRunning} onChange={event => setAiInitial(event.target.value)} />
+        </label>
+        <label>Meta de lucro ({account?.currency ?? 'moeda da conta'})
+          <input inputMode="decimal" value={aiTarget} disabled={aiRunning} onChange={event => setAiTarget(event.target.value)} placeholder="Definida por ti" />
+        </label>
+        <label>Stop Loss ({account?.currency ?? 'moeda da conta'})
+          <input inputMode="decimal" value={aiLimit} disabled={aiRunning} onChange={event => setAiLimit(event.target.value)} placeholder="Definido por ti" />
+        </label>
+      </div>
+      <p className="field-hint">Progressão da IA: multiplicador 2×, até G3 (1×, 2×, 4×, 8×). A meta e o Stop Loss são definidos pelo operador. A conta selecionada ({account?.account_type === 'real' ? 'REAL' : account ? 'DEMO' : 'não ligada'}) será utilizada.</p>
+      {trade?.error && <p className="bot-note" role="alert">{trade.error}</p>}
+      {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
+      {aiRunning ? (
+        <button type="button" className="button button-danger bot-action" onClick={onStopAI}>■ DESATIVAR SINAIS IA</button>
+      ) : (
+        <button type="button" className="button button-primary bot-action" disabled={!aiReady || !aiAmountsValid} onClick={() => setAiConfirm(true)}>▶ ATIVAR SINAIS IA</button>
+      )}
+      {!aiReady && !aiRunning && <p className="field-hint">Liga a Deriv e aguarda a ligação da conta para ativar.</p>}
+      {aiConfirm && (
+        <div className="ai-confirm" role="dialog" aria-modal="true" aria-label="Confirmar execução da IA">
+          <h3>CONFIRMAR ATIVAÇÃO DA IA</h3>
+          <p>Mercado: {account ? account.account_type.toUpperCase() : '—'} · {account?.currency ?? '—'}</p>
+          <p>Sinal atual: {signal ?? 'A aguardar sinal válido'} · confiança {confidence.toFixed(1)}%</p>
+          <p>Stake inicial: {aiInitial} {account?.currency}</p>
+          <p>Gales: G1 {aiInitialValue * 2} · G2 {aiInitialValue * 4} · G3 {aiInitialValue * 8} {account?.currency}</p>
+          <p>Meta: {aiTarget} {account?.currency} · Stop Loss: {aiLimit} {account?.currency}</p>
+          {account?.account_type === 'real' && <p className="ai-real-warning">ATENÇÃO: a IA vai enviar contratos numa conta REAL, usando dinheiro real. Podes perder dinheiro.</p>}
+          <div className="hybrid-inline">
+            <button type="button" className="button button-outline" onClick={() => setAiConfirm(false)}>Cancelar</button>
+            <button type="button" className="button button-primary" onClick={() => { if (onStartAI(aiInitialValue, aiTargetValue, aiLimitValue)) setAiConfirm(false) }}>Confirmar e ativar</button>
+          </div>
+        </div>
+      )}
+    </section>
     <section className="hybrid-subpanel"><h3>ASSERTIVIDADE DA IA</h3><strong className="hybrid-score">{entries.length ? pct(totalWins, entries.length).toFixed(1) : '—'}%</strong><p>TOTAL ({entries.length} sinais): {totalWins} GANHOU · {totalLosses} PERDEU | SG {entries.filter(e => e.result === 'SG').length} · G1 {entries.filter(e => e.result === 'G1').length} · G2 {entries.filter(e => e.result === 'G2').length} · G3 {entries.filter(e => e.result === 'G3').length}</p><p>Últimas 40: {recentWins} GANHOU · {recent.length - recentWins} PERDEU ({recent.length ? pct(recentWins, recent.length).toFixed(1) : '—'}%)</p></section>
     <section className="hybrid-subpanel"><h3>PLACAR DA SESSÃO</h3><div className="hybrid-score-grid"><b>WIN <strong>{sg}</strong></b><b>G1 <strong>{g1}</strong></b><b>G2 <strong>{g2}</strong></b><b>G3+ <strong>{g3}</strong></b><b>LOSS <strong>{losses}</strong></b></div><p>Assertividade com gale: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}% · por entrada: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}%</p><button className="button button-outline" onClick={() => setScoreResetAt(Math.floor(Date.now() / 1000))}>Zerar placar</button><label className="hybrid-check"><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)} /> manter a tela acesa</label></section>
     <section className="hybrid-subpanel"><h3>Distribuição dos dígitos 0-9</h3><p>FREQUÊNCIA POR DÍGITO (%) · {visible.length} AMOSTRAS</p><div className="hybrid-bars">{digitCounts.map((_, digit) => <div key={digit}><span>{digitPcts[digit].toFixed(1)}%</span><i className={digit === hottest ? 'hot' : ''} style={{ height: `${Math.max(3, digitPcts[digit])}%` }} /><b>{digit}</b></div>)}</div><div className="hybrid-summary"><article>MAIS QUENTE <strong>{hottest}</strong><span>{digitPcts[hottest].toFixed(1)}% · {digitCounts[hottest]} DE {visible.length}</span></article><article>MAIS FRIO <strong>{coldest}</strong><span>{digitPcts[coldest].toFixed(1)}% · {digitCounts[coldest]} DE {visible.length}</span></article><article>MAIS ATRASADO <strong>{mostDelayed}</strong><span>{delays[mostDelayed]} RODADAS SEM SAIR</span></article></div></section>
