@@ -192,7 +192,7 @@ export function updateVirtualStrategyPerformance(
           wonLevel: won ? state.currentCycle.gale : null,
           reached: [...state.currentCycle.reached],
         })
-        if (state.cycles.length > 5000) state.cycles = state.cycles.slice(-5000)
+        if (state.cycles.length > 1000) state.cycles = state.cycles.slice(-1000)
         state.currentCycle = null
       } else {
         state.currentCycle.gale += 1
