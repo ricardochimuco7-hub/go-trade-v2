@@ -452,7 +452,7 @@ function Dashboard() {
           </div>
         ) : (
           <div className="workspace">
-            <MarketPanel ticks={market.ticks} />
+            <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
             <section className="panel mode-placeholder" aria-live="polite">
               <span className="mode-kicker">GO TRADE V2 / 03</span>
               <h2>Inteligência Artificial Híbrida</h2>
