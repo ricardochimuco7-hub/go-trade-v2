@@ -20,9 +20,10 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { getStrategyPerformance, ROBOT_STRATEGIES } from '../lib/strategy-performance'
-import { backtestStrategy } from '../lib/strategy-backtest'
+import { backtestStrategy, type HistoricalStrategyResult } from '../lib/strategy-backtest'
+import type { RobotStrategyId } from '../lib/strategy-signals'
 import type { Tick } from '../lib/deriv'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
@@ -79,6 +80,13 @@ function money(
 function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<MarketSymbol>(SYMBOL)
   const market = useMarket(selectedSymbol)
+  // The paper evaluator runs from the public market feed in every dashboard mode,
+  // regardless of login state or whether the real trading robot is started.
+  const virtualPerformance = useMemo(() => ROBOT_STRATEGIES.map(strategy => ({
+    id: strategy.id,
+    last100: backtestStrategy(strategy.id, market.ticks, 100),
+    last200: backtestStrategy(strategy.id, market.ticks, 200),
+  })), [market.ticks])
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
@@ -465,6 +473,7 @@ function Dashboard() {
               busy={robotBusy}
               manual={activeMode === 'manual'}
               ticks={market.ticks}
+              virtualPerformance={virtualPerformance}
               onStart={(settings) => robotSession.current?.start(settings)}
               onStop={() => robotSession.current?.stop()}
               onReview={() => robotSession.current?.acknowledgeReview()}
@@ -548,12 +557,14 @@ function BotPanel({
   onReview,
   manual,
   ticks,
+  virtualPerformance,
 }: {
   account: Account | null
   trade: TradingState | null
   busy: boolean
   manual: boolean
   ticks: Tick[]
+  virtualPerformance: { id: RobotStrategyId; last100: HistoricalStrategyResult; last200: HistoricalStrategyResult }[]
   onStart: (settings: Settings) => void
   onStop: () => void
   onReview: () => void
@@ -636,7 +647,8 @@ function BotPanel({
     const data = account ? getStrategyPerformance(account.account_id, strategy.id) : null
     const samples = data ? performanceScope === 'total' ? data.cycles : data.recentCycles : 0
     const rate = data ? performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate : null
-    const historical = backtestStrategy(strategy.id, ticks, historicalTickWindow)
+    const virtual = virtualPerformance.find(item => item.id === strategy.id)
+    const historical = historicalTickWindow === 100 ? virtual!.last100 : virtual!.last200
     return { ...strategy, samples, rate, historical }
   }).sort((a, b) => {
     if (a.historical.cycleRate === null && b.historical.cycleRate === null) return 0
