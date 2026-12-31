@@ -649,6 +649,7 @@ export class TradingSession {
       },
       ...this.state.trades,
     ]
+    const currentStep = this.state.step
     const level = Math.max(0, Math.min(6, this.state.step - 1))
     if (!this.cycleReachedLevels.includes(level)) this.cycleReachedLevels.push(level)
     const lossStreak = result < 0 ? this.state.lossStreak + 1 : 0
@@ -664,7 +665,7 @@ export class TradingSession {
 
     const cycleEnded = result >= 0 ||
       (result < 0 && (
-        this.state.step >= settings.maxSteps ||
+        currentStep >= settings.maxSteps ||
         profit <= -settings.limit ||
         lossStreak >= settings.maxLosses ||
         stake > settings.maxStake ||
