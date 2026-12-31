@@ -67,7 +67,7 @@ function analyze(history: Sample[], s: Settings, mode: 'A' | 'B', now: number): 
   const enough = rows.length >= s.minSamples
   const confident = !!best && best.confidence >= s.confidence
   const state = enough && confident && !blocked ? 'SINAL' : 'SEM SINAL'
-  const reason = blocked ? 'Bloqueado: ' + streak + ' dígitos seguidos da mesma paridade.' : !enough ? 'Ainda sem histórico suficiente deste padrão (' + rows.length + ' de ' + s.minSamples + ' amostras mínimas). Deixe o feed rodar mais.' : !confident ? 'Confiança abaixo da mínima (' + pct(best?.confidence ?? 0) + ' de ' + s.confidence + '%).' : 'Amostras e confiança mínimas cumpridas.'
+  const reason = blocked ? 'Bloqueado: ' + streak + ' dígitos seguidos da mesma paridade.' : !enough ? 'Ainda sem histórico suficiente deste padrão (' + rows.length + ' de ' + s.minSamples + ' amostras mínimas). Deixe o feed rodar mais.' : !confident ? 'Confiança abaixo da mínima (' + pct(best?.confidence ?? 0) + ' de ' + s.confidence + '%).' : streak >= s.alert ? 'Alerta: ' + streak + ' dígitos seguidos da mesma paridade. Amostras e confiança mínimas cumpridas.' : 'Amostras e confiança mínimas cumpridas.'
   const nowDate = new Date(now * 1000), m = nowDate.getMinutes(), next = m < 20 ? 20 : m < 40 ? 40 : 60
   nowDate.setMinutes(next, 0, 0)
   return { active: SYMBOL, time: nowDate.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }), kind: best?.kind ?? (s.track === 'parity' ? 'PAR/ÍMPAR' : 'MAIOR/MENOR'), side: best?.side ?? '—', barrier: best?.barrier ?? null, confidence: best?.confidence ?? 0, samples: rows.length, mode, state, reason: found.widened ? reason + ' Janela alargada para ±' + found.used + ' min para achar histórico.' : reason }
@@ -82,7 +82,7 @@ function DigitPatternPage() {
   const [expanded, setExpanded] = useState(true)
   const lastProcessedEpoch = useRef(0)
   const trackingInitialized = useRef(false)
-  const activeCycles = useRef<Record<string, { signal: Signal; level: number }>>({})
+  const activeCycles = useRef<Record<string, { signal: Signal; level: number; maxGale: number }>>({})
   const [historyStatus, setHistoryStatus] = useState('Histórico automático à espera da ligação Deriv.')
   const [now, setNow] = useState(Math.floor(Date.now() / 1000))
   useEffect(() => { const t = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => window.clearInterval(t) }, [])
@@ -148,7 +148,7 @@ function DigitPatternPage() {
         if (!cycle) {
           const signal = analyze(workingHistory, settings, mode, tick.epoch)
           if (signal.state === 'SINAL' && signal.side !== '—') {
-            cycle = { signal, level: 0 }
+            cycle = { signal, level: 0, maxGale: settings.gale }
             activeCycles.current[key] = cycle
           }
         }
@@ -159,7 +159,7 @@ function DigitPatternPage() {
             : signal.side === 'MAIOR'
               ? tick.digit > (signal.barrier ?? 0)
               : tick.digit < (signal.barrier ?? 0)
-          if (won || cycle.level >= settings.gale) {
+          if (won || cycle.level >= cycle.maxGale) {
             const outcome = won ? (cycle.level === 0 ? 'WIN' : 'G' + cycle.level) : 'LOSS'
             completed.push({
               id: String(tick.epoch) + mode,
