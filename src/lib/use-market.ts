@@ -120,3 +120,83 @@ export function useMarket(symbol: string) {
 export function lastDigit(tick: Tick) {
   return Number(tick.quote.toFixed(tick.pip_size).slice(-1))
 }
+
+
+/**
+ * Loads public tick history in pages, stopping at the requested time boundary.
+ * The Deriv public feed may cap each response, so older pages are requested
+ * using the oldest returned epoch. Results are deduplicated and sorted.
+ */
+export async function fetchMarketHistory(symbol: string, hours: number) {
+  const from = Math.floor(Date.now() / 1000) - Math.max(1, hours) * 3600
+  const socket = new WebSocket(MARKET_SOCKET)
+  const samples = new Map<number, Tick>()
+  let precision: number | undefined
+  let requestId = 10
+  let finished = false
+
+  return await new Promise<Tick[]>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      if (!finished) {
+        finished = true
+        socket.close()
+        reject(new Error('A Deriv demorou demasiado para devolver o histórico.'))
+      }
+    }, 60_000)
+
+    const finish = (error?: Error) => {
+      if (finished) return
+      finished = true
+      window.clearTimeout(timeout)
+      socket.close()
+      const result = [...samples.values()].sort((a, b) => a.epoch - b.epoch)
+      if (error && result.length === 0) reject(error)
+      else resolve(result)
+    }
+
+    const requestPage = (end?: number) => {
+      const req_id = requestId++
+      send(socket, {
+        ticks_history: symbol,
+        end: end ?? 'latest',
+        count: 5000,
+        style: 'ticks',
+        req_id,
+      })
+    }
+
+    socket.onopen = () => requestPage()
+    socket.onmessage = ({ data }) => {
+      const message = readMessage(data)
+      if (!message) return
+      if (message.error) {
+        finish(new Error('A Deriv não permitiu recuperar todo o histórico público.'))
+        return
+      }
+      if (!message.history || !Array.isArray(message.history.times) || !Array.isArray(message.history.prices)) return
+      if (Number.isInteger(message.pip_size)) precision = message.pip_size
+      if (precision === undefined) {
+        finish(new Error('A Deriv não informou a precisão dos preços do histórico.'))
+        return
+      }
+      message.history.times.forEach((epoch, index) => {
+        const quote = message.history?.prices[index]
+        if (Number.isFinite(epoch) && Number.isFinite(quote)) {
+          samples.set(epoch, { epoch, quote: quote as number, pip_size: precision as number })
+        }
+      })
+      const oldest = Math.min(...message.history.times.filter(Number.isFinite))
+      if (!Number.isFinite(oldest) || oldest <= from || message.history.times.length === 0) {
+        finish()
+      } else if (message.history.times.length < 2) {
+        finish()
+      } else {
+        requestPage(oldest - 1)
+      }
+    }
+    socket.onerror = () => finish(new Error('Não foi possível ligar ao histórico público da Deriv.'))
+    socket.onclose = () => {
+      if (!finished) finish(new Error('A ligação ao histórico da Deriv foi interrompida.'))
+    }
+  })
+}
