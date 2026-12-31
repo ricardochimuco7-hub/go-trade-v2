@@ -265,17 +265,17 @@ export class TradingSession {
     return true
   }
 
-  stop() {
+  stop(reason = 'Bot parado manualmente.') {
     if (this.state.mode !== 'running') return
     clearTimeout(this.pendingAI)
     this.pendingAI = undefined
     if (!this.order || this.order.kind === 'proposal') {
-      this.finish({ notice: 'Bot parado manualmente.' })
+      this.finish({ notice: reason })
       return
     }
     this.set({
       mode: 'stopping',
-      notice: 'Aguardando o encerramento do contrato atual.',
+      notice: reason + ' Aguardando o encerramento do contrato atual.',
     })
   }
 
