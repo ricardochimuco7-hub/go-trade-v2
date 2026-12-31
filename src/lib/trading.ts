@@ -115,6 +115,7 @@ export class TradingSession {
   private activeType?: ContractType
   private externalMode = false
   private lastExternalSlot = 0
+  private pendingAI?: ReturnType<typeof setTimeout>
 
   constructor(
     private readonly account: Account,
@@ -218,6 +219,7 @@ export class TradingSession {
   }
 
   submitAISignal(side: 'PAR' | 'ÍMPAR', slotEpoch: number) {
+    const now = Math.floor(Date.now() / 1000)
     if (
       !this.externalMode ||
       this.state.mode !== 'running' ||
@@ -226,29 +228,43 @@ export class TradingSession {
       this.state.stake === null ||
       !Number.isInteger(slotEpoch) ||
       slotEpoch <= this.lastExternalSlot ||
-      Math.floor(Date.now() / 1000) < slotEpoch
+      slotEpoch < now - 1 ||
+      slotEpoch > now + 20
     ) return false
     this.lastExternalSlot = slotEpoch
     const selected: ContractType = side === 'PAR' ? 'DIGITEVEN' : 'DIGITODD'
-    this.activeType = selected
-    const req = ++this.sequence
-    this.order = { kind: 'proposal', req, type: selected }
-    this.set({ notice: `Sinal IA confirmado: ${side}. A solicitar proposta.` })
-    this.request(req, {
-      proposal: 1,
-      amount: this.state.stake,
-      basis: 'stake',
-      contract_type: selected,
-      currency: this.account.currency,
-      duration: 1,
-      duration_unit: 't',
-      underlying_symbol: this.symbol,
-    })
+    const delay = Math.max(0, slotEpoch * 1000 - Date.now() + 100)
+    this.pendingAI = setTimeout(() => {
+      this.pendingAI = undefined
+      if (
+        !this.externalMode ||
+        this.state.mode !== 'running' ||
+        this.state.connection !== 'ready' ||
+        this.order ||
+        this.state.stake === null
+      ) return
+      this.activeType = selected
+      const req = ++this.sequence
+      this.order = { kind: 'proposal', req, type: selected }
+      this.set({ notice: `Sinal IA confirmado: ${side}. A solicitar proposta.` })
+      this.request(req, {
+        proposal: 1,
+        amount: this.state.stake,
+        basis: 'stake',
+        contract_type: selected,
+        currency: this.account.currency,
+        duration: 1,
+        duration_unit: 't',
+        underlying_symbol: this.symbol,
+      })
+    }, delay)
     return true
   }
 
   stop() {
     if (this.state.mode !== 'running') return
+    clearTimeout(this.pendingAI)
+    this.pendingAI = undefined
     if (!this.order || this.order.kind === 'proposal') {
       this.finish({ notice: 'Bot parado manualmente.' })
       return
@@ -279,6 +295,8 @@ export class TradingSession {
   }
 
   private finish(next: Partial<TradingState>) {
+    clearTimeout(this.pendingAI)
+    this.pendingAI = undefined
     clearTimeout(this.timeout)
     clearTimeout(this.recovery)
     this.recovery = undefined
