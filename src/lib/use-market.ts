@@ -49,7 +49,7 @@ export function useMarket(symbol: string) {
         if (tick) window.set(tick.epoch, tick)
         series = [...window.values()]
           .sort((a, b) => a.epoch - b.epoch)
-          .slice(-100)
+          .slice(-200)
         if (series.length) setTicks(series)
       }
 
@@ -58,7 +58,7 @@ export function useMarket(symbol: string) {
         send(connection, { ticks: symbol, subscribe: 1, req_id: 1 })
         send(connection, {
           ticks_history: symbol,
-          count: 100,
+          count: 200,
           end: 'latest',
           style: 'ticks',
           req_id: 2,
