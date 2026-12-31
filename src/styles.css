@@ -1095,3 +1095,148 @@ figure {
   .header-row nav { display:flex; order:3; flex-basis:100%; justify-content:center; gap:.15rem; }
   .header-row nav a { padding:.4rem .55rem; font-size:.78rem; }
 }
+
+
+/* Visual refresh — clearer hierarchy and stronger mobile dashboard */
+.site-header {
+  background: rgb(15 19 15 / 94%);
+  border-bottom-color: #394331;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+.brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  box-shadow: 0 0 24px rgb(211 247 122 / 17%);
+}
+.dashboard {
+  padding-top: clamp(1.35rem, 4vw, 2.6rem);
+}
+.dashboard-heading {
+  margin-bottom: 1.2rem;
+}
+.dashboard-heading h1 {
+  max-width: 15ch;
+  font-size: clamp(2.25rem, 6vw, 3.55rem);
+}
+.dashboard-heading p {
+  max-width: 48rem;
+  font-size: .92rem;
+}
+.panel {
+  border-color: #35402f;
+  border-radius: 15px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
+}
+.mode-switcher {
+  padding: .65rem;
+  gap: .65rem;
+  border-color: #46563a;
+  background:
+    radial-gradient(ellipse at 10% 0%, rgb(211 247 122 / 8%), transparent 48%),
+    linear-gradient(135deg, #1c241a, #151a15);
+}
+.mode-option {
+  min-height: 104px;
+  padding: .95rem;
+  border-radius: 11px;
+}
+.mode-option.is-selected {
+  border-color: #a2c66a;
+  background: linear-gradient(145deg, #35482a, #202a1c);
+  box-shadow: inset 0 0 0 1px rgb(211 247 122 / 14%), 0 8px 24px rgb(0 0 0 / 18%);
+}
+.metric,
+.market-panel,
+.bot-panel,
+.strategy-card {
+  border-color: #35402f;
+  background: linear-gradient(155deg, #1d231c, #171b17 72%);
+}
+.metric {
+  padding: 1rem;
+}
+.metric-heading h2 {
+  color: #d0d9ca;
+}
+.metric-value {
+  font-size: clamp(1.55rem, 4.3vw, 2.2rem);
+}
+.market-panel,
+.bot-panel {
+  border-radius: 15px;
+}
+.quote strong {
+  font-size: clamp(2.1rem, 5vw, 2.65rem);
+}
+.bot-panel .bot-action {
+  min-height: 46px;
+  border-radius: 10px;
+  font-size: .9rem;
+}
+.strategy-overview {
+  border-color: #53683c;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgb(211 247 122 / 9%), transparent 55%),
+    linear-gradient(145deg, #20291d, #171c17);
+}
+.strategy-card {
+  border-radius: 14px;
+  padding: 1.15rem;
+}
+.strategy-card.strategy-enabled {
+  border-color: #7b9652;
+  box-shadow: inset 0 0 0 1px rgb(211 247 122 / 7%), 0 12px 30px rgb(0 0 0 / 13%);
+}
+.strategy-stats strong {
+  font-size: 1.65rem;
+}
+.strategy-create {
+  border-radius: 13px;
+}
+@media (max-width: 680px) {
+  .dashboard {
+    padding-top: 1.25rem;
+  }
+  .dashboard-heading h1 {
+    font-size: clamp(2rem, 9vw, 2.65rem);
+  }
+  .mode-switcher {
+    gap: .28rem;
+    padding: .38rem;
+  }
+  .mode-option {
+    min-height: 94px;
+    padding: .62rem .48rem;
+  }
+  .mode-option strong {
+    font-size: .86rem;
+  }
+  .mode-option small {
+    font-size: .64rem;
+  }
+  .metrics {
+    gap: .55rem;
+  }
+  .metric {
+    padding: .78rem;
+    border-radius: 12px;
+  }
+  .metric-heading {
+    align-items: flex-start;
+  }
+  .metric-heading h2 {
+    font-size: .73rem;
+    line-height: 1.3;
+  }
+  .metric-value {
+    font-size: clamp(1.35rem, 6vw, 1.8rem);
+  }
+  .workspace {
+    gap: .7rem;
+  }
+  .market-panel,
+  .bot-panel {
+    padding: .9rem;
+  }
+}
