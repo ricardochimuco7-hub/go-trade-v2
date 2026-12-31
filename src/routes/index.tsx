@@ -574,7 +574,8 @@ function BotPanel({
   onStop: () => void
   onReview: () => void
 }) {
-  const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')\n  const [strategyId, setStrategyId] = useState<'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('transition-parity')
+  const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
+  const [strategyId, setStrategyId] = useState<'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('transition-parity')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
