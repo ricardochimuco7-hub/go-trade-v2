@@ -337,7 +337,13 @@ export class TradingSession {
       return
     const selected = this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
+      const noActiveParityRules =
+        this.settings.type === 'AUTO' && !this.settings.strategyRuns?.length
+      this.set({
+        notice: noActiveParityRules
+          ? 'Nenhuma estratégia de Par ou Ímpar está ativa. Ativa pelo menos uma regra na página Estratégias para iniciar entradas automáticas.'
+          : 'A analisar o mercado. Sem sinal confirmado, não há entrada.',
+      })
       return
     }
     this.activeType = selected
@@ -410,7 +416,8 @@ export class TradingSession {
     const put = fast < slow && rsi >= 32 && rsi <= 48 && falling
     if (requested === 'CALL') return call ? 'CALL' : null
     if (requested === 'PUT') return put ? 'PUT' : null
-    if (requested === 'AUTO') return call ? 'CALL' : put ? 'PUT' : null
+    // Automático é reservado às regras de Par/Ímpar. Nunca recorrer
+    // silenciosamente ao motor EMA/RSI quando não há regras ativas.
     return null
   }
 
@@ -437,19 +444,28 @@ export class TradingSession {
 
   private receive(message: DerivMessage) {
     if (message.history?.prices?.length) {
-      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      const historicalPrices = message.history.prices.map(Number).filter(Number.isFinite)
+      // A history response can arrive after live ticks. Do not replace newer
+      // streamed samples or move the signal cursor backwards in that race.
+      if (!this.prices.length) this.prices = historicalPrices.slice(-100)
       const precision = message.pip_size
       const times = message.history.times ?? []
       if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0 && precision <= 12) {
-        this.parityTicks = message.history.prices
-          .map((quote, index) => ({
-            quote: Number(quote),
-            pip_size: precision,
-            epoch: Number(times[index] ?? index),
-          }))
-          .filter((tick) => Number.isFinite(tick.quote) && Number.isFinite(tick.epoch))
+        const merged = new Map(this.parityTicks.map((tick) => [tick.epoch, tick]))
+        message.history.prices.forEach((quote, index) => {
+          const epoch = Number(times[index])
+          const value = Number(quote)
+          if (Number.isFinite(value) && Number.isFinite(epoch) && !merged.has(epoch)) {
+            merged.set(epoch, { quote: value, pip_size: precision, epoch })
+          }
+        })
+        this.parityTicks = [...merged.values()]
+          .sort((a, b) => a.epoch - b.epoch)
           .slice(-100)
-        this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
+        this.lastParitySignalEpoch = Math.max(
+          this.lastParitySignalEpoch,
+          this.parityTicks.at(-1)?.epoch ?? 0,
+        )
       }
     }
     if (message.tick && Number.isFinite(message.tick.quote)) {
