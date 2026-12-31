@@ -75,7 +75,7 @@ export function HybridParitySignal({ ticks }: { ticks: Tick[] }) {
   })()
   const thresholdValue = threshold === 'Automático (recomendado)' ? 0 : Number(threshold.match(/\d+/)?.[0] ?? 0)
   const zeroCount = side === 'PAR' ? [1,3,5,7,9].filter(d => !visible.some(s => s.digit === d)).length : [0,2,4,6,8].filter(d => !visible.some(s => s.digit === d)).length
-  const requiredZeros = zeroRule === 'Automático (a IA decide)' ? 0 : Number(zeroRule.match(/\\d+/)?.[0] ?? 0)
+  const requiredZeros = zeroRule === 'Automático (a IA decide)' ? 0 : Number(zeroRule.match(/\d+/)?.[0] ?? 0)
   const secondAllowed = secondRule === 'Todos os segundos (:00 · :20 · :40)' || (secondRule === 'Somente :00' && next % 60 === 0) || (secondRule === 'Somente :20' && next % 60 === 20) || (secondRule === 'Somente :40' && next % 60 === 40)
   const filtered = (thresholdValue > 0 && (exactThreshold ? Math.round(confidence) !== thresholdValue : confidence < thresholdValue)) || (exclude && confidence >= excludeMin && confidence <= excludeMax) || (blockRun && streak >= runCount) || (requiredZeros > 0 && zeroCount < requiredZeros) || !secondAllowed
   const signal = side && !filtered ? side : null
