@@ -7,6 +7,7 @@ import { getOriginalStrategyVote } from '../routes/estrategia-original'
 import { getTransitionParityVote } from '../routes/transicao-par-impar'
 
 export type RobotStrategyId =
+  | 'hybrid-ai'
   | 'original'
   | 'technical-pro'
   | 'transition-parity'
@@ -41,6 +42,7 @@ export function getRobotStrategySignal(
     confidence: 0,
   })
 
+  if (strategy === 'hybrid-ai') return noSignal('A Análise IA fornece sinais diretamente ao Robô; aguarda o sinal IA confirmado.')
   if (!latest || digits.length < 4) return noSignal('Aguardando histórico suficiente.')
 
   if (strategy === 'technical-pro') {
