@@ -1507,3 +1507,109 @@ figure {
   .main-navigation { margin-top: .85rem; }
   .dashboard-heading p { max-width: 38rem; }
 }
+
+
+/* Richard reference interface — exact brand and navigation treatment */
+.brand-gt {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #52643e;
+  border-radius: 12px;
+  color: var(--accent);
+  background: linear-gradient(145deg, #1b251a, #111a18);
+  box-shadow: 0 0 22px rgb(211 247 122 / 9%);
+  font: 800 1rem/1 var(--display);
+  letter-spacing: -.08em;
+}
+.brand-badge {
+  min-width: 0;
+  padding: .24rem .62rem;
+  border: 1px solid #536345;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgb(211 247 122 / 5%);
+  font: 700 .62rem/1.2 var(--mono);
+  letter-spacing: .1em;
+}
+.analysis-button {
+  min-height: 48px;
+  padding: .7rem 1.15rem;
+  border-radius: 15px;
+  font-size: .88rem;
+  box-shadow: 0 8px 26px rgb(211 247 122 / 13%);
+}
+.header-secondary {
+  min-height: 40px;
+  border-radius: 12px;
+  background: #101722;
+  border-color: #34404b;
+}
+.main-navigation {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  width: 100%;
+  margin-top: .75rem;
+  padding: .18rem 0 .3rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.main-navigation::-webkit-scrollbar { display: none; }
+.main-navigation a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 40px;
+  padding: .48rem .82rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #8995a2;
+  background: transparent;
+  font-size: .82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.main-navigation a:hover {
+  color: #eaf0f5;
+  background: rgb(255 255 255 / 3%);
+}
+.main-navigation .nav-current {
+  color: #f4f7f1;
+  border-color: var(--accent);
+  background: #18221a;
+  box-shadow: 0 0 18px rgb(211 247 122 / 6%);
+  font-weight: 750;
+}
+.dashboard-heading {
+  align-items: center;
+  gap: 1rem;
+}
+.dashboard-heading h1 {
+  color: #f7f8fa;
+  font-size: clamp(2rem, 8vw, 3.2rem);
+}
+.dashboard-heading p {
+  max-width: 34rem;
+  color: #9aa5b1;
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.panel {
+  border-radius: 20px;
+}
+.metric {
+  border-radius: 15px;
+  background: #090e17;
+  border-color: #27313d;
+}
+@media (max-width: 420px) {
+  .header-row { gap: .45rem; }
+  .brand { gap: .42rem; font-size: 1.22rem; }
+  .brand-gt { width: 36px; height: 36px; }
+  .brand-badge { padding-inline: .42rem; font-size: .56rem; }
+  .analysis-button { min-height: 42px; padding: .55rem .68rem; font-size: .72rem; gap: .35rem; }
+}
