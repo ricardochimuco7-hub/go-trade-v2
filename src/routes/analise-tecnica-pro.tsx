@@ -102,6 +102,11 @@ function evaluate(history:number[],settings:Settings):Backtest {
 export function getTechnicalProSignal(history:number[],settings:Settings=DEFAULTS):Signal {
   return weightedSignal(indicatorVotes(history,settings.window),settings)
 }
+/** Read-only confluence adapter; uses the exact PRO signal and release filters. */
+export function getTechnicalProConfluenceVote(history:number[]) {
+  const signal = getTechnicalProSignal(history)
+  return { side: signal.state === 'LIBERADO' ? signal.side : null, confidence: signal.confidence, time: signal.time, state: signal.state, reason: signal.reason }
+}
 
 function TechnicalProPage(){
   const market=useMarket(SYMBOL), digits=useMemo(()=>market.ticks.map(lastDigit),[market.ticks])
