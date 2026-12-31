@@ -575,7 +575,6 @@ function BotPanel({
 }) {
   const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
   const [strategyId, setStrategyId] = useState<'hybrid-ai' | 'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('hybrid-ai')
-  const [performanceScope, setPerformanceScope] = useState<'total' | 'recent'>('total')
   const [historicalTickWindow, setHistoricalTickWindow] = useState<100 | 200>(100)
   const [historicalCycleScope, setHistoricalCycleScope] = useState<'all' | 'recent'>('recent')
   const [initial, setInitial] = useState('0,35')
@@ -649,8 +648,8 @@ function BotPanel({
   const locked = busy || trade?.mode === 'review'
   const performanceRanking = ROBOT_STRATEGIES.map(strategy => {
     const data = account ? getStrategyPerformance(account.account_id, strategy.id) : null
-    const samples = data ? performanceScope === 'total' ? data.cycles : data.recentCycles : 0
-    const rate = data ? performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate : null
+    const samples = data ? data.cycles : 0
+    const rate = data ? data.cycleWinRate : null
     const virtual = virtualPerformance.find(item => item.id === strategy.id)
     const historical = historicalTickWindow === 100 ? virtual!.last100 : virtual!.last200
     return { ...strategy, samples, rate, historical }
