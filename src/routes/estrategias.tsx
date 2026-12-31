@@ -58,7 +58,8 @@ function analyse(ticks: { quote: number; pip_size: number }[], run: number) {
 
 function StrategiesPage() {
   const market = useMarket()
-  const [rules, setRules] = useState<Rule[]>(loadRules)
+  const [rules, setRules] = useState<Rule[]>(DEFAULT_RULES)
+  const [rulesLoaded, setRulesLoaded] = useState(false)
   const [title, setTitle] = useState('Minha estratégia')
   const [run, setRun] = useState('5')
   const [creating, setCreating] = useState(false)
@@ -66,8 +67,15 @@ function StrategiesPage() {
   const active = rules.filter((rule) => rule.enabled).length
 
   useEffect(() => {
-    window.localStorage.setItem(STRATEGY_STORAGE_KEY, JSON.stringify(rules))
-  }, [rules])
+    setRules(loadRules())
+    setRulesLoaded(true)
+  }, [])
+
+  useEffect(() => {
+    if (rulesLoaded) {
+      window.localStorage.setItem(STRATEGY_STORAGE_KEY, JSON.stringify(rules))
+    }
+  }, [rules, rulesLoaded])
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
