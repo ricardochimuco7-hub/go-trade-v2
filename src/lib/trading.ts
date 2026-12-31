@@ -116,6 +116,7 @@ export class TradingSession {
   private externalMode = false
   private lastExternalSlot = 0
   private pendingAI?: ReturnType<typeof setTimeout>
+  private pendingAISlot = 0
 
   constructor(
     private readonly account: Account,
@@ -227,15 +228,18 @@ export class TradingSession {
       this.order ||
       this.state.stake === null ||
       !Number.isInteger(slotEpoch) ||
-      slotEpoch <= this.lastExternalSlot ||
+      (slotEpoch < this.lastExternalSlot || (slotEpoch === this.lastExternalSlot && this.pendingAISlot !== slotEpoch)) ||
       slotEpoch < now - 1 ||
       slotEpoch > now + 20
     ) return false
     this.lastExternalSlot = slotEpoch
+    clearTimeout(this.pendingAI)
+    this.pendingAISlot = slotEpoch
     const selected: ContractType = side === 'PAR' ? 'DIGITEVEN' : 'DIGITODD'
     const delay = Math.max(0, slotEpoch * 1000 - Date.now() + 100)
     this.pendingAI = setTimeout(() => {
       this.pendingAI = undefined
+      this.pendingAISlot = 0
       if (
         !this.externalMode ||
         this.state.mode !== 'running' ||
@@ -297,6 +301,7 @@ export class TradingSession {
   private finish(next: Partial<TradingState>) {
     clearTimeout(this.pendingAI)
     this.pendingAI = undefined
+    this.pendingAISlot = 0
     clearTimeout(this.timeout)
     clearTimeout(this.recovery)
     this.recovery = undefined
