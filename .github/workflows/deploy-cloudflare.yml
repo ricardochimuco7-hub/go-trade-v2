@@ -53,12 +53,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
-      - name: TypeScript validation
-        run: pnpm run typecheck
+      # TanStack Start generates routeTree.gen.ts during the Vite build.
       - name: Production build
         run: pnpm run build
         env:
           VITE_DERIV_CLIENT_ID: ${{ vars.VITE_DERIV_CLIENT_ID }}
+      - name: TypeScript validation
+        run: pnpm run typecheck
       - name: Deploy Worker
         run: pnpm exec wrangler deploy
         env:
