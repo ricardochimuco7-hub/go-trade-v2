@@ -153,13 +153,14 @@ export function updateVirtualStrategyPerformance(
   strategyId: RobotStrategyId,
   symbol: string,
   ticks: Tick[],
+  tickWindow = 200,
 ): HistoricalStrategyResult {
   const emptyLevels = () => Array.from({ length: 7 }, () => ({ wins: 0, samples: 0, rate: null } as BacktestLevel))
   if (strategyId === 'hybrid-ai') {
     return { ticks: ticks.length, signals: 0, wins: 0, rate: null, cycles: 0, cycleWins: 0, cycleRate: null, levels: emptyLevels(), recentCycles: 0, recentCycleWins: 0, recentCycleRate: null, recentLevels: emptyLevels() }
   }
 
-  const key = `${VIRTUAL_PREFIX}:${symbol}:${strategyId}`
+  const key = `${VIRTUAL_PREFIX}:${symbol}:${tickWindow}:${strategyId}`
   let state = emptyVirtualState()
   try {
     const raw = localStorage.getItem(key)
@@ -176,7 +177,7 @@ export function updateVirtualStrategyPerformance(
     state = emptyVirtualState()
   }
 
-  const ordered = ticks.slice().sort((a, b) => a.epoch - b.epoch)
+  const ordered = ticks.slice().sort((a, b) => a.epoch - b.epoch).slice(-Math.max(5, tickWindow))
   for (let index = 0; index < ordered.length; index += 1) {
     const tick = ordered[index]
     if (tick.epoch <= state.lastProcessedEpoch) continue
