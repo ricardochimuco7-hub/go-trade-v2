@@ -285,6 +285,9 @@ function Dashboard() {
             <a href="/transicao-par-impar">
               <Activity size={16} aria-hidden="true" /> Transição Par/Ímpar
             </a>
+            <a href="/analise-tecnica-pro">
+              <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /> Análise Técnica PRO
+            </a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
