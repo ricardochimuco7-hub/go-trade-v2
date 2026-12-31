@@ -1,5 +1,4 @@
 import {
-  SYMBOL,
   DerivHttpError,
   getTradingUrl,
   readMessage,
