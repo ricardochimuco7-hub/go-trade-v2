@@ -149,7 +149,7 @@ export async function fetchMarketHistory(symbol: string, hours: number) {
       finished = true
       window.clearTimeout(timeout)
       socket.close()
-      const result = [...samples.values()].sort((a, b) => a.epoch - b.epoch)
+      const result = [...samples.values()].filter(sample => sample.epoch >= from).sort((a, b) => a.epoch - b.epoch)
       if (error && result.length === 0) reject(error)
       else resolve(result)
     }
