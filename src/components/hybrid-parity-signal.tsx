@@ -22,7 +22,7 @@ function bucketSamples(ticks: Tick[]): Sample[] {
 }
 
 export function HybridParitySignal({
-  ticks, account, trade, onStartAI, onStopAI, onSignalReady,
+  ticks, account, trade, onStartAI, onStopAI, onSignalReady, feedLive,
 }: {
   ticks: Tick[]
   account: Account | null
