@@ -30,6 +30,7 @@ export function HybridParitySignal({
   onStartAI: (initial: number, target: number, limit: number) => boolean
   onStopAI: () => void
   onSignalReady: (side: Side, slotEpoch: number) => void
+  feedLive: boolean
 }) {
   const [windowSize, setWindowSize] = useState(20)
   const [recentOnly, setRecentOnly] = useState(true)
@@ -54,7 +55,7 @@ export function HybridParitySignal({
   const [aiLimit, setAiLimit] = useState('')
   const [aiConfirm, setAiConfirm] = useState(false)
   const aiRunning = trade?.mode === 'running' || trade?.mode === 'stopping'
-  const aiReady = Boolean(account && trade?.connection === 'ready' && trade.mode === 'idle')
+  const aiReady = Boolean(feedLive && account && trade?.connection === 'ready' && trade.mode === 'idle')
   const aiAmount = (value: string) => /^\\d+(?:[.,]\\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
   const aiInitialValue = aiAmount(aiInitial)
   const aiTargetValue = aiAmount(aiTarget)
@@ -62,8 +63,8 @@ export function HybridParitySignal({
   const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
     Boolean(account && aiInitialValue <= account.balance)
   useEffect(() => {
-    if (signal && secondAllowed) onSignalReady(signal, next)
-  }, [signal, next, secondAllowed, onSignalReady])
+    if (feedLive && signal && secondAllowed) onSignalReady(signal, next)
+  }, [signal, next, secondAllowed, onSignalReady, feedLive])
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
     const base = accumulate ? samples.filter(s => s.epoch >= Math.floor(Date.now() / 1000) - keepHours * 3600) : samples
@@ -197,7 +198,7 @@ export function HybridParitySignal({
       ) : (
         <button type="button" className="button button-primary bot-action" disabled={!aiReady || !aiAmountsValid} onClick={() => setAiConfirm(true)}>▶ ATIVAR SINAIS IA</button>
       )}
-      {!aiReady && !aiRunning && <p className="field-hint">Liga a Deriv e aguarda a ligação da conta para ativar.</p>}
+      {!aiReady && !aiRunning && <p className="field-hint">{!feedLive ? 'Feed de mercado indisponível — a IA não pode iniciar.' : 'Liga a Deriv e aguarda a ligação da conta para ativar.'}</p>}
       {aiConfirm && (
         <div className="ai-confirm" role="dialog" aria-modal="true" aria-label="Confirmar execução da IA">
           <h3>CONFIRMAR ATIVAÇÃO DA IA</h3>
