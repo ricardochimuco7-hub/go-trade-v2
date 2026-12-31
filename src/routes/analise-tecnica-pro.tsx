@@ -115,8 +115,8 @@ function TechnicalProPage(){
   useEffect(() => {
     if (!market.historyReady) return
     for (const strategy of ROBOT_STRATEGIES) {
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.ticks, 100)
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.ticks, 200)
+      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 100)
+      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 200)
     }
   }, [market.historyReady, market.ticks])
   const [settings,setSettings]=useState<Settings>(()=>readSettings())
