@@ -469,7 +469,7 @@ function Dashboard() {
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <HybridParitySignal ticks={market.ticks} account={account} trade={robotTrade} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
+            <HybridParitySignal ticks={market.ticks} trade={robotTrade} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
           </div>
         )}
 
