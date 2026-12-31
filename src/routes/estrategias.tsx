@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, Plus, ShieldCheck, Target, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMarket } from '../lib/use-market'
+import { SYMBOL } from '../lib/deriv'
 
 const STRATEGY_STORAGE_KEY = 'go-trade-strategies-v1'
 const DEFAULT_RULES: Rule[] = [
@@ -57,7 +58,7 @@ function analyse(ticks: { quote: number; pip_size: number }[], run: number) {
 }
 
 function StrategiesPage() {
-  const market = useMarket()
+  const market = useMarket(SYMBOL)
   const [rules, setRules] = useState<Rule[]>(DEFAULT_RULES)
   const [rulesLoaded, setRulesLoaded] = useState(false)
   const [title, setTitle] = useState('Minha estratégia')

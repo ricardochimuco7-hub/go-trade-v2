@@ -1,7 +1,7 @@
 import { Activity, Radio } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { type Tick } from '../lib/deriv'
+import { MARKET_SYMBOLS, type MarketSymbol, type Tick } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
 
 const number = (value: number, decimals: number) =>
@@ -37,7 +37,18 @@ export function MarketStatus({
   )
 }
 
-export function MarketPanel({ ticks }: { ticks: Tick[] }) {
+export function MarketPanel({
+  ticks,
+  symbol,
+  onSymbolChange,
+  disabled = false,
+}: {
+  ticks: Tick[]
+  symbol: MarketSymbol
+  onSymbolChange: (symbol: MarketSymbol) => void
+  disabled?: boolean
+}) {
+  const selectedMarket = MARKET_SYMBOLS.find((market) => market.symbol === symbol) ?? MARKET_SYMBOLS[7]
   const latest = ticks.at(-1)
   const evens = ticks.filter((tick) => lastDigit(tick) % 2 === 0).length
   const even = ticks.length ? Math.round((evens * 1000) / ticks.length) / 10 : 0
@@ -51,17 +62,32 @@ export function MarketPanel({ ticks }: { ticks: Tick[] }) {
           </span>
           <div>
             <h2 id="market-heading">Mercado</h2>
-            <p>Volatility 100 (1s) Index</p>
+            <p>{selectedMarket.name}</p>
           </div>
         </div>
-        <span className="instrument">1HZ100V</span>
+        <label className="market-picker">
+          <span className="sr-only">Selecionar mercado</span>
+          <select
+            aria-label="Selecionar mercado de volatilidade"
+            value={symbol}
+            disabled={disabled}
+            onChange={(event) => onSymbolChange(event.target.value as MarketSymbol)}
+          >
+            {MARKET_SYMBOLS.map((market) => (
+              <option key={market.symbol} value={market.symbol}>
+                {market.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="instrument">{symbol}</span>
       </header>
 
       <div className="quote">
         <span className="meta-label">Cotação atual</span>
         <strong>{latest ? number(latest.quote, latest.pip_size) : '—'}</strong>
       </div>
-      <PriceChart ticks={ticks} />
+      <PriceChart ticks={ticks} symbol={symbol} />
 
       <div className="market-summary">
         <div className="last-tick">
@@ -110,7 +136,7 @@ export function MarketPanel({ ticks }: { ticks: Tick[] }) {
   )
 }
 
-function PriceChart({ ticks }: { ticks: Tick[] }) {
+function PriceChart({ ticks, symbol }: { ticks: Tick[]; symbol: MarketSymbol }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const first = ticks[0]
@@ -175,7 +201,7 @@ function PriceChart({ ticks }: { ticks: Tick[] }) {
       className={`chart ${last ? 'chart-has-data' : ''}`}
       aria-label={
         last
-          ? `Gráfico das últimas ${ticks.length} cotações de 1HZ100V`
+          ? `Gráfico das últimas ${ticks.length} cotações de ${symbol}`
           : 'Gráfico sem cotações'
       }
     >

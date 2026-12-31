@@ -1,5 +1,4 @@
 import {
-  SYMBOL,
   DerivHttpError,
   getTradingUrl,
   readMessage,
@@ -118,6 +117,7 @@ export class TradingSession {
   constructor(
     private readonly account: Account,
     private readonly token: string,
+    private readonly symbol: string,
     private readonly update: (state: TradingState) => void,
   ) {
     this.scale = 10 ** currencyDecimals(account.currency)
@@ -255,7 +255,7 @@ export class TradingSession {
         this.balanceRequest = ++this.sequence
         send(socket, { balance: 1, subscribe: 1, req_id: this.balanceRequest })
         send(socket, {
-          ticks_history: SYMBOL,
+          ticks_history: this.symbol,
           count: 100,
           end: 'latest',
           style: 'ticks',
@@ -358,7 +358,7 @@ export class TradingSession {
       currency: this.account.currency,
       duration: 1,
       duration_unit: 't',
-      underlying_symbol: SYMBOL,
+      underlying_symbol: this.symbol,
     })
   }
 

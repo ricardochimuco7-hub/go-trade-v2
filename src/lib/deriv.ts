@@ -3,6 +3,17 @@ export const CLIENT_ID = '35jYO9I2Yt0kuimOAGbC8'
 export const REDIRECT_URI = 'https://gotrade.ricardochimuco7.workers.dev'
 // Current Options API symbol for Volatility 100 (1-second) Index.
 export const SYMBOL = '1HZ100V'
+export const MARKET_SYMBOLS = [
+  { symbol: '1HZ10V', name: 'Volatility 10 (1s) Index' },
+  { symbol: '1HZ15V', name: 'Volatility 15 (1s) Index' },
+  { symbol: '1HZ25V', name: 'Volatility 25 (1s) Index' },
+  { symbol: '1HZ30V', name: 'Volatility 30 (1s) Index' },
+  { symbol: '1HZ50V', name: 'Volatility 50 (1s) Index' },
+  { symbol: '1HZ75V', name: 'Volatility 75 (1s) Index' },
+  { symbol: '1HZ90V', name: 'Volatility 90 (1s) Index' },
+  { symbol: '1HZ100V', name: 'Volatility 100 (1s) Index' },
+] as const
+export type MarketSymbol = (typeof MARKET_SYMBOLS)[number]['symbol']
 export const MARKET_SOCKET =
   'wss://api.derivws.com/trading/v1/options/ws/public'
 const ACCOUNTS_URL = 'https://api.derivws.com/trading/v1/options/accounts'
