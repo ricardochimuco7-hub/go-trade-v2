@@ -282,6 +282,9 @@ function Dashboard() {
             <a href="/estrategias">
               <Layers size={16} aria-hidden="true" /> Estratégias
             </a>
+            <a href="/transicao-par-impar">
+              <Activity size={16} aria-hidden="true" /> Transição Par/Ímpar
+            </a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
