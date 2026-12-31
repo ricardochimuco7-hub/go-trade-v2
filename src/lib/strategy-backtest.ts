@@ -144,7 +144,6 @@ export function updateVirtualStrategyPerformance(
   ticks: Tick[],
   tickWindow = 200,
 ): HistoricalStrategyResult {
-  const emptyLevels = () => Array.from({ length: 7 }, () => ({ wins: 0, samples: 0, rate: null } as BacktestLevel))
   const key = `${VIRTUAL_PREFIX}:${symbol}:${tickWindow}:${strategyId}`
   let state = emptyVirtualState()
   try {
