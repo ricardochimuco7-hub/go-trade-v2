@@ -730,7 +730,7 @@ function BotPanel({
             <div className="performance-heading">
               <div>
                 <strong>Assertividade por estratégia</strong>
-                <small>G0 sem Gale · G1–G6 recuperação no nível</small>
+                <small>Histórica: replay dos últimos 100 ticks · Real: ciclos operados · G0–G6 por Gale</small>
               </div>
               <div className="performance-switch" role="group" aria-label="Período das estatísticas">
                 <button type="button" className={performanceScope === 'total' ? 'is-active' : ''} onClick={() => setPerformanceScope('total')}>Total</button>
