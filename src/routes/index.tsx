@@ -90,8 +90,8 @@ function Dashboard() {
     if (!market.historyReady) return
     setVirtualPerformance(ROBOT_STRATEGIES.map(strategy => ({
       id: strategy.id,
-      last100: updateVirtualStrategyPerformance(strategy.id, selectedSymbol, market.ticks, 100),
-      last200: updateVirtualStrategyPerformance(strategy.id, selectedSymbol, market.ticks, 200),
+      last100: updateVirtualStrategyPerformance(strategy.id, selectedSymbol, market.evaluationTicks, 100),
+      last200: updateVirtualStrategyPerformance(strategy.id, selectedSymbol, market.evaluationTicks, 200),
     })))
   }, [market.historyReady, market.ticks, selectedSymbol])
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
