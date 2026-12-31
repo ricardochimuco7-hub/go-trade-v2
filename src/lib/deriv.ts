@@ -77,7 +77,8 @@ export async function signIn() {
     'SHA-256',
     new TextEncoder().encode(verifier),
   )
-  sessionStorage.setItem(PKCE, JSON.stringify({ verifier, state }))
+  // localStorage survives an OAuth round-trip that returns in a new browser tab.
+  localStorage.setItem(PKCE, JSON.stringify({ verifier, state }))
 
   const url = new URL('https://auth.deriv.com/oauth2/auth')
   url.search = new URLSearchParams({
@@ -127,7 +128,8 @@ export async function restoreSession(): Promise<Session | null> {
     url.pathname + url.search + url.hash,
   )
 
-  const stored = sessionStorage.getItem(PKCE)
+  const stored = localStorage.getItem(PKCE) ?? sessionStorage.getItem(PKCE)
+  localStorage.removeItem(PKCE)
   sessionStorage.removeItem(PKCE)
   sessionStorage.removeItem(SESSION)
   const attempt: { state: string; verifier: string } | null = stored
@@ -182,6 +184,7 @@ export async function restoreSession(): Promise<Session | null> {
 
 export function clearSession() {
   sessionStorage.removeItem(SESSION)
+  localStorage.removeItem(PKCE)
   sessionStorage.removeItem(PKCE)
 }
 
