@@ -444,19 +444,28 @@ export class TradingSession {
 
   private receive(message: DerivMessage) {
     if (message.history?.prices?.length) {
-      this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
+      const historicalPrices = message.history.prices.map(Number).filter(Number.isFinite)
+      // A history response can arrive after live ticks. Do not replace newer
+      // streamed samples or move the signal cursor backwards in that race.
+      if (!this.prices.length) this.prices = historicalPrices.slice(-100)
       const precision = message.pip_size
       const times = message.history.times ?? []
       if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0 && precision <= 12) {
-        this.parityTicks = message.history.prices
-          .map((quote, index) => ({
-            quote: Number(quote),
-            pip_size: precision,
-            epoch: Number(times[index] ?? index),
-          }))
-          .filter((tick) => Number.isFinite(tick.quote) && Number.isFinite(tick.epoch))
+        const merged = new Map(this.parityTicks.map((tick) => [tick.epoch, tick]))
+        message.history.prices.forEach((quote, index) => {
+          const epoch = Number(times[index])
+          const value = Number(quote)
+          if (Number.isFinite(value) && Number.isFinite(epoch) && !merged.has(epoch)) {
+            merged.set(epoch, { quote: value, pip_size: precision, epoch })
+          }
+        })
+        this.parityTicks = [...merged.values()]
+          .sort((a, b) => a.epoch - b.epoch)
           .slice(-100)
-        this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
+        this.lastParitySignalEpoch = Math.max(
+          this.lastParitySignalEpoch,
+          this.parityTicks.at(-1)?.epoch ?? 0,
+        )
       }
     }
     if (message.tick && Number.isFinite(message.tick.quote)) {
