@@ -666,6 +666,7 @@ export class TradingSession {
     const cycleEnded = result >= 0 ||
       (result < 0 && (
         currentStep >= settings.maxSteps ||
+        this.state.mode === 'stopping' ||
         profit <= -settings.limit ||
         lossStreak >= settings.maxLosses ||
         stake > settings.maxStake ||
