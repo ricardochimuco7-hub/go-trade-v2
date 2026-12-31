@@ -78,7 +78,6 @@ function DigitPatternPage() {
   const [stored, setStored] = useState<Sample[]>(() => { try { return typeof window === 'undefined' ? [] : JSON.parse(localStorage.getItem(STORE) || '[]') as Sample[] } catch { return [] } })
   const [results, setResults] = useState<Result[]>(() => { try { return typeof window === 'undefined' ? [] : JSON.parse(localStorage.getItem(KEY + '-results') || '[]') as Result[] } catch { return [] } })
   const [expanded, setExpanded] = useState(true)
-  const [notice, setNotice] = useState('')
   const [lastTrackedEpoch, setLastTrackedEpoch] = useState(0)
   const [now, setNow] = useState(Math.floor(Date.now() / 1000))
   useEffect(() => { const t = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => window.clearInterval(t) }, [])
@@ -92,7 +91,7 @@ function DigitPatternPage() {
       return next
     })
   }, [market.ticks])
-  const update = (patch: Partial<Settings>) => { const next = { ...settings, ...patch }; setSettings(next); localStorage.setItem(KEY, JSON.stringify(next)); if (patch.hours !== undefined) setNotice('Horas de histórico atualizadas. O feed conectado será atualizado; histórico remoto adicional depende da disponibilidade da Deriv.') }
+  const update = (patch: Partial<Settings>) => { const next = { ...settings, ...patch }; setSettings(next); localStorage.setItem(KEY, JSON.stringify(next)); }
   const signalA = useMemo(() => analyze(stored, settings, 'A', now), [stored, settings, now])
   const signalB = useMemo(() => analyze(stored, settings, 'B', now), [stored, settings, now])
   const digits = market.ticks.slice(-40).map(t => ({ digit: lastDigit(t), epoch: t.epoch }))
@@ -135,7 +134,7 @@ function DigitPatternPage() {
     <div className="dp-safety"><h3>Automação da análise</h3><label><input type="checkbox" checked={settings.auto} onChange={e=>update({auto:e.target.checked})}/> Atualizar sozinho a cada rodada</label><label><input type="checkbox" checked={settings.pull} onChange={e=>update({pull:e.target.checked})}/> Puxar histórico sozinho ao abrir / ligar à Deriv</label><label>Horas de histórico<input type="number" min="1" max="72" value={settings.hours} onChange={e=>update({hours:Math.max(1,Math.min(72,Number(e.target.value)||6))})}/></label><p>O feed público atual fornece até 100 ticks por ligação; as rodadas recebidas são guardadas localmente neste navegador. A opção de horas fica guardada para futura ampliação do pedido de histórico autenticado.</p></div>
     <button className="button button-outline dp-clear" type="button" onClick={clearResults}><Trash2 size={15}/> Limpar resultados salvos</button></>}
     </section>
-    <section className="panel dp-live"><h2>Dígitos em tempo real</h2><div className="dp-digits">{digits.map((x,i)=><span key={x.epoch} className={x.digit%2===0?'even':'odd'} title={clock(x.epoch)}>{x.digit}</span>)}</div></section>
+    <section className="panel dp-live"><h2>Dígitos em tempo real</h2><div className="dp-digits">{digits.map(x=><span key={x.epoch} className={x.digit%2===0?'even':'odd'} title={clock(x.epoch)}>{x.digit}</span>)}</div></section>
     <section className="dp-signals">{visibleSignals.map(sig=><article className="panel dp-signal" key={sig.mode}><header><h2>Modo {sig.mode==='A'?'A — só pela sequência':'B — sequência + mesmo horário'}</h2><span>{sig.samples} amostras</span></header><p><strong>Padrão atual:</strong> {stored.slice(-settings.size).map(x=>x.digit).join(' → ')||'Aguardando dígitos'}</p><div className="dp-signal-result"><strong>{sig.state}</strong><b>{sig.side}{sig.barrier===null?'':' que '+sig.barrier}</b><span>{pct(sig.confidence)} · {sig.samples} amostras</span></div><p>{sig.reason}</p>{sig.mode==='B'&&<small>Janela usada: ±{settings.minutes} min (ou alargada automaticamente).</small>}</article>)}</section>
     <section className="panel dp-results"><h2>Resultados acompanhados</h2><div className="dp-result-stats"><span>WIN <b>{win}</b></span><span>Gale <b>0</b></span><span>LOSS <b>{results.length-win}</b></span><span>Acerto <b>{pct(results.length?win/results.length*100:0)}</b></span></div><div className="original-table-wrap"><table className="original-table"><thead><tr><th>Hora</th><th>Tipo</th><th>Sinal</th><th>Dígito</th><th>Resultado</th></tr></thead><tbody>{results.map(r=><tr key={r.id}><td>{r.time}</td><td>{r.type}</td><td>{r.signal}</td><td>{r.digit}</td><td>{r.outcome}</td></tr>)}</tbody></table></div></section>
     <section className="dp-explain"><p>Saída preparada para o Robô (desligada): <code>getDigitPatternSignal(history, settings, mode)</code> devolve ativo, hora, tipo, lado, barreira, confiança, amostras, modo, estado e motivo. Nenhuma ordem é enviada à Deriv.</p></section>
