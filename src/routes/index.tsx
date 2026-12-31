@@ -24,7 +24,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { getStrategyPerformance, ROBOT_STRATEGIES } from '../lib/strategy-performance'
 import { backtestStrategy, updateVirtualStrategyPerformance, type HistoricalStrategyResult } from '../lib/strategy-backtest'
 import type { RobotStrategyId } from '../lib/strategy-signals'
-import type { Tick } from '../lib/deriv'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { HybridParitySignal } from '../components/hybrid-parity-signal'
