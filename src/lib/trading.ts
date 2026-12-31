@@ -387,7 +387,9 @@ export class TradingSession {
       if (!latest || latest.epoch <= this.lastParitySignalEpoch) return null
       const digit = Number(latest.quote.toFixed(latest.pip_size).slice(-1))
       const current = digit % 2 === 0 ? 'Par' : 'Ímpar'
-      const orderedRuns = [...this.settings.strategyRuns].sort((a, b) => b - a)
+      // Evaluate the earliest enabled threshold first: a 3-tick rule must fire
+      // on the third matching tick instead of being shadowed by a 4-tick rule.
+      const orderedRuns = [...this.settings.strategyRuns].sort((a, b) => a - b)
       const matchingRun = orderedRuns.find((run) => {
         const recent = this.parityTicks.slice(-run)
         return recent.length === run && recent.every((tick) => {
