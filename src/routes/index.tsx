@@ -472,7 +472,6 @@ function Dashboard() {
               trade={robotTrade}
               busy={robotBusy}
               manual={activeMode === 'manual'}
-              ticks={market.ticks}
               virtualPerformance={virtualPerformance}
               onStart={(settings) => robotSession.current?.start(settings)}
               onStop={() => robotSession.current?.stop()}
@@ -556,14 +555,12 @@ function BotPanel({
   onStop,
   onReview,
   manual,
-  ticks,
   virtualPerformance,
 }: {
   account: Account | null
   trade: TradingState | null
   busy: boolean
   manual: boolean
-  ticks: Tick[]
   virtualPerformance: { id: RobotStrategyId; last100: HistoricalStrategyResult; last200: HistoricalStrategyResult }[]
   onStart: (settings: Settings) => void
   onStop: () => void
