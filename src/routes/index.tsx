@@ -43,11 +43,11 @@ import {
   type TradingState,
 } from '../lib/trading'
 import { useMarket } from '../lib/use-market'
-import { analyzeMarket } from '../lib/ai-analysis'
 import { readDefaultMarket, saveDefaultMarket } from '../lib/app-preferences'
 import { readRiskSettings, saveRiskSettings } from '../lib/risk-settings'
 import { readStrategies, readStrategyPerformance, saveStrategies, type ParityStrategy } from '../lib/strategy-config'
 import { backtestStrategies } from '../lib/strategy-backtest'
+import { HybridParitySignal } from '../components/hybrid-parity-signal'
 
 export const Route = createFileRoute('/')({ component: Dashboard })
 
@@ -80,9 +80,7 @@ function money(
 export function Dashboard() {
   const [selectedSymbol, setSelectedSymbol] = useState<VolatilitySymbol>(() => readDefaultMarket())
   const market = useMarket(selectedSymbol)
-  const aiAnalysis = analyzeMarket(market.ticks)
   const [activeMode, setActiveMode] = useState<'manual' | 'robot' | 'ai'>('robot')
-  const [aiExecutionAuthorized, setAiExecutionAuthorized] = useState(false)
   const [token, setToken] = useState<string | null>(null)
   const [checkingLogin, setCheckingLogin] = useState(true)
   const [authError, setAuthError] = useState('')
@@ -166,19 +164,6 @@ export function Dashboard() {
       session.current = null
     }
   }, [account, token, selectedSymbol])
-
-  useEffect(() => {
-    setAiExecutionAuthorized(false)
-  }, [account?.account_id, selectedSymbol])
-
-  useEffect(() => {
-    if (activeMode !== 'ai') setAiExecutionAuthorized(false)
-  }, [activeMode])
-
-  useEffect(() => {
-    const latestTick = market.ticks.at(-1)
-    if (latestTick) session.current?.updateAiSignal(aiAnalysis.bias, latestTick.epoch)
-  }, [aiAnalysis.bias, market.ticks])
 
   async function enter() {
     setAuthError('')
@@ -515,74 +500,7 @@ export function Dashboard() {
               onReview={() => session.current?.acknowledgeReview()}
             />
           ) : (
-            <section className="panel mode-placeholder ai-analysis-panel" aria-live="polite">
-              <div className="panel-heading">
-                <div>
-                  <span className="mode-kicker">GO TRADE V2 / 03</span>
-                  <h2>Inteligência Artificial Híbrida</h2>
-                  <p>Análise em tempo real de {selectedSymbol}, com base nas cotações recebidas da Deriv.</p>
-                </div>
-                <span className={market.status === 'live' ? 'market-status is-live' : 'market-status'}>
-                  <span className="status-dot" />
-                  {market.status === 'live' ? 'Dados ao vivo' : market.status === 'retrying' ? 'A reconectar' : 'A recolher dados'}
-                </span>
-              </div>
-
-              <div className="metrics ai-analysis-metrics">
-                <Metric icon={Activity} label="Tendência" value={aiAnalysis.regime === 'alta' ? 'Alta' : aiAnalysis.regime === 'baixa' ? 'Baixa' : aiAnalysis.regime === 'lateral' ? 'Lateral' : 'A aguardar'} description="EMA 9 comparada com EMA 21" />
-                <Metric icon={ChartNoAxesColumnIncreasing} label="RSI 14" value={aiAnalysis.rsi === null ? '—' : aiAnalysis.rsi.toFixed(1)} description="Indicador de momentum (0–100)" />
-                <Metric icon={Layers} label="Confluência" value={`${aiAnalysis.confluence}/3`} description="Leituras técnicas alinhadas" />
-                <Metric icon={Activity} label="Volatilidade" value={aiAnalysis.volatility === 'indisponível' ? '—' : aiAnalysis.volatility === 'elevada' ? 'Elevada' : aiAnalysis.volatility === 'moderada' ? 'Moderada' : 'Baixa'} description="Amplitude média dos últimos ticks" />
-              </div>
-
-              <div className="mode-status">
-                <span className="status-dot" />
-                {aiAnalysis.bias === 'AGUARDAR' ? 'RECOMENDAÇÃO: AGUARDAR' : `SINAL TÉCNICO: ${aiAnalysis.bias}`}
-                <span>·</span>
-                {market.ticks.length} cotações disponíveis
-              </div>
-
-              <div className="ai-analysis-details">
-                <h3>Porque foi gerada esta leitura?</h3>
-                <ul>
-                  {aiAnalysis.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
-                <h3>Comparação dos indicadores</h3>
-                <div className="ai-analysis-indicators">
-                  {aiAnalysis.strategies.map((item) => (
-                    <div className="ai-analysis-indicator" key={item.name}>
-                      <span>{item.name}</span>
-                      <strong>{item.reading}</strong>
-                      <small>{item.aligned === null ? 'Dados insuficientes' : item.aligned ? 'Alinhado com a leitura' : 'Sem confirmação'}</small>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <p className="field-hint">A análise não representa probabilidade de lucro. A IA só poderá enviar ordens CALL/PUT depois de ativares a autorização abaixo e confirmares a operação. Cada sessão continua sujeita ao take profit, stop loss, stake máxima e limite de perdas.</p>
-              <label className="ai-execution-authorization">
-                <input type="checkbox" checked={aiExecutionAuthorized} disabled={busy || trade?.mode === 'review'} onChange={(event) => setAiExecutionAuthorized(event.target.checked)} />
-                <span><strong>Autorizo a execução automática pela IA nesta sessão.</strong><small>Compreendo que a IA poderá enviar operações na conta selecionada. A autorização é cancelada ao mudar de conta ou mercado.</small></span>
-              </label>
-              <BotPanel
-                symbol={selectedSymbol}
-                account={account}
-                accountType={account?.account_type ?? 'demo'}
-                trade={trade}
-                busy={busy}
-                aiMode
-                aiAuthorized={aiExecutionAuthorized}
-                onStart={(settings) => {
-                  if (!aiExecutionAuthorized || !account) return
-                  const accountLabel = account.account_type === 'real' ? 'CONTA REAL — dinheiro real em risco' : 'conta DEMO'
-                  const approved = window.confirm(`Confirmas a execução automática da IA na ${accountLabel}? Stake inicial: ${settings.initial} ${account.currency}; take profit: ${settings.target}; stop loss: ${settings.limit}. A IA só entra com sinal técnico CALL/PUT novo e os limites de risco continuam ativos.`)
-                  if (approved) session.current?.startAI(settings)
-                }}
-                onStop={() => session.current?.stop()}
-                onReview={() => session.current?.acknowledgeReview()}
-              />
-              <button type="button" className="button button-outline mode-return" onClick={() => setActiveMode('robot')}>Voltar ao robô</button>
-            </section>
+            <HybridParitySignal ticks={market.ticks} />
           )}
         </div>
 
