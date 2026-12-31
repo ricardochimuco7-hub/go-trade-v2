@@ -113,6 +113,8 @@ export class TradingSession {
   private parityTicks: { quote: number; pip_size: number; epoch: number }[] = []
   private lastParitySignalEpoch = 0
   private activeType?: ContractType
+  private externalMode = false
+  private lastExternalSlot = 0
 
   constructor(
     private readonly account: Account,
@@ -183,6 +185,68 @@ export class TradingSession {
     this.propose()
   }
 
+  startAI(initial: number, target: number, limit: number) {
+    if (
+      this.state.mode !== 'idle' ||
+      this.state.connection !== 'ready' ||
+      this.socket?.readyState !== WebSocket.OPEN
+    ) return false
+    this.externalMode = true
+    this.lastExternalSlot = 0
+    this.settings = {
+      initial,
+      multiplier: 2,
+      maxSteps: 4,
+      maxStake: Number.MAX_SAFE_INTEGER,
+      maxLosses: 100,
+      target,
+      limit,
+      type: 'AUTO',
+      manual: false,
+    }
+    this.set({
+      mode: 'running',
+      stake: initial,
+      step: 1,
+      lossStreak: 0,
+      profit: 0,
+      trades: [],
+      error: '',
+      notice: 'IA ativa. A aguardar o próximo sinal válido.',
+    })
+    return true
+  }
+
+  submitAISignal(side: 'PAR' | 'ÍMPAR', slotEpoch: number) {
+    if (
+      !this.externalMode ||
+      this.state.mode !== 'running' ||
+      this.state.connection !== 'ready' ||
+      this.order ||
+      this.state.stake === null ||
+      !Number.isInteger(slotEpoch) ||
+      slotEpoch <= this.lastExternalSlot ||
+      Math.floor(Date.now() / 1000) < slotEpoch
+    ) return false
+    this.lastExternalSlot = slotEpoch
+    const selected: ContractType = side === 'PAR' ? 'DIGITEVEN' : 'DIGITODD'
+    this.activeType = selected
+    const req = ++this.sequence
+    this.order = { kind: 'proposal', req, type: selected }
+    this.set({ notice: `Sinal IA confirmado: ${side}. A solicitar proposta.` })
+    this.request(req, {
+      proposal: 1,
+      amount: this.state.stake,
+      basis: 'stake',
+      contract_type: selected,
+      currency: this.account.currency,
+      duration: 1,
+      duration_unit: 't',
+      underlying_symbol: this.symbol,
+    })
+    return true
+  }
+
   stop() {
     if (this.state.mode !== 'running') return
     if (!this.order || this.order.kind === 'proposal') {
@@ -221,6 +285,7 @@ export class TradingSession {
     this.order = undefined
     this.settings = undefined
     this.activeType = undefined
+    this.externalMode = false
     this.set({ mode: 'idle', ...next })
   }
 
@@ -484,7 +549,7 @@ export class TradingSession {
       ) {
         this.parityTicks = [...this.parityTicks, { quote, pip_size: precision, epoch }].slice(-100)
       }
-      if (this.state.mode === 'running' && !this.order) this.propose()
+      if (this.state.mode === 'running' && !this.order && !this.externalMode) this.propose()
     }
     const balance = amount(
       message.balance?.balance ?? message.buy?.balance_after,
@@ -618,6 +683,7 @@ export class TradingSession {
       this.finish({
         notice: 'Entrada manual concluída. Escolhe novamente Par ou Ímpar e confirma a próxima entrada quando estiveres pronto.',
       })
-    else this.propose()
+    else if (!this.externalMode) this.propose()
+    else this.set({ notice: 'Operação concluída. A aguardar o próximo sinal IA.' })
   }
 }
