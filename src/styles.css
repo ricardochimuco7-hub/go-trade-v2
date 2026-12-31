@@ -1820,3 +1820,80 @@ figure {
 .performance-table tbody tr:last-child th,.performance-table tbody tr:last-child td{border-bottom:0}
 .performance-note{margin:.55rem 0 0;color:var(--muted);font-size:.58rem;line-height:1.4}
 @media(max-width:480px){.strategy-performance{padding:.6rem}.performance-heading{align-items:flex-start}.performance-heading strong{font-size:.69rem}.performance-heading small{font-size:.56rem}.performance-table{min-width:395px}}
+
+
+/* Ranking comparativo de assertividade das estratégias */
+.performance-best {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.18rem 0.8rem;
+  align-items: center;
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #536b37;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #202b1b, #1b2119);
+}
+.performance-best-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.performance-best > strong {
+  min-width: 0;
+  font-size: 0.95rem;
+}
+.performance-best > b {
+  color: var(--accent);
+  font: 700 1.35rem/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.performance-best > small {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: 0.72rem;
+}
+.performance-table th,
+.performance-table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.performance-table tbody tr.is-best {
+  background: #20291c;
+}
+.performance-top-tag {
+  display: inline-block;
+  width: max-content;
+  margin-top: 0.2rem;
+  padding: 0.12rem 0.35rem;
+  border-radius: 4px;
+  color: var(--accent);
+  background: #303d25;
+  font-size: 0.62rem !important;
+}
+.performance-select {
+  min-height: 29px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--inset);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.performance-select[aria-pressed="true"] {
+  border-color: #718d49;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.performance-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.performance-note {
+  max-width: 78ch;
+  line-height: 1.45;
+}
