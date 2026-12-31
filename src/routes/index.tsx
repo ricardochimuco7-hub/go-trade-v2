@@ -168,6 +168,12 @@ function Dashboard() {
       session.current = null
     }
   }, [account, token, selectedSymbol])
+  useEffect(() => {
+    if (activeMode === 'ai' && trade?.mode === 'running' && market.status !== 'live') {
+      session.current?.stop()
+    }
+  }, [activeMode, trade?.mode, market.status])
+
 
   async function enter() {
     setAuthError('')
@@ -290,6 +296,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'manual' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'manual'}
             onClick={() => setActiveMode('manual')}
+            disabled={busy}
           >
             <span className="mode-kicker">01</span>
             <strong>Manual</strong>
@@ -300,6 +307,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'robot' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'robot'}
             onClick={() => setActiveMode('robot')}
+            disabled={busy}
           >
             <span className="mode-kicker">02</span>
             <strong>Robô</strong>
@@ -310,6 +318,7 @@ function Dashboard() {
             className={`mode-option ${activeMode === 'ai' ? 'is-selected' : ''}`}
             aria-pressed={activeMode === 'ai'}
             onClick={() => setActiveMode('ai')}
+            disabled={busy}
           >
             <span className="mode-kicker">03</span>
             <strong>IA Híbrida</strong>
@@ -463,7 +472,7 @@ function Dashboard() {
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <HybridParitySignal ticks={market.ticks} account={account} trade={trade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} />
+            <HybridParitySignal ticks={market.ticks} account={account} trade={trade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
           </div>
         )}
 
