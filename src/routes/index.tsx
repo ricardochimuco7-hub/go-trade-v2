@@ -574,7 +574,7 @@ function BotPanel({
   onStop: () => void
   onReview: () => void
 }) {
-  const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
+  const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')\n  const [strategyId, setStrategyId] = useState<'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('transition-parity')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -706,6 +706,22 @@ function BotPanel({
               : 'Automático usa exclusivamente as regras ativas na página Estratégias. Se todas estiverem desativadas, o robô aguarda e não abre operações.'}
           </p>
         </fieldset>
+        {!manual && type === 'AUTO' && (
+          <fieldset className="strategy" disabled={locked}>
+            <legend>Fonte do sinal do Robô</legend>
+            <label className="field">
+              <span>Estratégia que fornece o sinal</span>
+              <select value={strategyId} onChange={event => setStrategyId(event.target.value as typeof strategyId)}>
+                <option value="original">Estratégia Original</option>
+                <option value="technical-pro">Análise Técnica PRO</option>
+                <option value="transition-parity">Transição Par/Ímpar</option>
+                <option value="total-confluence">Confluência Total</option>
+                <option value="digit-pattern">Padrão de Dígitos</option>
+              </select>
+            </label>
+            <p className="field-hint">O Robô apenas recebe o sinal desta estratégia. Sem sinal confirmado, não compra contratos.</p>
+          </fieldset>
+        )}
         <fieldset
           className="settings-fields"
           disabled={locked}
