@@ -4,8 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMarket } from '../lib/use-market'
 import { SYMBOL } from '../lib/deriv'
 import { lastDigit } from '../lib/use-market'
-import { ROBOT_STRATEGIES } from '../lib/strategy-performance'
-import { updateVirtualStrategyPerformance } from '../lib/strategy-backtest'
 
 export const Route = createFileRoute('/transicao-par-impar')({ component: TransitionParityPage })
 
@@ -50,13 +48,6 @@ export function getTransitionParityVote(digits: number[], minimum = 10) {
 
 function TransitionParityPage() {
   const market = useMarket(SYMBOL)
-  useEffect(() => {
-    if (!market.historyReady) return
-    for (const strategy of ROBOT_STRATEGIES) {
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 100)
-      updateVirtualStrategyPerformance(strategy.id, SYMBOL, market.evaluationTicks, 200)
-    }
-  }, [market.historyReady, market.ticks])
   const [minimum, setMinimum] = useState(10)
   const [updatedAt, setUpdatedAt] = useState('')
   const [loaded, setLoaded] = useState(false)
