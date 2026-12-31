@@ -1426,3 +1426,84 @@ figure {
     min-height: 44px;
   }
 }
+
+
+/* Header layout — mobile-first reference structure */
+.site-header {
+  background:
+    radial-gradient(ellipse at 8% 0%, rgb(211 247 122 / 5%), transparent 38%),
+    linear-gradient(135deg, #0b101b, #10151d 65%, #0c1218);
+  border-bottom: 1px solid #27313a;
+}
+.header-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding-block: .8rem .65rem;
+}
+.header-row { min-height: 48px; gap: .7rem; }
+.brand { min-width: 0; gap: .55rem; font-size: 1.48rem; }
+.brand-icon {
+  width: 40px; height: 40px; border: 1px solid #52643e;
+  border-radius: 12px; color: var(--accent);
+  background: linear-gradient(145deg, #1b251a, #111a18);
+  box-shadow: 0 0 22px rgb(211 247 122 / 9%);
+}
+.brand-name { white-space: nowrap; }
+.brand-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2rem; padding: .19rem .48rem; border: 1px solid #536345;
+  border-radius: 999px; color: var(--accent);
+  background: rgb(211 247 122 / 5%);
+  font: 700 .62rem/1.2 var(--mono); letter-spacing: .08em;
+}
+.auth-button {
+  min-height: 44px; padding-inline: .9rem; border-radius: 13px;
+  font-size: .78rem; flex: 0 0 auto;
+}
+.header-secondary {
+  align-self: flex-start; min-height: 37px; margin-top: .8rem;
+  padding: .42rem .75rem; border-radius: 10px; color: #c0c8d0;
+  background: #111923; border-color: #34404b; font-size: .76rem;
+}
+.main-navigation {
+  display: flex; align-items: center; gap: .35rem; width: 100%;
+  margin-top: .75rem; padding: .18rem 0 .28rem; overflow-x: auto;
+  overscroll-behavior-inline: contain; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.main-navigation::-webkit-scrollbar { display: none; }
+.main-navigation a {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: .45rem;
+  min-height: 40px; padding: .48rem .82rem; border: 1px solid transparent;
+  border-radius: 999px; color: #8995a2; background: transparent;
+  font-size: .82rem; font-weight: 650; white-space: nowrap;
+}
+.main-navigation a:hover { color: #eaf0f5; background: rgb(255 255 255 / 3%); }
+.main-navigation .nav-current {
+  color: #f4f7f1; border-color: var(--accent); background: #18221a;
+  box-shadow: 0 0 18px rgb(211 247 122 / 6%); font-weight: 750;
+}
+.dashboard { padding-top: clamp(1.35rem, 5vw, 2.35rem); }
+.dashboard-heading { margin-bottom: 1.35rem; }
+.dashboard-heading h1 {
+  max-width: 18ch; color: #f7f8fa;
+  font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.06;
+}
+.dashboard-heading p {
+  max-width: 32rem; margin-top: .55rem; color: #9aa5b1;
+  font-size: .9rem; line-height: 1.6;
+}
+@media (max-width: 380px) {
+  .header-row { gap: .4rem; }
+  .brand { gap: .4rem; font-size: 1.3rem; }
+  .brand-icon { width: 36px; height: 36px; }
+  .brand-badge { padding-inline: .38rem; }
+  .auth-button { min-height: 40px; padding-inline: .62rem; font-size: .7rem; }
+}
+@media (min-width: 681px) {
+  .header-layout { padding-block: 1rem .7rem; }
+  .header-row { min-height: 54px; }
+  .main-navigation { margin-top: .85rem; }
+  .dashboard-heading p { max-width: 38rem; }
+}
