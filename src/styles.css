@@ -1805,7 +1805,7 @@ figure {
 .performance-heading strong{display:block;font-size:.75rem;letter-spacing:.01em}
 .performance-heading small{display:block;margin-top:.2rem;color:var(--muted);font-size:.61rem}
 .performance-switch{display:flex;flex-shrink:0;gap:2px;padding:2px;border:1px solid var(--border);border-radius:7px}
-.performance-switch button{padding:.28rem .45rem;border:0;border-radius:5px;background:transparent;color:var(--muted);font:600 .61rem inherit;cursor:pointer}
+.performance-switch button{padding:.28rem .45rem;border:0;border-radius:5px;background:transparent;color:var(--muted);font-family:inherit;font-size:.61rem;font-weight:600;cursor:pointer}
 .performance-switch button.is-active{background:var(--surface-raised);color:var(--text)}
 .performance-scroll{overflow-x:auto;overscroll-behavior-x:contain}
 .performance-table{width:100%;min-width:420px;border-collapse:collapse;font-variant-numeric:tabular-nums}
