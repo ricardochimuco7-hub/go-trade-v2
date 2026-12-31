@@ -683,7 +683,7 @@ function BotPanel({
           <p className="field-hint">
             {manual
               ? 'Escolhe Par ou Ímpar. Cada entrada será enviada apenas após clicares em Iniciar; os limites de stake, perdas, take profit e stop loss continuam ativos.'
-              : 'Automático analisa EMA 9/21 e RSI 14. As entradas Par/Ímpar não são selecionadas automaticamente neste modo.'}
+              : 'Automático usa as regras ativas na página Estratégias. Se todas estiverem desativadas, usa EMA 9/21 e RSI 14.'}
           </p>
         </fieldset>
         <fieldset
