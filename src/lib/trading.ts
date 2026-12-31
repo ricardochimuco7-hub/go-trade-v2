@@ -435,7 +435,7 @@ export class TradingSession {
       this.prices = message.history.prices.map(Number).filter(Number.isFinite).slice(-100)
       const precision = message.pip_size
       const times = message.history.times ?? []
-      if (Number.isInteger(precision) && precision >= 0 && precision <= 12) {
+      if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0 && precision <= 12) {
         this.parityTicks = message.history.prices
           .map((quote, index) => ({
             quote: Number(quote),
