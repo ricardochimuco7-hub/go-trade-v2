@@ -625,6 +625,20 @@ function BotPanel({
     limit.trim() !== '' &&
     !Object.values(errors).some(Boolean)
   const locked = busy || trade?.mode === 'review'
+  const performanceRanking = account
+    ? ROBOT_STRATEGIES.map(strategy => {
+        const data = getStrategyPerformance(account.account_id, strategy.id)
+        const samples = performanceScope === 'total' ? data.cycles : data.recentCycles
+        const rate = performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate
+        return { ...strategy, samples, rate }
+      }).sort((a, b) => {
+        if (a.rate === null && b.rate === null) return 0
+        if (a.rate === null) return 1
+        if (b.rate === null) return -1
+        return b.rate - a.rate
+      })
+    : []
+  const bestStrategy = performanceRanking.find(item => item.rate !== null && item.samples > 0)
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -717,41 +731,56 @@ function BotPanel({
                 <button type="button" className={performanceScope === 'recent' ? 'is-active' : ''} onClick={() => setPerformanceScope('recent')}>Últ. 100</button>
               </div>
             </div>
+            {bestStrategy && (
+              <div className="performance-best">
+                <span className="performance-best-label">Maior assertividade no período</span>
+                <strong>{bestStrategy.label}</strong>
+                <b>{bestStrategy.rate?.toFixed(1).replace('.', ',')}%</b>
+                <small>{bestStrategy.samples} ciclos concluídos</small>
+              </div>
+            )}
             <div className="performance-scroll">
               <table className="performance-table">
                 <thead>
                   <tr>
                     <th>Estratégia</th>
+                    <th>Assertividade</th>
+                    <th>Ciclos</th>
                     {Array.from({ length: 7 }, (_, level) => <th key={level}>G{level}</th>)}
+                    <th>Escolher</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ROBOT_STRATEGIES.map(({ id, label }) => {
-                    const data = account
-                      ? getStrategyPerformance(account.account_id, id)
-                      : null
-                    const levels = data
-                      ? performanceScope === 'total' ? data.lifetime : data.recent
-                      : []
+                  {performanceRanking.map(({ id, label, samples, rate }) => {
+                    const data = account ? getStrategyPerformance(account.account_id, id) : null
+                    const levels = data ? performanceScope === 'total' ? data.lifetime : data.recent : []
+                    const isBest = bestStrategy?.id === id
                     return (
                       <tr key={id} className={id === strategyId ? 'is-current' : ''}>
                         <th scope="row">
                           <span>{label}</span>
-                          <small>{data ? (performanceScope === 'total' ? data.cycles : data.recentCycles) : 0} ciclos</small>
+                          {isBest && <small className="performance-top-tag">Maior resultado</small>}
                         </th>
+                        <td><strong>{rate === null ? '—' : `${rate.toFixed(1).replace('.', ',')}%`}</strong></td>
+                        <td><small>n={samples}</small></td>
                         {levels.map((level, index) => (
                           <td key={index} title={`G${index}: ${level.wins} recuperados em ${level.samples} ciclos elegíveis`}>
                             <strong>{level.rate === null ? '—' : `${level.rate.toFixed(1).replace('.', ',')}%`}</strong>
                             <small>n={level.samples}</small>
                           </td>
                         ))}
+                        <td>
+                          <button type="button" className="performance-select" disabled={locked} aria-pressed={id === strategyId} onClick={() => setStrategyId(id)}>
+                            {id === strategyId ? 'Selecionada' : 'Selecionar'}
+                          </button>
+                        </td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
             </div>
-            <p className="performance-note">Amostra real da conta selecionada. G1–G6 contam apenas ciclos que chegaram ao respetivo Gale. Histórico guardado neste dispositivo.</p>
+            <p className="performance-note">Assertividade principal = ciclos concluídos com recuperação ÷ total de ciclos da estratégia. G0–G6 mostram a taxa por nível de Gale. Só entram resultados reais registados nesta conta e neste dispositivo; uma amostra pequena não garante desempenho futuro.</p>
           </section>
         )}
         <fieldset
