@@ -76,27 +76,29 @@ function weightedSignal(indicators: Indicator[], settings: Settings): Signal {
 
 function evaluate(history:number[],settings:Settings):Backtest {
   const window=Math.max(20,Math.min(500,settings.window)), hits=Array(7).fill(0), tests=Array(7).fill(0)
-  let occurrences=0,sg=0,g1=0,g2=0,g3=0,loss=0
+  let occurrences=0,sg=0,g1=0,g2=0,g3=0,loss=0,pauseRemaining=0
   const warmup=Math.min(history.length-1,Math.max(20,Math.min(window,60)))
   for(let i=warmup;i<history.length;i++){
     const prior=history.slice(Math.max(0,i-window),i), target=parity(history[i]), votes=indicatorVotes(prior,window)
-    votes.forEach((v,j)=>{if(v.vote!=='NEUTRO'){tests[j]++;if(v.vote===target)hits[j]++}})
     const scored=votes.map((v,j)=>({...v,weight:tests[j]?Math.max(.5,Math.min(1.5,hits[j]/tests[j]*2)):1}))
     const signal=weightedSignal(scored,settings)
+    // Indicator accuracy and weights use only earlier outcomes, never the tick being predicted.
+    votes.forEach((v,j)=>{if(v.vote!=='NEUTRO'){tests[j]++;if(v.vote===target)hits[j]++}})
     if(signal.state!=='LIBERADO'||!signal.side) continue
+    if(pauseRemaining>0){pauseRemaining--;continue}
     occurrences++
     if(signal.side===target){sg++;continue}
-    let recovered=false
+    let recovered=false, outcomeGale=0
     for(let gale=1;gale<=3&&i+gale<history.length;gale++) if(signal.side===parity(history[i+gale])){
       if(gale===1)g1++;else if(gale===2)g2++;else g3++
-      recovered=true;break
+      recovered=true;outcomeGale=gale;i+=gale;break
     }
-    if(!recovered)loss++
+    if(!recovered){loss++;i=Math.min(history.length-1,i+3)}
+    pauseRemaining=outcomeGale===1?settings.pauseG1:outcomeGale===2?settings.pauseG2:outcomeGale===3?settings.pauseG3:settings.pauseLoss
   }
   const indicators=indicatorVotes(history,window).map((v,j)=>({...v,correct:hits[j],tested:tests[j],accuracy:tests[j]?hits[j]/tests[j]*100:50,weight:tests[j]?Math.max(.5,Math.min(1.5,hits[j]/tests[j]*2)):1}))
   return {occurrences,sg,g1,g2,g3,loss,firstAccuracy:occurrences?sg/occurrences*100:0,galeAccuracy:occurrences?(sg+g1+g2+g3)/occurrences*100:0,indicators}
 }
-
 export function getTechnicalProSignal(history:number[],settings:Settings=DEFAULTS):Signal {
   return weightedSignal(indicatorVotes(history,settings.window),settings)
 }
