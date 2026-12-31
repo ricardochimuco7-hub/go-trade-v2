@@ -175,6 +175,8 @@ export class TradingSession {
       strategyRuns = [3, 4]
     }
     this.settings = { ...settings, strategyRuns: [...new Set(strategyRuns)] }
+    this.externalMode = settings.strategyId === 'hybrid-ai'
+    this.lastExternalSlot = 0
     this.lastParitySignalEpoch = this.parityTicks.at(-1)?.epoch ?? 0
     this.set({
       mode: 'running',
@@ -187,38 +189,6 @@ export class TradingSession {
       notice: '',
     })
     this.propose()
-  }
-
-  startAI(initial: number, target: number, limit: number) {
-    if (
-      this.state.mode !== 'idle' ||
-      this.state.connection !== 'ready' ||
-      this.socket?.readyState !== WebSocket.OPEN
-    ) return false
-    this.externalMode = true
-    this.lastExternalSlot = 0
-    this.settings = {
-      initial,
-      multiplier: 2,
-      maxSteps: 4,
-      maxStake: Number.MAX_SAFE_INTEGER,
-      maxLosses: Number.MAX_SAFE_INTEGER,
-      target,
-      limit,
-      type: 'AUTO',
-      manual: false,
-    }
-    this.set({
-      mode: 'running',
-      stake: initial,
-      step: 1,
-      lossStreak: 0,
-      profit: 0,
-      trades: [],
-      error: '',
-      notice: 'IA ativa. A aguardar o próximo sinal válido.',
-    })
-    return true
   }
 
   submitAISignal(side: 'PAR' | 'ÍMPAR', slotEpoch: number) {
@@ -467,6 +437,7 @@ export class TradingSession {
 
   private selectSignal(): ContractType | null {
     if (!this.settings) return null
+    if (this.settings.strategyId === 'hybrid-ai') return null
     if (!this.settings.manual && this.settings.type === 'AUTO' && this.settings.strategyId) {
       const signal = getRobotStrategySignal(this.settings.strategyId, this.parityTicks.map(tick => ({
         epoch: tick.epoch,
