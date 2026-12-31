@@ -177,7 +177,7 @@ export function updateVirtualStrategyPerformance(
     state = emptyVirtualState()
   }
 
-  const ordered = ticks.slice().sort((a, b) => a.epoch - b.epoch).slice(-Math.max(5, tickWindow))
+  const ordered = ticks.slice().sort((a, b) => a.epoch - b.epoch)
   for (let index = 0; index < ordered.length; index += 1) {
     const tick = ordered[index]
     if (tick.epoch <= state.lastProcessedEpoch) continue
@@ -201,7 +201,7 @@ export function updateVirtualStrategyPerformance(
       state.pendingContract = null
     }
 
-    const prefix = ordered.filter(sample => sample.epoch <= tick.epoch)
+    const prefix = ordered.slice(Math.max(0, index - Math.max(5, tickWindow) + 1), index + 1)
     if (prefix.length >= 5 && !state.pendingContract) {
       try {
         const signal = getRobotStrategySignal(strategyId, prefix)
@@ -232,7 +232,7 @@ export function updateVirtualStrategyPerformance(
   const cycleWins = state.cycles.filter(cycle => cycle.wonLevel !== null).length
   const recentCycleWins = recent.filter(cycle => cycle.wonLevel !== null).length
   return {
-    ticks: ordered.length,
+    ticks: Math.min(ordered.length, Math.max(5, tickWindow)),
     signals: state.attempts,
     wins: state.attemptWins,
     rate: state.attempts ? state.attemptWins / state.attempts * 100 : null,
