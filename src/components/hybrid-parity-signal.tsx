@@ -22,13 +22,11 @@ function bucketSamples(ticks: Tick[]): Sample[] {
 }
 
 export function HybridParitySignal({
-  ticks, account, trade, onStartAI, onStopAI, onSignalReady, feedLive,
+  ticks, account, trade, onSignalReady, feedLive,
 }: {
   ticks: Tick[]
   account: Account | null
   trade: TradingState | null
-  onStartAI: (initial: number, target: number, limit: number) => boolean
-  onStopAI: () => void
   onSignalReady: (side: Side, slotEpoch: number) => void
   feedLive: boolean
 }) {
@@ -50,10 +48,6 @@ export function HybridParitySignal({
   const [secondRule, setSecondRule] = useState('Todos os segundos (:00 · :20 · :40)')
   const [keepAwake, setKeepAwake] = useState(false)
   const [scoreResetAt, setScoreResetAt] = useState(0)
-  const [aiInitial, setAiInitial] = useState('1,00')
-  const [aiTarget, setAiTarget] = useState('')
-  const [aiLimit, setAiLimit] = useState('')
-  const [aiConfirm, setAiConfirm] = useState(false)
   const aiRunning = trade?.mode === 'running' || trade?.mode === 'stopping'
   const aiReady = Boolean(feedLive && account && trade?.connection === 'ready' && trade.mode === 'idle')
   const aiAmount = (value: string) => /^\d+(?:[.,]\d+)?$/.test(value.trim()) ? Number(value.replace(',', '.')) : NaN
@@ -174,47 +168,15 @@ export function HybridParitySignal({
     </>}
     {minimized && <button className="button button-outline" onClick={() => setMinimized(false)}>Expandir sinal</button>}
     <section className="hybrid-subpanel ai-execution-panel">
-      <h3>EXECUÇÃO INDEPENDENTE — SINAL IA</h3>
-      <p>Este controlo pertence à IA. Não inicia nem altera o Robô.</p>
+      <h3>SINAL IA — FONTE DO ROBÔ</h3>
       <div className={aiRunning ? 'ai-execution-status is-active' : 'ai-execution-status'} role="status">
         <span className="status-dot" />
-        {trade?.mode === 'stopping' ? 'IA A PARAR — a aguardar o contrato atual' : aiRunning ? 'IA ATIVA — a analisar e executar sinais' : 'IA DESATIVADA — execução parada'}
+        {trade?.mode === 'stopping' ? 'ROBÔ A ENCERRAR — a aguardar o contrato atual' : aiRunning ? 'IA A ANALISAR — sinais enviados ao Robô Automatizado' : 'IA EM ANÁLISE — aguarda o Robô ser iniciado'}
       </div>
-      <div className="ai-execution-fields">
-        <label>Stake inicial ({account?.currency ?? 'moeda da conta'})
-          <input inputMode="decimal" value={aiInitial} disabled={aiRunning} onChange={event => setAiInitial(event.target.value)} />
-        </label>
-        <label>Meta de lucro ({account?.currency ?? 'moeda da conta'})
-          <input inputMode="decimal" value={aiTarget} disabled={aiRunning} onChange={event => setAiTarget(event.target.value)} placeholder="Definida por ti" />
-        </label>
-        <label>Stop Loss ({account?.currency ?? 'moeda da conta'})
-          <input inputMode="decimal" value={aiLimit} disabled={aiRunning} onChange={event => setAiLimit(event.target.value)} placeholder="Definido por ti" />
-        </label>
-      </div>
-      <p className="field-hint">Progressão da IA: multiplicador 2×, até G3 (1×, 2×, 4×, 8×). A meta e o Stop Loss são definidos pelo operador. A conta selecionada ({account?.account_type === 'real' ? 'REAL' : account ? 'DEMO' : 'não ligada'}) será utilizada.</p>
+      <p className="field-hint">A IA apenas analisa e fornece sinais PAR/ÍMPAR. Não tem stake, gale, meta, stop nem botão de execução próprio. Para operar, seleciona “Análise IA” como fonte de sinal no Robô e configura os limites de risco no painel do Robô. Todas as compras e a gestão dos contratos são feitas exclusivamente pelo Robô.</p>
       {trade?.error && <p className="bot-note" role="alert">{trade.error}</p>}
       {trade?.notice && <p className="bot-note" role="status">{trade.notice}</p>}
-      {aiRunning ? (
-        <button type="button" className="button button-danger bot-action" onClick={onStopAI}>■ DESATIVAR SINAIS IA</button>
-      ) : (
-        <button type="button" className="button button-primary bot-action" disabled={!aiReady || !aiAmountsValid} onClick={() => setAiConfirm(true)}>▶ ATIVAR SINAIS IA</button>
-      )}
-      {!aiReady && !aiRunning && <p className="field-hint">{!feedLive ? 'Feed de mercado indisponível — a IA não pode iniciar.' : 'Liga a Deriv e aguarda a ligação da conta para ativar.'}</p>}
-      {aiConfirm && (
-        <div className="ai-confirm" role="dialog" aria-modal="true" aria-label="Confirmar execução da IA">
-          <h3>CONFIRMAR ATIVAÇÃO DA IA</h3>
-          <p>Mercado: {account ? account.account_type.toUpperCase() : '—'} · {account?.currency ?? '—'}</p>
-          <p>Sinal atual: {signal ?? 'A aguardar sinal válido'} · confiança {confidence.toFixed(1)}%</p>
-          <p>Stake inicial: {aiInitial} {account?.currency}</p>
-          <p>Gales: G1 {aiInitialValue * 2} · G2 {aiInitialValue * 4} · G3 {aiInitialValue * 8} {account?.currency}</p>
-          <p>Meta: {aiTarget} {account?.currency} · Stop Loss: {aiLimit} {account?.currency}</p>
-          {account?.account_type === 'real' && <p className="ai-real-warning">ATENÇÃO: a IA vai enviar contratos numa conta REAL, usando dinheiro real. Podes perder dinheiro.</p>}
-          <div className="hybrid-inline">
-            <button type="button" className="button button-outline" onClick={() => setAiConfirm(false)}>Cancelar</button>
-            <button type="button" className="button button-primary" onClick={() => { if (onStartAI(aiInitialValue, aiTargetValue, aiLimitValue)) setAiConfirm(false) }}>Confirmar e ativar</button>
-          </div>
-        </div>
-      )}
+      {!feedLive && <p className="field-hint">Feed de mercado indisponível — a IA não envia sinais.</p>}
     </section>
     <section className="hybrid-subpanel"><h3>ASSERTIVIDADE DA IA</h3><strong className="hybrid-score">{entries.length ? pct(totalWins, entries.length).toFixed(1) : '—'}%</strong><p>TOTAL ({entries.length} sinais): {totalWins} GANHOU · {totalLosses} PERDEU | SG {entries.filter(e => e.result === 'SG').length} · G1 {entries.filter(e => e.result === 'G1').length} · G2 {entries.filter(e => e.result === 'G2').length} · G3 {entries.filter(e => e.result === 'G3').length}</p><p>Últimas 40: {recentWins} GANHOU · {recent.length - recentWins} PERDEU ({recent.length ? pct(recentWins, recent.length).toFixed(1) : '—'}%)</p></section>
     <section className="hybrid-subpanel"><h3>PLACAR DA SESSÃO</h3><div className="hybrid-score-grid"><b>WIN <strong>{sg}</strong></b><b>G1 <strong>{g1}</strong></b><b>G2 <strong>{g2}</strong></b><b>G3+ <strong>{g3}</strong></b><b>LOSS <strong>{losses}</strong></b></div><p>Assertividade com gale: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}% · por entrada: {entries.length ? pct(wins, entries.length).toFixed(1) : '—'}%</p><button className="button button-outline" onClick={() => setScoreResetAt(Math.floor(Date.now() / 1000))}>Zerar placar</button><label className="hybrid-check"><input type="checkbox" checked={keepAwake} onChange={e => setKeepAwake(e.target.checked)} /> manter a tela acesa</label></section>
