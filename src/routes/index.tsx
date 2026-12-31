@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { getStrategyPerformance, ROBOT_STRATEGIES } from '../lib/strategy-performance'
+import { backtestStrategy } from '../lib/strategy-backtest'
+import type { Tick } from '../lib/deriv'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { HybridParitySignal } from '../components/hybrid-parity-signal'
@@ -462,6 +464,7 @@ function Dashboard() {
               trade={robotTrade}
               busy={robotBusy}
               manual={activeMode === 'manual'}
+              ticks={market.ticks}
               onStart={(settings) => robotSession.current?.start(settings)}
               onStop={() => robotSession.current?.stop()}
               onReview={() => robotSession.current?.acknowledgeReview()}
@@ -544,11 +547,13 @@ function BotPanel({
   onStop,
   onReview,
   manual,
+  ticks,
 }: {
   account: Account | null
   trade: TradingState | null
   busy: boolean
   manual: boolean
+  ticks: Tick[]
   onStart: (settings: Settings) => void
   onStop: () => void
   onReview: () => void
@@ -630,15 +635,16 @@ function BotPanel({
         const data = getStrategyPerformance(account.account_id, strategy.id)
         const samples = performanceScope === 'total' ? data.cycles : data.recentCycles
         const rate = performanceScope === 'total' ? data.cycleWinRate : data.recentCycleWinRate
-        return { ...strategy, samples, rate }
+        const historical = backtestStrategy(strategy.id, ticks)
+        return { ...strategy, samples, rate, historical }
       }).sort((a, b) => {
-        if (a.rate === null && b.rate === null) return 0
-        if (a.rate === null) return 1
-        if (b.rate === null) return -1
-        return b.rate - a.rate
+        if (a.historical.rate === null && b.historical.rate === null) return 0
+        if (a.historical.rate === null) return 1
+        if (b.historical.rate === null) return -1
+        return b.historical.rate - a.historical.rate
       })
     : []
-  const bestStrategy = performanceRanking.find(item => item.rate !== null && item.samples > 0)
+  const bestStrategy = performanceRanking.find(item => item.historical.rate !== null && item.historical.signals > 0)
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -733,10 +739,10 @@ function BotPanel({
             </div>
             {bestStrategy && (
               <div className="performance-best">
-                <span className="performance-best-label">Maior assertividade no período</span>
+                <span className="performance-best-label">Melhor resultado no replay histórico</span>
                 <strong>{bestStrategy.label}</strong>
-                <b>{bestStrategy.rate?.toFixed(1).replace('.', ',')}%</b>
-                <small>{bestStrategy.samples} ciclos concluídos</small>
+                <b>{bestStrategy.historical.rate?.toFixed(1).replace('.', ',')}%</b>
+                <small>{bestStrategy.historical.wins}/{bestStrategy.historical.signals} sinais avaliados</small>
               </div>
             )}
             <div className="performance-scroll">
@@ -744,14 +750,15 @@ function BotPanel({
                 <thead>
                   <tr>
                     <th>Estratégia</th>
-                    <th>Assertividade</th>
+                    <th>Histórico 100 ticks</th>
+                    <th>Real</th>
                     <th>Ciclos</th>
                     {Array.from({ length: 7 }, (_, level) => <th key={level}>G{level}</th>)}
                     <th>Escolher</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {performanceRanking.map(({ id, label, samples, rate }) => {
+                  {performanceRanking.map(({ id, label, samples, rate, historical }) => {
                     const data = account ? getStrategyPerformance(account.account_id, id) : null
                     const levels = data ? performanceScope === 'total' ? data.lifetime : data.recent : []
                     const isBest = bestStrategy?.id === id
@@ -759,8 +766,9 @@ function BotPanel({
                       <tr key={id} className={id === strategyId ? 'is-current' : ''}>
                         <th scope="row">
                           <span>{label}</span>
-                          {isBest && <small className="performance-top-tag">Maior resultado</small>}
+                          {isBest && <small className="performance-top-tag">Melhor replay</small>}
                         </th>
+                        <td><strong>{historical.rate === null ? '—' : `${historical.rate.toFixed(1).replace('.', ',')}%`}</strong><small>n={historical.signals}</small></td>
                         <td><strong>{rate === null ? '—' : `${rate.toFixed(1).replace('.', ',')}%`}</strong></td>
                         <td><small>n={samples}</small></td>
                         {levels.map((level, index) => (
@@ -780,7 +788,7 @@ function BotPanel({
                 </tbody>
               </table>
             </div>
-            <p className="performance-note">Assertividade principal = ciclos concluídos com recuperação ÷ total de ciclos da estratégia. G0–G6 mostram a taxa por nível de Gale. Só entram resultados reais registados nesta conta e neste dispositivo; uma amostra pequena não garante desempenho futuro.</p>
+            <p className="performance-note">Histórico = replay sequencial dos últimos 100 ticks: cada sinal é comparado com o tick seguinte, sem usar dados futuros na decisão. Real = ciclos efetivamente operados nesta conta e neste dispositivo. G0–G6 mostram a taxa por nível de Gale. A Análise IA Híbrida não é simulada porque depende de sinais IA confirmados em tempo real. Estimativas históricas não garantem resultados futuros.</p>
           </section>
         )}
         <fieldset
