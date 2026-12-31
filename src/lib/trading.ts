@@ -528,6 +528,10 @@ export class TradingSession {
       this.finish({
         notice: 'A próxima stake ultrapassa o saldo disponível. O bot foi parado para proteger a conta.',
       })
+    else if (settings.manual)
+      this.finish({
+        notice: 'Entrada manual concluída. Escolhe novamente Par ou Ímpar e confirma a próxima entrada quando estiveres pronto.',
+      })
     else this.propose()
   }
 }
