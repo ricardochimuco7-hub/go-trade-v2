@@ -288,6 +288,9 @@ function Dashboard() {
             <a href="/analise-tecnica-pro">
               <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /> Análise Técnica PRO
             </a>
+            <a href="/confluencia-total">
+              <Activity size={16} aria-hidden="true" /> Confluência Total
+            </a>
             <a href="#historico">
               <History size={16} aria-hidden="true" /> Histórico
             </a>
