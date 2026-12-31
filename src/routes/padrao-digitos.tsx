@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, ChevronDown, ChevronUp, Database, Settings2, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SYMBOL } from '../lib/deriv'
-import { lastDigit, useMarket } from '../lib/use-market'
+import { fetchMarketHistory, lastDigit, useMarket } from '../lib/use-market'
 
 export const Route = createFileRoute('/padrao-digitos')({ component: DigitPatternPage })
 
@@ -20,6 +20,8 @@ const parity = (n: number) => n % 2 === 0 ? 'PAR' : 'ÍMPAR'
 const clock = (epoch: number) => new Date(epoch * 1000).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const pct = (n: number) => n.toFixed(1).replace('.', ',') + '%'
 function load<T>(key: string, fallback: T): T { try { return typeof window === 'undefined' ? fallback : { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') } } catch { return fallback } }
+function localMinute(epoch: number) { const date = new Date(epoch * 1000); return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60 }
+function minuteDistance(a: number, b: number) { const diff = Math.abs(a - b); return Math.min(diff, 1440 - diff) }
 function findPattern(history: Sample[], size: number, mode: 'A' | 'B', minutes: number, now: number) {
   if (history.length <= size) return { following: [] as Sample[], used: minutes, widened: false }
   const pattern = history.slice(-size).map(x => x.digit)
@@ -27,7 +29,7 @@ function findPattern(history: Sample[], size: number, mode: 'A' | 'B', minutes: 
   for (let i = 0; i <= history.length - size - 1; i++) {
     if (pattern.every((d, j) => history[i + j]?.digit === d)) {
       const next = history[i + size]
-      if (next && (mode === 'A' || Math.abs((next.epoch % 86400) - (now % 86400)) <= minutes * 60)) matches.push(next)
+      if (next && (mode === 'A' || minuteDistance(localMinute(next.epoch), localMinute(now)) <= minutes)) matches.push(next)
     }
   }
   if (mode === 'A' || matches.length) return { following: matches, used: minutes, widened: false }
@@ -36,7 +38,7 @@ function findPattern(history: Sample[], size: number, mode: 'A' | 'B', minutes: 
     for (let i = 0; i <= history.length - size - 1; i++) {
       if (pattern.every((d, j) => history[i + j]?.digit === d)) {
         const next = history[i + size]
-        if (next && Math.abs((next.epoch % 86400) - (now % 86400)) <= width * 60) widened.push(next)
+        if (next && minuteDistance(localMinute(next.epoch), localMinute(now)) <= width) widened.push(next)
       }
     }
     if (widened.length) return { following: widened, used: width, widened: true }
@@ -78,7 +80,10 @@ function DigitPatternPage() {
   const [stored, setStored] = useState<Sample[]>(() => { try { return typeof window === 'undefined' ? [] : JSON.parse(localStorage.getItem(STORE) || '[]') as Sample[] } catch { return [] } })
   const [results, setResults] = useState<Result[]>(() => { try { return typeof window === 'undefined' ? [] : JSON.parse(localStorage.getItem(KEY + '-results') || '[]') as Result[] } catch { return [] } })
   const [expanded, setExpanded] = useState(true)
-  const [lastTrackedEpoch, setLastTrackedEpoch] = useState(0)
+  const lastProcessedEpoch = useRef(0)
+  const trackingInitialized = useRef(false)
+  const activeCycles = useRef<Record<string, { signal: Signal; level: number }>>({})
+  const [historyStatus, setHistoryStatus] = useState('Histórico automático à espera da ligação Deriv.')
   const [now, setNow] = useState(Math.floor(Date.now() / 1000))
   useEffect(() => { const t = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => window.clearInterval(t) }, [])
   useEffect(() => {
@@ -98,23 +103,92 @@ function DigitPatternPage() {
   const streak = (() => { if (!stored.length) return 0; const p = parity(stored[stored.length-1].digit); let n=0; for(let i=stored.length-1;i>=0&&parity(stored[i].digit)===p;i--)n++; return n })()
   const visibleSignals = settings.mode === 'a' ? [signalA] : settings.mode === 'b' ? [signalB] : [signalA, signalB]
   const clearResults = () => { if (window.confirm('Apagar os resultados salvos deste índice?')) { setResults([]); localStorage.removeItem(KEY + '-results') } }
-  const follow = (signal: Signal, tick: Sample) => {
-    if (signal.state !== 'SINAL' || signal.side === '—') return
-    const match = signal.kind === 'PAR/ÍMPAR' ? parity(tick.digit) === signal.side : signal.side === 'MAIOR' ? tick.digit > (signal.barrier ?? 0) : tick.digit < (signal.barrier ?? 0)
-    const outcome = match ? 'WIN' : 'LOSS'
-    const item: Result = { id: String(tick.epoch) + signal.mode, time: clock(tick.epoch), type: signal.kind === 'PAR/ÍMPAR' ? 'P/I' : 'M/M', signal: signal.side + (signal.barrier === null ? '' : ' que ' + signal.barrier), digit: tick.digit, outcome }
-    setResults(old => { const next = [item, ...old].slice(0, 300); localStorage.setItem(KEY + '-results', JSON.stringify(next)); return next })
-  }
   useEffect(() => {
-    if (!settings.auto || !market.ticks.length) return
-    const latest = market.ticks[market.ticks.length - 1]
-    if (latest.epoch <= lastTrackedEpoch) return
-    setLastTrackedEpoch(latest.epoch)
-    const sample = { digit: lastDigit(latest), epoch: latest.epoch }
-    const candidates = settings.mode === 'a' ? [signalA] : settings.mode === 'b' ? [signalB] : [signalA, signalB]
-    candidates.forEach(sig => { if (sig.state === 'SINAL') follow(sig, sample) })
-  }, [market.ticks, settings.auto, settings.mode, signalA, signalB, lastTrackedEpoch])
-  const win = results.filter(x=>x.outcome==='WIN').length
+    if (!settings.pull || market.status !== 'live') return
+    let cancelled = false
+    setHistoryStatus('A recuperar histórico da Deriv…')
+    fetchMarketHistory(SYMBOL, settings.hours).then(ticks => {
+      if (cancelled) return
+      const samples = ticks.map(tick => ({ digit: lastDigit(tick), epoch: tick.epoch }))
+      setStored(old => {
+        const merged = new Map(old.map(item => [item.epoch, item]))
+        samples.forEach(item => merged.set(item.epoch, item))
+        const next = [...merged.values()].sort((a, b) => a.epoch - b.epoch).slice(-25000)
+        localStorage.setItem(STORE, JSON.stringify(next))
+        return next
+      })
+      setHistoryStatus('Histórico Deriv carregado: ' + samples.length.toLocaleString('pt-PT') + ' rodadas encontradas nas últimas ' + settings.hours + ' h.')
+    }).catch(error => {
+      if (!cancelled) setHistoryStatus(error instanceof Error ? error.message : 'Não foi possível recuperar o histórico.')
+    })
+    return () => { cancelled = true }
+  }, [settings.pull, settings.hours, market.status])
+
+  useEffect(() => {
+    if (!market.ticks.length) return
+    const incoming = market.ticks.map(tick => ({ digit: lastDigit(tick), epoch: tick.epoch }))
+    if (!trackingInitialized.current) {
+      lastProcessedEpoch.current = Math.max(...incoming.map(item => item.epoch))
+      trackingInitialized.current = true
+      return
+    }
+    const fresh = incoming.filter(item => item.epoch > lastProcessedEpoch.current).sort((a, b) => a.epoch - b.epoch)
+    if (!settings.auto) {
+      if (fresh.length) lastProcessedEpoch.current = fresh[fresh.length - 1].epoch
+      return
+    }
+    if (!fresh.length) return
+    const workingHistory = [...stored]
+    const completed: Result[] = []
+    const modes: ('A' | 'B')[] = settings.mode === 'a' ? ['A'] : settings.mode === 'b' ? ['B'] : ['A', 'B']
+    for (const tick of fresh) {
+      for (const mode of modes) {
+        const key = mode
+        let cycle = activeCycles.current[key]
+        if (!cycle) {
+          const signal = analyze(workingHistory, settings, mode, tick.epoch)
+          if (signal.state === 'SINAL' && signal.side !== '—') {
+            cycle = { signal, level: 0 }
+            activeCycles.current[key] = cycle
+          }
+        }
+        if (cycle) {
+          const signal = cycle.signal
+          const won = signal.kind === 'PAR/ÍMPAR'
+            ? parity(tick.digit) === signal.side
+            : signal.side === 'MAIOR'
+              ? tick.digit > (signal.barrier ?? 0)
+              : tick.digit < (signal.barrier ?? 0)
+          if (won || cycle.level >= settings.gale) {
+            const outcome = won ? (cycle.level === 0 ? 'WIN' : 'G' + cycle.level) : 'LOSS'
+            completed.push({
+              id: String(tick.epoch) + mode,
+              time: clock(tick.epoch),
+              type: signal.kind === 'PAR/ÍMPAR' ? 'P/I' : 'M/M',
+              signal: signal.side + (signal.barrier === null ? '' : ' que ' + signal.barrier),
+              digit: tick.digit,
+              outcome,
+            })
+            delete activeCycles.current[key]
+          } else {
+            cycle.level += 1
+            activeCycles.current[key] = cycle
+          }
+        }
+      }
+      workingHistory.push(tick)
+    }
+    lastProcessedEpoch.current = fresh[fresh.length - 1].epoch
+    if (completed.length) setResults(old => {
+      const ids = new Set(old.map(item => item.id))
+      const next = [...completed.filter(item => !ids.has(item.id)), ...old].slice(0, 300)
+      localStorage.setItem(KEY + '-results', JSON.stringify(next))
+      return next
+    })
+  }, [market.ticks, stored, settings.auto, settings.mode, settings.gale, settings.size, settings.minutes, settings.barrier, settings.minSamples, settings.confidence, settings.track, settings.guard, settings.block])
+  const win = results.filter(x=>x.outcome==='WIN' || /^G[1-5]$/.test(x.outcome)).length
+  const galeWins = results.filter(x=>/^G[1-5]$/.test(x.outcome)).length
+  const losses = results.filter(x=>x.outcome==='LOSS').length
   return <><header className="site-header"><div className="shell header-row"><Link className="brand" to="/"><span className="brand-icon"><Activity size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span></Link><nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/estrategias">Estratégias</Link><Link to="/transicao-par-impar">Transição Par/Ímpar</Link><Link to="/analise-tecnica-pro">Análise Técnica PRO</Link><Link className="nav-current" to="/padrao-digitos">Padrão de Dígitos</Link></nav><Link className="button button-outline auth-button" to="/"><ArrowLeft size={15}/> Voltar</Link></div></header>
   <main className="shell dashboard digit-pattern-page">
     <header className="dashboard-heading"><div><span className="strategy-eyebrow">GO TRADE / SINAL INDEPENDENTE</span><h1>Gerador de Sinais, Padrão de Dígitos</h1><p>Pesquisa padrões históricos e resume o comportamento dos dígitos seguintes.</p></div><span className={'market-status '+(market.status==='live'?'is-live':'')}><span className="status-dot"/>{market.status==='live'?'Deriv ligada':'Deriv '+market.status}</span></header>
@@ -131,12 +205,12 @@ function DigitPatternPage() {
       <label>Nível de gale (acompanhamento)<select value={settings.gale} onChange={e=>update({gale:Number(e.target.value)})}>{['Sem gale','Até G1','Até G2','Até G3','G4','G5'].map((x,i)=><option key={x} value={i}>{x}</option>)}</select></label>
       <label>O que acompanhar<select value={settings.track} onChange={e=>update({track:e.target.value as Track})}><option value="mm">MAIOR / MENOR</option><option value="parity">PAR / ÍMPAR</option><option value="both">Ambos</option></select></label>
     </div><div className="dp-safety"><h3>Trava de segurança</h3><label><input type="checkbox" checked={settings.guard} onChange={e=>update({guard:e.target.checked})}/> Não gerar sinal durante sequência de mesma paridade</label><div className="dp-fields"><label>Alertar a partir de<input type="number" min="2" max="20" value={settings.alert} onChange={e=>update({alert:Number(e.target.value)})}/></label><label>Bloquear a partir de<input type="number" min="2" max="30" value={settings.block} onChange={e=>update({block:Number(e.target.value)})}/></label></div><p>Quando saírem N dígitos seguidos da mesma paridade, tudo PAR ou tudo ÍMPAR, o app segura o sinal e espera a sequência quebrar. O alerta avisa antes, sem travar ainda.</p>{streak>=settings.alert&&<strong className={streak>=settings.block?'dp-blocked':'dp-alert'}>{streak>=settings.block?'BLOQUEADO':'ALERTA'}: {streak} dígitos seguidos da mesma paridade.</strong>}</div>
-    <div className="dp-safety"><h3>Automação da análise</h3><label><input type="checkbox" checked={settings.auto} onChange={e=>update({auto:e.target.checked})}/> Atualizar sozinho a cada rodada</label><label><input type="checkbox" checked={settings.pull} onChange={e=>update({pull:e.target.checked})}/> Puxar histórico sozinho ao abrir / ligar à Deriv</label><label>Horas de histórico<input type="number" min="1" max="72" value={settings.hours} onChange={e=>update({hours:Math.max(1,Math.min(72,Number(e.target.value)||6))})}/></label><p>O feed público atual fornece até 100 ticks por ligação; as rodadas recebidas são guardadas localmente neste navegador. A opção de horas fica guardada para futura ampliação do pedido de histórico autenticado.</p></div>
+    <div className="dp-safety"><h3>Automação da análise</h3><label><input type="checkbox" checked={settings.auto} onChange={e=>update({auto:e.target.checked})}/> Atualizar sozinho a cada rodada</label><label><input type="checkbox" checked={settings.pull} onChange={e=>update({pull:e.target.checked})}/> Puxar histórico sozinho ao abrir / ligar à Deriv</label><label>Horas de histórico<input type="number" min="1" max="72" value={settings.hours} onChange={e=>update({hours:Math.max(1,Math.min(72,Number(e.target.value)||6))})}/></label><p>{historyStatus} A recuperação usa o histórico público de ticks da Deriv e pagina os resultados até ao limite de horas pedido. Se a Deriv limitar ou interromper a consulta, o estado acima informa a limitação.</p></div>
     <button className="button button-outline dp-clear" type="button" onClick={clearResults}><Trash2 size={15}/> Limpar resultados salvos</button></>}
     </section>
     <section className="panel dp-live"><h2>Dígitos em tempo real</h2><div className="dp-digits">{digits.map(x=><span key={x.epoch} className={x.digit%2===0?'even':'odd'} title={clock(x.epoch)}>{x.digit}</span>)}</div></section>
     <section className="dp-signals">{visibleSignals.map(sig=><article className="panel dp-signal" key={sig.mode}><header><h2>Modo {sig.mode==='A'?'A — só pela sequência':'B — sequência + mesmo horário'}</h2><span>{sig.samples} amostras</span></header><p><strong>Padrão atual:</strong> {stored.slice(-settings.size).map(x=>x.digit).join(' → ')||'Aguardando dígitos'}</p><div className="dp-signal-result"><strong>{sig.state}</strong><b>{sig.side}{sig.barrier===null?'':' que '+sig.barrier}</b><span>{pct(sig.confidence)} · {sig.samples} amostras</span></div><p>{sig.reason}</p>{sig.mode==='B'&&<small>Janela usada: ±{settings.minutes} min (ou alargada automaticamente).</small>}</article>)}</section>
-    <section className="panel dp-results"><h2>Resultados acompanhados</h2><div className="dp-result-stats"><span>WIN <b>{win}</b></span><span>Gale <b>0</b></span><span>LOSS <b>{results.length-win}</b></span><span>Acerto <b>{pct(results.length?win/results.length*100:0)}</b></span></div><div className="original-table-wrap"><table className="original-table"><thead><tr><th>Hora</th><th>Tipo</th><th>Sinal</th><th>Dígito</th><th>Resultado</th></tr></thead><tbody>{results.map(r=><tr key={r.id}><td>{r.time}</td><td>{r.type}</td><td>{r.signal}</td><td>{r.digit}</td><td>{r.outcome}</td></tr>)}</tbody></table></div></section>
+    <section className="panel dp-results"><h2>Resultados acompanhados</h2><div className="dp-result-stats"><span>WIN <b>{win}</b></span><span>Gale <b>{galeWins}</b></span><span>LOSS <b>{losses}</b></span><span>Acerto <b>{pct(results.length?win/results.length*100:0)}</b></span></div><div className="original-table-wrap"><table className="original-table"><thead><tr><th>Hora</th><th>Tipo</th><th>Sinal</th><th>Dígito</th><th>Resultado</th></tr></thead><tbody>{results.map(r=><tr key={r.id}><td>{r.time}</td><td>{r.type}</td><td>{r.signal}</td><td>{r.digit}</td><td>{r.outcome}</td></tr>)}</tbody></table></div></section>
     <section className="dp-explain"><p>Saída preparada para o Robô (desligada): <code>getDigitPatternSignal(history, settings, mode)</code> devolve ativo, hora, tipo, lado, barreira, confiança, amostras, modo, estado e motivo. Nenhuma ordem é enviada à Deriv.</p></section>
   </main></>
 }
