@@ -12,6 +12,8 @@ export const Route = createFileRoute('/confluencia-total')({ component: TotalCon
 
 type Side = 'PAR' | 'ÍMPAR'
 type Vote = { module: string; side: Side | null; confidence: number; active: boolean; reason: string }
+type SlotFilters = { s00: boolean; s20: boolean; s40: boolean }
+const DEFAULT_SLOT_FILTERS: SlotFilters = { s00: true, s20: true, s40: true }
 type Slot = { epoch: number; time: string; votes: Vote[]; par: number; impar: number; active: number; total: number; required: number; side: Side | null; state: 'UNÂNIME' | 'PARCIAL' | 'PRÉ-SINAL' | 'DIVIDIDA' | 'MAJORITÁRIA' | 'SEM SINAL'; confidence: number; early: boolean }
 
 const HOURS_CONFLUENCE_AVAILABLE = false
@@ -20,7 +22,9 @@ const clock = (epoch: number) => new Date(epoch * 1000).toLocaleTimeString('pt-P
 const parity = (digit: number): Side => digit % 2 === 0 ? 'PAR' : 'ÍMPAR'
 const slotTime = (epoch: number) => new Date(epoch * 1000).getSeconds()
 const nextSlot = (now: number) => Math.floor(now / 20) * 20 + 20
-const slotsAhead = (now: number) => Array.from({ length: 9 }, (_, index) => nextSlot(now) + index * 20)
+const slotsAhead = (now: number) => Array.from({ length: 9 }, (_, index) => nextSlot(now) + index * 20) }
+
+function slotEnabled(epoch: number, filters: SlotFilters) { const second = slotTime(epoch); return second === 0 ? filters.s00 : second === 20 ? filters.s20 : second === 40 ? filters.s40 : false }
 
 function originalVote(ticks: Tick[], targetEpoch: number): Vote {
   const samples = ticks
@@ -84,7 +88,7 @@ function evaluateSlot(ticks: Tick[], targetEpoch: number, now: number, immediate
   return { epoch: targetEpoch, time: clock(targetEpoch), votes, par, impar, active, total, required, side, state, confidence, early: targetEpoch - now > 30 }
 }
 
-function getBacktest(ticks: Tick[]) {
+function getBacktest(ticks: Tick[], filters: SlotFilters = DEFAULT_SLOT_FILTERS) {
   const rows: Record<string, { occurrences: number; sg: number; g1: number; g2: number; loss: number }> = {
     'Unânime': { occurrences: 0, sg: 0, g1: 0, g2: 0, loss: 0 },
     'Parcial': { occurrences: 0, sg: 0, g1: 0, g2: 0, loss: 0 },
@@ -96,7 +100,7 @@ function getBacktest(ticks: Tick[]) {
     const prefix = history.slice(0, index)
     const target = history[index]
     const targetSlot = slotTime(target.epoch)
-    if (![0, 20, 40].includes(targetSlot)) continue
+    if (![0, 20, 40].includes(targetSlot) || !slotEnabled(target.epoch, filters)) continue
     const slot = evaluateSlot(prefix.map(x => x.tick), target.epoch, target.epoch - 1, true)
     const key = slot.state === 'UNÂNIME' ? 'Unânime' : slot.state === 'PARCIAL' || slot.state === 'PRÉ-SINAL' ? 'Parcial' : slot.state === 'MAJORITÁRIA' ? 'Majoritária' : slot.state === 'DIVIDIDA' ? 'Dividida' : null
     if (!key) continue
@@ -118,9 +122,10 @@ function getBacktest(ticks: Tick[]) {
   })
 }
 
-export function getTotalConfluenceSignal(ticks: Tick[], targetEpoch = nextSlot(Math.floor(Date.now() / 1000))) {
+export function getTotalConfluenceSignal(ticks: Tick[], targetEpoch = nextSlot(Math.floor(Date.now() / 1000)), filters: SlotFilters = DEFAULT_SLOT_FILTERS) {
   const now = Math.floor(Date.now() / 1000)
   const slot = evaluateSlot(ticks, targetEpoch, now, true)
+  if (!slotEnabled(targetEpoch, filters)) return { ativo: false, horaEntrada: slot.time, lado: null, confianca: 0, concordancia: '0/' + slot.required, estado: 'sem confluência', modulos: [] as string[] }
   const unanimous = slot.state === 'UNÂNIME'
   return {
     ativo: unanimous,
@@ -135,10 +140,11 @@ export function getTotalConfluenceSignal(ticks: Tick[], targetEpoch = nextSlot(M
 
 function TotalConfluencePage() {
   const market = useMarket(SYMBOL)
+  const [slotFilters, setSlotFilters] = useState<SlotFilters>(DEFAULT_SLOT_FILTERS)
   const now = Math.floor(Date.now() / 1000)
-  const slots = useMemo(() => slotsAhead(now).map((epoch, index) => evaluateSlot(market.ticks, epoch, now, index === 0)), [market.ticks, now])
+  const slots = useMemo(() => slotsAhead(now).map((epoch, index) => { const slot = evaluateSlot(market.ticks, epoch, now, index === 0); return slotEnabled(epoch, slotFilters) ? slot : { ...slot, votes: slot.votes.map(vote => ({ ...vote, side: null, active: false, reason: 'Slot desativado no filtro.' })), par: 0, impar: 0, active: 0, side: null, state: 'SEM SINAL' as const } }), [market.ticks, now, slotFilters])
   const current = slots[0]
-  const backtest = useMemo(() => getBacktest(market.ticks), [market.ticks])
+  const backtest = useMemo(() => getBacktest(market.ticks, slotFilters), [market.ticks, slotFilters])
   const confirmed = slots.filter(slot => slot.state === 'UNÂNIME')
   const partial = slots.filter(slot => slot.state === 'PARCIAL' || slot.state === 'MAJORITÁRIA')
   const presignals = slots.filter(slot => slot.state === 'PRÉ-SINAL')
@@ -172,7 +178,7 @@ function TotalConfluencePage() {
         <div className="ct-vote-totals"><span>Votos PAR <b>{current.par}</b></span><span>Votos ÍMPAR <b>{current.impar}</b></span><span>Módulos ativos <b>{current.active}/{current.total}</b></span></div>
       </section>
       <section className="panel ct-digits"><div className="ct-section-title"><div><h2>Saída dos dígitos</h2><p>Últimas rodadas recebidas pelo feed.</p></div><span>{digits.length} ticks</span></div><div className="ct-digit-list">{digits.map(item=><span key={item.epoch}><b>{item.digit}</b> às {clock(item.epoch)} <strong className={item.digit%2===0?'even':'odd'}>{parity(item.digit)}</strong></span>)}</div></section>
-      <section className="panel ct-lookahead"><div className="ct-section-title"><div><h2>Look-ahead · próximos 9 slots</h2><p>Janela aproximada de 3 minutos. ANTECIPADO quando faltam mais de 30 segundos.</p></div><button className="button button-outline" type="button" onClick={copyFuture}><Copy size={15}/> Copiar todos os sinais futuros</button></div>
+      <section className="panel ct-lookahead"><div className="ct-section-title"><div><h2>Look-ahead · próximos 9 slots</h2><p>Janela aproximada de 3 minutos. ANTECIPADO quando faltam mais de 30 segundos.</p></div><button className="button button-outline" type="button" onClick={copyFuture}><Copy size={15}/> Copiar todos os sinais futuros</button></div><div className="ct-slot-filters"><span>Considerar slots:</span><label><input type="checkbox" checked={slotFilters.s00} onChange={event=>setSlotFilters(old=>({...old,s00:event.target.checked}))}/> :00</label><label><input type="checkbox" checked={slotFilters.s20} onChange={event=>setSlotFilters(old=>({...old,s20:event.target.checked}))}/> :20</label><label><input type="checkbox" checked={slotFilters.s40} onChange={event=>setSlotFilters(old=>({...old,s40:event.target.checked}))}/> :40</label></div>
         <div className="ct-look-grid">{slots.map(slot=><article className="ct-slot-card" key={slot.epoch}><header><strong>{slot.time}</strong>{slot.early&&<span>ANTECIPADO</span>}</header><b className={slot.side==='PAR'?'even':slot.side==='ÍMPAR'?'odd':''}>{slot.side??'—'}</b><small>{slot.state} · {slot.active}/{slot.total}</small><div><span>PAR {slot.par}</span><span>ÍMPAR {slot.impar}</span></div></article>)}</div>
         <div className="ct-look-lists"><section><h3>Confirmadas unânimes <b>{confirmed.length}</b></h3>{confirmed.length?confirmed.map(slot=><p key={slot.epoch}>{slot.time} · {slot.side} · {slot.active}/{slot.total}{slot.early?' · ANTECIPADO':''}</p>):<small>Nenhuma confirmação unânime nos próximos 9 slots.</small>}</section><section><h3>Parciais / maioritárias <b>{partial.length}</b></h3>{partial.length?partial.map(slot=><p key={slot.epoch}>{slot.time} · {slot.state} · {slot.active}/{slot.total}</p>):<small>Nenhuma parcial para acompanhar.</small>}</section><section><h3>Pré-sinais <b>{presignals.length}</b></h3>{presignals.length?presignals.map(slot=><p key={slot.epoch}>{slot.time} · {slot.side} · {slot.active}/{slot.total}</p>):<small>Nenhum pré-sinal para acompanhar.</small>}</section></div>
         {pending.length>0&&<section className="ct-pending"><h3>Sinais futuros e pendentes <b>{pending.length}</b></h3>{pending.map(slot=><p key={slot.epoch}>{slot.time} · {slot.state} · {slot.active}/{slot.total} módulos ativos · PAR {slot.par} / ÍMPAR {slot.impar}{slot.early?' · ANTECIPADO':''}</p>)}</section>}{noSignals&&<p className="ct-empty">Não há sinais nos próximos 9 slots e nenhum sinal pendente.</p>}
