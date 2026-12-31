@@ -51,10 +51,10 @@ export function MarketPanel({ ticks }: { ticks: Tick[] }) {
           </span>
           <div>
             <h2 id="market-heading">Mercado</h2>
-            <p>Volatility 100 Index</p>
+            <p>Volatility 100 (1s) Index</p>
           </div>
         </div>
-        <span className="instrument">R_100</span>
+        <span className="instrument">1HZ100V</span>
       </header>
 
       <div className="quote">
@@ -175,7 +175,7 @@ function PriceChart({ ticks }: { ticks: Tick[] }) {
       className={`chart ${last ? 'chart-has-data' : ''}`}
       aria-label={
         last
-          ? `Gráfico das últimas ${ticks.length} cotações de R_100`
+          ? `Gráfico das últimas ${ticks.length} cotações de 1HZ100V`
           : 'Gráfico sem cotações'
       }
     >
