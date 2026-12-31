@@ -23,6 +23,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
+import { HybridParitySignal } from '../components/hybrid-parity-signal'
 import {
   DerivHttpError,
   clearSession,
@@ -454,27 +455,7 @@ function Dashboard() {
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <section className="panel mode-placeholder" aria-live="polite">
-              <span className="mode-kicker">GO TRADE V2 / 03</span>
-              <h2>Inteligência Artificial Híbrida</h2>
-              <p>
-                A IA irá analisar o mercado, comparar estratégias e sugerir parâmetros.
-                A execução só será permitida depois da tua autorização e da configuração
-                dos limites de risco. Nenhuma operação será iniciada neste modo enquanto
-                a análise e a autorização não estiverem implementadas e validadas.
-              </p>
-              <div className="mode-status">
-                <span className="status-dot" />
-                IA híbrida em preparação
-              </div>
-              <button
-                type="button"
-                className="button button-outline mode-return"
-                onClick={() => setActiveMode('robot')}
-              >
-                Voltar ao robô
-              </button>
-            </section>
+            <HybridParitySignal ticks={market.ticks} />
           </div>
         )}
 
