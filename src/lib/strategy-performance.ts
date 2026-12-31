@@ -15,6 +15,8 @@ export type LevelPerformance = {
 export type StrategyPerformance = {
   cycles: number
   recentCycles: number
+  cycleWinRate: number | null
+  recentCycleWinRate: number | null
   lifetime: LevelPerformance[]
   recent: LevelPerformance[]
 }
@@ -90,6 +92,8 @@ export function getStrategyPerformance(
   return {
     cycles: cycles.length,
     recentCycles: recentCycles.length,
+    cycleWinRate: cycles.length ? (cycles.filter(cycle => cycle.wonLevel !== null).length / cycles.length) * 100 : null,
+    recentCycleWinRate: recentCycles.length ? (recentCycles.filter(cycle => cycle.wonLevel !== null).length / recentCycles.length) * 100 : null,
     lifetime: summarize(cycles),
     recent: summarize(recentCycles),
   }
