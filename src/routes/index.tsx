@@ -217,48 +217,30 @@ function Dashboard() {
         <div className="shell header-layout">
           <div className="header-row">
             <a className="brand" href="#painel" aria-label="Go Trade, painel">
-              <span className="brand-icon">
-                <Zap size={20} strokeWidth={2.5} aria-hidden="true" />
-              </span>
+              <span className="brand-icon brand-gt">GT</span>
               <span className="brand-name">
                 Go<span className="brand-accent"> Trade</span>
               </span>
-              <span className="brand-badge">V2</span>
+              <span className="brand-badge">RICHARD</span>
             </a>
-            {token ? (
-              <button
-                className="button button-primary auth-button"
-                type="button"
-                onClick={exit}
-                disabled={busy || realAccountCreating}
-              >
-                <LogOut size={16} aria-hidden="true" /> Sair
-              </button>
-            ) : (
-              <button
-                className="button button-primary auth-button"
-                type="button"
-                onClick={() => void enter()}
-                disabled={checkingLogin}
-              >
-                <LogIn size={16} aria-hidden="true" />{' '}
-                {checkingLogin ? 'Conectando…' : 'Entrar com a Deriv'}
-              </button>
-            )}
+            <a className="button button-primary auth-button analysis-button" href="#painel">
+              <Zap size={17} aria-hidden="true" /> Nova Análise
+            </a>
           </div>
           <a className="button button-outline header-secondary" href="#painel">
-            <LayoutDashboard size={15} aria-hidden="true" /> Visão geral
+            <LayoutDashboard size={15} aria-hidden="true" /> Voltar ao Início
           </a>
           <nav className="main-navigation" aria-label="Navegação principal">
-            <a className="nav-current" href="#painel">
-              <LayoutDashboard size={16} aria-hidden="true" /> Painel
-            </a>
-            <a href="/estrategias">
-              <Layers size={16} aria-hidden="true" /> Estratégias
-            </a>
-            <a href="#historico">
-              <History size={16} aria-hidden="true" /> Histórico
-            </a>
+            <a className="nav-current" href="#painel">Painel</a>
+            <a href="#analise-ia">Análise IA</a>
+            <a href="#sinais-pro">Sinais Pro</a>
+            <a href="#calendario">Calendário</a>
+            <a href="#historico">Histórico</a>
+            <a href="#confluencia">Confluência</a>
+            <a href="#gestao">Gestão</a>
+            <a href="#ferramentas">Ferramentas</a>
+            <a href="/estrategias">Estratégias</a>
+            <a href="#copiloto-ia">Copiloto IA</a>
           </nav>
         </div>
       </header>
@@ -266,11 +248,8 @@ function Dashboard() {
       <main id="painel" className="shell dashboard">
         <header className="dashboard-heading">
           <div>
-            <h1>Painel de negociação</h1>
-            <p>
-              Configure seu bot de Par ou Ímpar e acompanhe o mercado em tempo
-              real.
-            </p>
+            <h1>Painel de Análise</h1>
+            <p>Visão geral do mercado, desempenho e controlo das operações.</p>
           </div>
           <MarketStatus status={market.status} />
         </header>
