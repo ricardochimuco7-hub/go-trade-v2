@@ -114,7 +114,8 @@ function DigitPatternPage() {
     const sample = { digit: lastDigit(latest), epoch: latest.epoch }
     const candidates = settings.mode === 'a' ? [signalA] : settings.mode === 'b' ? [signalB] : [signalA, signalB]
     candidates.forEach(sig => { if (sig.state === 'SINAL') follow(sig, sample) })
-  }, [market.ticks, settings.auto, settings.mode, signalA, signalB, lastTrackedEpoch])\n  const win = results.filter(x=>x.outcome==='WIN').length
+  }, [market.ticks, settings.auto, settings.mode, signalA, signalB, lastTrackedEpoch])
+  const win = results.filter(x=>x.outcome==='WIN').length
   return <><header className="site-header"><div className="shell header-row"><Link className="brand" to="/"><span className="brand-icon"><Activity size={20}/></span><span>Go<span className="brand-accent"> Trade</span></span></Link><nav aria-label="Navegação principal"><Link to="/">Painel</Link><Link to="/estrategias">Estratégias</Link><Link to="/transicao-par-impar">Transição Par/Ímpar</Link><Link to="/analise-tecnica-pro">Análise Técnica PRO</Link><Link className="nav-current" to="/padrao-digitos">Padrão de Dígitos</Link></nav><Link className="button button-outline auth-button" to="/"><ArrowLeft size={15}/> Voltar</Link></div></header>
   <main className="shell dashboard digit-pattern-page">
     <header className="dashboard-heading"><div><span className="strategy-eyebrow">GO TRADE / SINAL INDEPENDENTE</span><h1>Gerador de Sinais, Padrão de Dígitos</h1><p>Pesquisa padrões históricos e resume o comportamento dos dígitos seguintes.</p></div><span className={'market-status '+(market.status==='live'?'is-live':'')}><span className="status-dot"/>{market.status==='live'?'Deriv ligada':'Deriv '+market.status}</span></header>
