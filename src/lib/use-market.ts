@@ -5,6 +5,7 @@ import { MARKET_SOCKET, readMessage, send, type Tick } from './deriv'
 export function useMarket(symbol: string) {
   const [ticks, setTicks] = useState<Tick[]>([])
   const [historyReady, setHistoryReady] = useState(false)
+  const [evaluationTicks, setEvaluationTicks] = useState<Tick[]>([])
   const [status, setStatus] = useState<'connecting' | 'live' | 'retrying'>(
     'connecting',
   )
@@ -12,6 +13,7 @@ export function useMarket(symbol: string) {
   useEffect(() => {
     setTicks([])
     setHistoryReady(false)
+    setEvaluationTicks([])
     setStatus('connecting')
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -26,6 +28,7 @@ export function useMarket(symbol: string) {
         { prices: number[]; times: number[]; precision?: number } | undefined
       let precision: number | undefined
       let series: Tick[] = []
+      let extendedHistory: Tick[] = []
       function armWatchdog() {
         clearTimeout(watchdog)
         watchdog = setTimeout(() => connection.close(), 16_000)
@@ -53,6 +56,11 @@ export function useMarket(symbol: string) {
           .sort((a, b) => a.epoch - b.epoch)
           .slice(-200)
         if (series.length) setTicks(series)
+        if (extendedHistory.length) {
+          const combined = new Map(extendedHistory.map(sample => [sample.epoch, sample]))
+          for (const sample of series) combined.set(sample.epoch, sample)
+          setEvaluationTicks([...combined.values()].sort((a, b) => a.epoch - b.epoch))
+        }
       }
 
       armWatchdog()
@@ -77,7 +85,18 @@ export function useMarket(symbol: string) {
         ) {
           history = { ...message.history, precision: message.pip_size }
           update()
-          setHistoryReady(true)
+          void fetchMarketHistory(symbol, 6).then(historyTicks => {
+            if (disposed) return
+            extendedHistory = historyTicks
+            const combined = new Map(historyTicks.map(sample => [sample.epoch, sample]))
+            for (const sample of series) combined.set(sample.epoch, sample)
+            setEvaluationTicks([...combined.values()].sort((a, b) => a.epoch - b.epoch))
+            setHistoryReady(true)
+          }).catch(() => {
+            if (disposed) return
+            setEvaluationTicks(series)
+            setHistoryReady(true)
+          })
         }
         const sample = message?.tick
         if (
@@ -117,7 +136,7 @@ export function useMarket(symbol: string) {
     }
   }, [symbol])
 
-  return { ticks, status, historyReady }
+  return { ticks, evaluationTicks: evaluationTicks.length ? evaluationTicks : ticks, status, historyReady }
 }
 
 export function lastDigit(tick: Tick) {
