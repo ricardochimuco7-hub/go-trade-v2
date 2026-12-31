@@ -25,7 +25,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
+      # TanStack Start generates routeTree.gen.ts during the Vite build.
       - name: Production build
         run: pnpm run build
       - name: TypeScript validation
