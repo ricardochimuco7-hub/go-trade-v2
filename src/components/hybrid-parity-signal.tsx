@@ -62,9 +62,6 @@ export function HybridParitySignal({
   const aiLimitValue = aiAmount(aiLimit)
   const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
     Boolean(account && aiInitialValue <= account.balance)
-  useEffect(() => {
-    if (aiRunning && feedLive && signal && secondAllowed) onSignalReady(signal, next)
-  }, [signal, next, secondAllowed, onSignalReady, feedLive, aiRunning])
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
     const base = accumulate ? samples.filter(s => s.epoch >= Math.floor(Date.now() / 1000) - keepHours * 3600) : samples
@@ -106,6 +103,9 @@ export function HybridParitySignal({
   const secondAllowed = secondRule === 'Todos os segundos (:00 · :20 · :40)' || (secondRule === 'Somente :00' && next % 60 === 0) || (secondRule === 'Somente :20' && next % 60 === 20) || (secondRule === 'Somente :40' && next % 60 === 40)
   const filtered = (thresholdValue > 0 && (exactThreshold ? Math.round(confidence) !== thresholdValue : confidence < thresholdValue)) || (exclude && confidence >= excludeMin && confidence <= excludeMax) || (blockRun && streak >= runCount) || (requiredZeros > 0 && zeroCount < requiredZeros) || !secondAllowed
   const signal = side && !filtered ? side : null
+  useEffect(() => {
+    if (aiRunning && feedLive && signal && secondAllowed) onSignalReady(signal, next)
+  }, [signal, next, secondAllowed, onSignalReady, feedLive, aiRunning])
   const entries = useMemo<Entry[]>(() => {
     const rows: Entry[] = []
     let nextAvailable = windowSize
