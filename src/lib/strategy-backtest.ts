@@ -39,15 +39,6 @@ export function backtestStrategy(
     samples: 0,
     rate: null,
   } as BacktestLevel))
-  if (strategyId === 'hybrid-ai') {
-    return {
-      ticks: 0, signals: 0, wins: 0, rate: null,
-      cycles: 0, cycleWins: 0, cycleRate: null,
-      levels: emptyLevels(), recentCycles: 0, recentCycleWins: 0,
-      recentCycleRate: null, recentLevels: emptyLevels(),
-    }
-  }
-
   const history = ticks.slice().sort((a, b) => a.epoch - b.epoch).slice(-Math.max(5, tickWindow))
   let signals = 0
   let wins = 0
@@ -156,10 +147,6 @@ export function updateVirtualStrategyPerformance(
   tickWindow = 200,
 ): HistoricalStrategyResult {
   const emptyLevels = () => Array.from({ length: 7 }, () => ({ wins: 0, samples: 0, rate: null } as BacktestLevel))
-  if (strategyId === 'hybrid-ai') {
-    return { ticks: ticks.length, signals: 0, wins: 0, rate: null, cycles: 0, cycleWins: 0, cycleRate: null, levels: emptyLevels(), recentCycles: 0, recentCycleWins: 0, recentCycleRate: null, recentLevels: emptyLevels() }
-  }
-
   const key = `${VIRTUAL_PREFIX}:${symbol}:${tickWindow}:${strategyId}`
   let state = emptyVirtualState()
   try {
