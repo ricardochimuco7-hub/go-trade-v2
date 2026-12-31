@@ -1089,3 +1089,9 @@ figure {
 @media (min-width: 681px) {
   .header-row nav { display:flex; }
 }
+
+@media (max-width: 680px) {
+  .header-row { flex-wrap:wrap; padding-block:.55rem; }
+  .header-row nav { display:flex; order:3; flex-basis:100%; justify-content:center; gap:.15rem; }
+  .header-row nav a { padding:.4rem .55rem; font-size:.78rem; }
+}
