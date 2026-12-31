@@ -87,21 +87,13 @@ function Dashboard() {
   const [accountRetry, setAccountRetry] = useState(0)
   const [realAccountCreating, setRealAccountCreating] = useState(false)
   const [robotTrade, setRobotTrade] = useState<TradingState | null>(null)
-  const [aiTrade, setAiTrade] = useState<TradingState | null>(null)
   const robotSession = useRef<TradingSession | null>(null)
-  const aiSession = useRef<TradingSession | null>(null)
   const login = useRef<ReturnType<typeof restoreSession> | null>(null)
   const robotBusy = robotTrade?.mode === 'running' || robotTrade?.mode === 'stopping'
-  const aiBusy = aiTrade?.mode === 'running' || aiTrade?.mode === 'stopping'
-  const busy = robotBusy || aiBusy
-  const trade = activeMode === 'ai' ? aiTrade : robotTrade
-  const startAI = useCallback((initial: number, target: number, limit: number) => {
-    if (!account || account.account_type === 'real' && !window.confirm('Confirmas que a IA pode negociar com dinheiro REAL nesta conta?')) return false
-    return aiSession.current?.startAI(initial, target, limit) ?? false
-  }, [account])
-  const stopAI = useCallback(() => { aiSession.current?.stop() }, [])
+  const busy = robotBusy
+  const trade = robotTrade
   const submitAISignal = useCallback((side: 'PAR' | 'ÍMPAR', slotEpoch: number) => {
-    aiSession.current?.submitAISignal(side, slotEpoch)
+    robotSession.current?.submitAISignal(side, slotEpoch)
   }, [])
 
   useEffect(() => {
@@ -167,22 +159,12 @@ function Dashboard() {
   useEffect(() => {
     if (!token || !account) return
     const robotConnection = new TradingSession(account, token, selectedSymbol, setRobotTrade)
-    const aiConnection = new TradingSession(account, token, selectedSymbol, setAiTrade)
     robotSession.current = robotConnection
-    aiSession.current = aiConnection
     return () => {
       robotConnection.dispose()
-      aiConnection.dispose()
       if (robotSession.current === robotConnection) robotSession.current = null
-      if (aiSession.current === aiConnection) aiSession.current = null
     }
   }, [account, token, selectedSymbol])
-  useEffect(() => {
-    if (aiTrade?.mode === 'running' && market.status !== 'live') {
-      aiSession.current?.stop('SEM LIGAÇÃO — IA pausada.')
-    }
-  }, [aiTrade?.mode, market.status])
-
 
   async function enter() {
     setAuthError('')
@@ -221,13 +203,11 @@ function Dashboard() {
   function exit() {
     if (busy || realAccountCreating) return
     robotSession.current?.dispose()
-    aiSession.current?.dispose()
     clearSession()
     setToken(null)
     setAccount(null)
     setAccounts([])
     setRobotTrade(null)
-    setAiTrade(null)
     setAuthError('')
     setAccountError('')
     setAccountsLoading(false)
@@ -362,9 +342,7 @@ function Dashboard() {
                     disabled={busy || accountsLoading || accounts.length === 0}
                     onChange={(event) => {
                       robotSession.current?.dispose()
-                      aiSession.current?.dispose()
                       setRobotTrade(null)
-                      setAiTrade(null)
                       setAccount(
                         accounts.find(
                           (item) => item.account_id === event.target.value,
@@ -491,7 +469,7 @@ function Dashboard() {
         ) : (
           <div className="workspace">
             <MarketPanel ticks={market.ticks} symbol={selectedSymbol} onSymbolChange={setSelectedSymbol} disabled={busy} />
-            <HybridParitySignal ticks={market.ticks} account={account} trade={aiTrade} onStartAI={startAI} onStopAI={stopAI} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
+            <HybridParitySignal ticks={market.ticks} trade={robotTrade} onSignalReady={submitAISignal} feedLive={market.status === 'live'} />
           </div>
         )}
 
@@ -575,6 +553,7 @@ function BotPanel({
   onReview: () => void
 }) {
   const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
+  const [strategyId, setStrategyId] = useState<'hybrid-ai' | 'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('hybrid-ai')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -593,6 +572,7 @@ function BotPanel({
     limit: parseNumber(limit),
     type,
     manual,
+    strategyId: !manual && type === 'AUTO' ? strategyId : undefined,
   }
   const decimals = currencyDecimals(account?.currency ?? 'USD')
   const allowedMoney = (value: number) => {
@@ -706,6 +686,23 @@ function BotPanel({
               : 'Automático usa exclusivamente as regras ativas na página Estratégias. Se todas estiverem desativadas, o robô aguarda e não abre operações.'}
           </p>
         </fieldset>
+        {!manual && type === 'AUTO' && (
+          <fieldset className="strategy" disabled={locked}>
+            <legend>Fonte do sinal do Robô</legend>
+            <label className="field">
+              <span>Estratégia que fornece o sinal</span>
+              <select value={strategyId} onChange={event => setStrategyId(event.target.value as typeof strategyId)}>
+                <option value="hybrid-ai">Análise IA Híbrida</option>
+                <option value="original">Estratégia Original</option>
+                <option value="technical-pro">Análise Técnica PRO</option>
+                <option value="transition-parity">Transição Par/Ímpar</option>
+                <option value="total-confluence">Confluência Total</option>
+                <option value="digit-pattern">Padrão de Dígitos</option>
+              </select>
+            </label>
+            <p className="field-hint">O Robô apenas recebe o sinal desta estratégia. Sem sinal confirmado, não compra contratos.</p>
+          </fieldset>
+        )}
         <fieldset
           className="settings-fields"
           disabled={locked}
