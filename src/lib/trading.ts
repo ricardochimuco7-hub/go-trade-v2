@@ -337,7 +337,13 @@ export class TradingSession {
       return
     const selected = this.selectSignal()
     if (!selected) {
-      this.set({ notice: 'A analisar o mercado. Sem sinal confirmado, não há entrada.' })
+      const noActiveParityRules =
+        this.settings.type === 'AUTO' && !this.settings.strategyRuns?.length
+      this.set({
+        notice: noActiveParityRules
+          ? 'Nenhuma estratégia de Par ou Ímpar está ativa. Ativa pelo menos uma regra na página Estratégias para iniciar entradas automáticas.'
+          : 'A analisar o mercado. Sem sinal confirmado, não há entrada.',
+      })
       return
     }
     this.activeType = selected
@@ -410,7 +416,8 @@ export class TradingSession {
     const put = fast < slow && rsi >= 32 && rsi <= 48 && falling
     if (requested === 'CALL') return call ? 'CALL' : null
     if (requested === 'PUT') return put ? 'PUT' : null
-    if (requested === 'AUTO') return call ? 'CALL' : put ? 'PUT' : null
+    // Automático é reservado às regras de Par/Ímpar. Nunca recorrer
+    // silenciosamente ao motor EMA/RSI quando não há regras ativas.
     return null
   }
 
