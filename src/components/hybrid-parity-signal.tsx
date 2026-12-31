@@ -62,10 +62,7 @@ export function HybridParitySignal({
   const aiAmountsValid = [aiInitialValue, aiTargetValue, aiLimitValue].every(value => Number.isFinite(value) && value > 0) &&
     Boolean(account && aiInitialValue <= account.balance)
   useEffect(() => {
-    if (!signal || !secondAllowed) return
-    const delay = Math.max(0, next * 1000 - Date.now())
-    const timer = window.setTimeout(() => onSignalReady(signal, next), delay + 100)
-    return () => window.clearTimeout(timer)
+    if (signal && secondAllowed) onSignalReady(signal, next)
   }, [signal, next, secondAllowed, onSignalReady])
   const samples = useMemo(() => bucketSamples(ticks), [ticks])
   const visible = useMemo(() => {
