@@ -26,7 +26,7 @@ function calculate(samples:Sample[], prior:Signal[], epoch:number): Signal | nul
   const streak=sides.length===3 && sides.every(x=>x===sides[0])
   const three=prior.slice(-3).length===3 && prior.slice(-3).every(x=>x.side===prior[prior.length-1].side)
   const repeat=samples.length>=2 && samples[samples.length-2].digit===current.digit
-  const target:Side = streak ? (sides[0]==='PAR'?'ÍMPAR':'PAR') : (last==='PAR'?'ÍMPAR':'PAR')
+  const target:Side = streak ? (sides[0]==='PAR'?'ÍMPAR':'PAR') : last
   const checks=[streak,three,parity(current.digit)===target,repeat]
   const confidence=checks.reduce((n,ok,i)=>n+(ok?weights[i].points:0),0)
   if(confidence===0 || (!streak&&!three&&!repeat)) return null
