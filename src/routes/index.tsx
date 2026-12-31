@@ -654,12 +654,17 @@ function BotPanel({
     const historical = historicalTickWindow === 100 ? virtual!.last100 : virtual!.last200
     return { ...strategy, samples, rate, historical }
   }).sort((a, b) => {
-    if (a.historical.cycleRate === null && b.historical.cycleRate === null) return 0
-    if (a.historical.cycleRate === null) return 1
-    if (b.historical.cycleRate === null) return -1
-    return b.historical.cycleRate - a.historical.cycleRate
+    const aRate = historicalCycleScope === 'recent' ? a.historical.recentCycleRate : a.historical.cycleRate
+    const bRate = historicalCycleScope === 'recent' ? b.historical.recentCycleRate : b.historical.cycleRate
+    if (aRate === null && bRate === null) return 0
+    if (aRate === null) return 1
+    if (bRate === null) return -1
+    return bRate - aRate
   })
-  const bestStrategy = performanceRanking.find(item => item.historical.cycleRate !== null && item.historical.cycles > 0)
+  const bestStrategy = performanceRanking.find(item =>
+    (historicalCycleScope === 'recent' ? item.historical.recentCycleRate : item.historical.cycleRate) !== null &&
+    (historicalCycleScope === 'recent' ? item.historical.recentCycles : item.historical.cycles) > 0
+  )
   const stateLabel =
     trade?.mode === 'running'
       ? 'Em execução'
@@ -762,8 +767,8 @@ function BotPanel({
               <div className="performance-best">
                 <span className="performance-best-label">Melhor assertividade histórica por ciclos</span>
                 <strong>{bestStrategy.label}</strong>
-                <b>{bestStrategy.historical.cycleRate?.toFixed(1).replace('.', ',')}%</b>
-                <small>{bestStrategy.historical.cycleWins}/{bestStrategy.historical.cycles} ciclos virtuais concluídos · {bestStrategy.historical.ticks} ticks analisados</small>
+                <b>{(historicalCycleScope === 'recent' ? bestStrategy.historical.recentCycleRate : bestStrategy.historical.cycleRate)?.toFixed(1).replace('.', ',')}%</b>
+                <small>{historicalCycleScope === 'recent' ? bestStrategy.historical.recentCycleWins : bestStrategy.historical.cycleWins}/{historicalCycleScope === 'recent' ? bestStrategy.historical.recentCycles : bestStrategy.historical.cycles} ciclos virtuais concluídos · {bestStrategy.historical.ticks} ticks analisados</small>
               </div>
             )}
             <div className="performance-scroll">
