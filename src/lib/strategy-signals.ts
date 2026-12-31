@@ -42,7 +42,23 @@ export function getRobotStrategySignal(
     confidence: 0,
   })
 
-  if (strategy === 'hybrid-ai') return noSignal('A Análise IA fornece sinais diretamente ao Robô; aguarda o sinal IA confirmado.')
+  if (strategy === 'hybrid-ai') {
+    // Mirror the IA panel: retain the latest tick in each 20-second round,
+    // then use the majority of the latest 20 rounds (no future data).
+    const rounds = new Map<number, Tick>()
+    for (const tick of history) rounds.set(Math.floor(tick.epoch / 20) * 20, tick)
+    const observed = [...rounds.values()].sort((a, b) => a.epoch - b.epoch).slice(-20)
+    if (!observed.length) return noSignal('Aguardando amostras da IA.')
+    const even = observed.filter(tick => lastDigit(tick) % 2 === 0).length
+    if (even * 2 === observed.length) return noSignal('IA sem maioria Par/Ímpar.')
+    const side = even * 2 > observed.length ? 'DIGITEVEN' : 'DIGITODD'
+    return {
+      contract: side,
+      strategy,
+      reason: `Maioria da janela IA: ${Math.max(even, observed.length - even)}/${observed.length} rodadas.`,
+      confidence: Math.max(even, observed.length - even) / observed.length * 100,
+    }
+  }
   if (!latest || digits.length < 4) return noSignal('Aguardando histórico suficiente.')
 
   if (strategy === 'technical-pro') {
