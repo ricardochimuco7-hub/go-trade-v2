@@ -90,7 +90,6 @@ function getBacktest(ticks: Tick[]) {
     'Dividida': { occurrences: 0, sg: 0, g1: 0, g2: 0, loss: 0 },
   }
   const history = ticks.map(tick => ({ epoch: tick.epoch, digit: lastDigit(tick), tick }))
-  let originalPrior: NonNullable<ReturnType<typeof getOriginalStrategyVote>['signal']>[] = []
   for (let index = 20; index < history.length - 2; index++) {
     const prefix = history.slice(0, index)
     const target = history[index]
