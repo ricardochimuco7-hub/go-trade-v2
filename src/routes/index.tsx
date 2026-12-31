@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { getStrategyPerformance, ROBOT_STRATEGIES } from '../lib/strategy-performance'
 
 import { MarketPanel, MarketStatus } from '../components/market-panel'
 import { HybridParitySignal } from '../components/hybrid-parity-signal'
@@ -554,6 +555,7 @@ function BotPanel({
 }) {
   const [type, setType] = useState<ContractType | 'AUTO'>(manual ? 'DIGITEVEN' : 'AUTO')
   const [strategyId, setStrategyId] = useState<'hybrid-ai' | 'original' | 'technical-pro' | 'transition-parity' | 'total-confluence' | 'digit-pattern'>('hybrid-ai')
+  const [performanceScope, setPerformanceScope] = useState<'total' | 'recent'>('total')
   const [initial, setInitial] = useState('0,35')
   const [multiplier, setMultiplier] = useState('2,2')
   const [maxSteps, setMaxSteps] = useState('5')
@@ -702,6 +704,55 @@ function BotPanel({
             </label>
             <p className="field-hint">O Robô apenas recebe o sinal desta estratégia. Sem sinal confirmado, não compra contratos.</p>
           </fieldset>
+        )}
+        {!manual && (
+          <section className="strategy-performance" aria-label="Assertividade das estratégias">
+            <div className="performance-heading">
+              <div>
+                <strong>Assertividade por estratégia</strong>
+                <small>G0 sem Gale · G1–G6 recuperação no nível</small>
+              </div>
+              <div className="performance-switch" role="group" aria-label="Período das estatísticas">
+                <button type="button" className={performanceScope === 'total' ? 'is-active' : ''} onClick={() => setPerformanceScope('total')}>Total</button>
+                <button type="button" className={performanceScope === 'recent' ? 'is-active' : ''} onClick={() => setPerformanceScope('recent')}>Últ. 100</button>
+              </div>
+            </div>
+            <div className="performance-scroll">
+              <table className="performance-table">
+                <thead>
+                  <tr>
+                    <th>Estratégia</th>
+                    {Array.from({ length: 7 }, (_, level) => <th key={level}>G{level}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ROBOT_STRATEGIES.map(({ id, label }) => {
+                    const data = account
+                      ? getStrategyPerformance(account.account_id, id)
+                      : null
+                    const levels = data
+                      ? performanceScope === 'total' ? data.lifetime : data.recent
+                      : []
+                    return (
+                      <tr key={id} className={id === strategyId ? 'is-current' : ''}>
+                        <th scope="row">
+                          <span>{label}</span>
+                          <small>{data ? (performanceScope === 'total' ? data.cycles : data.recentCycles) : 0} ciclos</small>
+                        </th>
+                        {levels.map((level, index) => (
+                          <td key={index} title={`G${index}: ${level.wins} recuperados em ${level.samples} ciclos elegíveis`}>
+                            <strong>{level.rate === null ? '—' : `${level.rate.toFixed(1).replace('.', ',')}%`}</strong>
+                            <small>n={level.samples}</small>
+                          </td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="performance-note">Amostra real da conta selecionada. G1–G6 contam apenas ciclos que chegaram ao respetivo Gale. Histórico guardado neste dispositivo.</p>
+          </section>
         )}
         <fieldset
           className="settings-fields"
