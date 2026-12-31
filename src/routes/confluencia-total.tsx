@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Activity, ArrowLeft, Copy, ShieldCheck, Waves } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { SYMBOL } from '../lib/deriv'
 import { lastDigit, useMarket } from '../lib/use-market'
 import type { Tick } from '../lib/deriv'
