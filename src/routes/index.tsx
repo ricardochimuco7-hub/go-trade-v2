@@ -31,6 +31,7 @@ import {
   getAccounts,
   restoreSession,
   signIn,
+  SYMBOL,
   type Account,
   type ContractType,
 } from '../lib/deriv'
@@ -636,7 +637,7 @@ function BotPanel({
           </span>
           <div>
             <h2 id="bot-heading">Configuração do bot</h2>
-            <p>R_100 · Duração de 1 tick</p>
+            <p>{SYMBOL} · Duração de 1 tick</p>
           </div>
         </div>
         <span
