@@ -19,6 +19,7 @@ export function useMarket(symbol: string) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
     let disposed = false
+    const historyAbort = new AbortController()
     let attempts = 0
 
     function connect() {
@@ -98,7 +99,7 @@ export function useMarket(symbol: string) {
         ) {
           history = { ...message.history, precision: message.pip_size }
           update()
-          void fetchMarketHistory(symbol, 6).then(historyTicks => {
+          void fetchMarketHistory(symbol, 6, historyAbort.signal).then(historyTicks => {
             if (disposed) return
             extendedHistory = historyTicks
             const combined = new Map(historyTicks.map(sample => [sample.epoch, sample]))
@@ -143,6 +144,7 @@ export function useMarket(symbol: string) {
     connect()
     return () => {
       disposed = true
+      historyAbort.abort()
       clearTimeout(retry)
       clearTimeout(watchdog)
       socket?.close()
@@ -162,7 +164,7 @@ export function lastDigit(tick: Tick) {
  * The Deriv public feed may cap each response, so older pages are requested
  * using the oldest returned epoch. Results are deduplicated and sorted.
  */
-export async function fetchMarketHistory(symbol: string, hours: number) {
+export async function fetchMarketHistory(symbol: string, hours: number, signal?: AbortSignal) {
   const from = Math.floor(Date.now() / 1000) - Math.max(1, hours) * 3600
   const socket = new WebSocket(MARKET_SOCKET)
   const samples = new Map<number, Tick>()
@@ -183,11 +185,18 @@ export async function fetchMarketHistory(symbol: string, hours: number) {
       if (finished) return
       finished = true
       window.clearTimeout(timeout)
+      signal?.removeEventListener('abort', onAbort)
       socket.close()
       const result = [...samples.values()].filter(sample => sample.epoch >= from).sort((a, b) => a.epoch - b.epoch)
       if (error && result.length === 0) reject(error)
       else resolve(result)
     }
+    const onAbort = () => finish(new DOMException('Carregamento do histórico cancelado.', 'AbortError'))
+    if (signal?.aborted) {
+      onAbort()
+      return
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
 
     const requestPage = (end?: number) => {
       const req_id = requestId++
