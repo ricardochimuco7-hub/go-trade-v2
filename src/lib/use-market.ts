@@ -19,6 +19,7 @@ export function useMarket(symbol: string) {
     let retry: ReturnType<typeof setTimeout> | undefined
     let watchdog: ReturnType<typeof setTimeout> | undefined
     let disposed = false
+    const historyAbort = new AbortController()
     let attempts = 0
 
     function connect() {
@@ -56,10 +57,23 @@ export function useMarket(symbol: string) {
           .sort((a, b) => a.epoch - b.epoch)
           .slice(-200)
         if (series.length) setTicks(series)
-        if (extendedHistory.length) {
-          const combined = new Map(extendedHistory.map(sample => [sample.epoch, sample]))
-          for (const sample of series) combined.set(sample.epoch, sample)
-          setEvaluationTicks([...combined.values()].sort((a, b) => a.epoch - b.epoch))
+        if (extendedHistory.length && tick) {
+          // Keep the rolling six-hour evaluation window ordered without
+          // rebuilding and sorting the entire history on every live tick.
+          setEvaluationTicks(current => {
+            const cutoff = tick.epoch - 6 * 60 * 60
+            const recent = current.filter(sample => sample.epoch >= cutoff)
+            const last = recent[recent.length - 1]
+            if (last && tick.epoch < last.epoch) {
+              const combined = new Map(recent.map(sample => [sample.epoch, sample]))
+              combined.set(tick.epoch, tick)
+              return [...combined.values()].sort((a, b) => a.epoch - b.epoch)
+            }
+            if (last?.epoch === tick.epoch) {
+              return [...recent.slice(0, -1), tick]
+            }
+            return [...recent, tick]
+          })
         }
       }
 
@@ -78,6 +92,12 @@ export function useMarket(symbol: string) {
         if (disposed) return
         const message = readMessage(data)
         if (message?.error && message.req_id === 1) connection.close()
+        if (message?.error && message.req_id === 2) {
+          // If the initial history request is rejected for this symbol,
+          // keep the live feed usable and evaluate against its rolling ticks.
+          setEvaluationTicks(series)
+          setHistoryReady(true)
+        }
         if (
           message?.history &&
           Array.isArray(message.history.prices) &&
@@ -85,7 +105,7 @@ export function useMarket(symbol: string) {
         ) {
           history = { ...message.history, precision: message.pip_size }
           update()
-          void fetchMarketHistory(symbol, 6).then(historyTicks => {
+          void fetchMarketHistory(symbol, 6, historyAbort.signal).then(historyTicks => {
             if (disposed) return
             extendedHistory = historyTicks
             const combined = new Map(historyTicks.map(sample => [sample.epoch, sample]))
@@ -130,6 +150,7 @@ export function useMarket(symbol: string) {
     connect()
     return () => {
       disposed = true
+      historyAbort.abort()
       clearTimeout(retry)
       clearTimeout(watchdog)
       socket?.close()
@@ -149,7 +170,7 @@ export function lastDigit(tick: Tick) {
  * The Deriv public feed may cap each response, so older pages are requested
  * using the oldest returned epoch. Results are deduplicated and sorted.
  */
-export async function fetchMarketHistory(symbol: string, hours: number) {
+export async function fetchMarketHistory(symbol: string, hours: number, signal?: AbortSignal) {
   const from = Math.floor(Date.now() / 1000) - Math.max(1, hours) * 3600
   const socket = new WebSocket(MARKET_SOCKET)
   const samples = new Map<number, Tick>()
@@ -170,11 +191,18 @@ export async function fetchMarketHistory(symbol: string, hours: number) {
       if (finished) return
       finished = true
       window.clearTimeout(timeout)
+      signal?.removeEventListener('abort', onAbort)
       socket.close()
       const result = [...samples.values()].filter(sample => sample.epoch >= from).sort((a, b) => a.epoch - b.epoch)
       if (error && result.length === 0) reject(error)
       else resolve(result)
     }
+    const onAbort = () => finish(new DOMException('Carregamento do histórico cancelado.', 'AbortError'))
+    if (signal?.aborted) {
+      onAbort()
+      return
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
 
     const requestPage = (end?: number) => {
       const req_id = requestId++
