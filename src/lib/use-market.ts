@@ -92,6 +92,12 @@ export function useMarket(symbol: string) {
         if (disposed) return
         const message = readMessage(data)
         if (message?.error && message.req_id === 1) connection.close()
+        if (message?.error && message.req_id === 2) {
+          // If the initial history request is rejected for this symbol,
+          // keep the live feed usable and evaluate against its rolling ticks.
+          setEvaluationTicks(series)
+          setHistoryReady(true)
+        }
         if (
           message?.history &&
           Array.isArray(message.history.prices) &&
